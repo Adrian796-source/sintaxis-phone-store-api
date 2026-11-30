@@ -9,12 +9,15 @@ import com.adrian.sintaxis.exception.ResourceNotFoundException;
 import com.adrian.sintaxis.model.Cliente;
 import com.adrian.sintaxis.model.DetalleVenta;
 import com.adrian.sintaxis.model.Producto;
+import com.adrian.sintaxis.model.Usuario;
 import com.adrian.sintaxis.model.Venta;
 import com.adrian.sintaxis.repository.ClienteRepository;
 import com.adrian.sintaxis.repository.ProductoRepository;
 import com.adrian.sintaxis.repository.UsuarioRepository;
 import com.adrian.sintaxis.repository.VentaRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -93,6 +96,34 @@ public class VentaService implements IVentaService {
         return dto;
     }
 
+    /**
+     * Indica si la petición actual fue realizada por un usuario con rol CLIENTE.
+     * En ese caso la venta SIEMPRE debe quedar asociada a su propio perfil.
+     */
+    private boolean esClienteAutenticado() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null
+                && auth.isAuthenticated()
+                && !"anonymousUser".equals(auth.getPrincipal())
+                && auth.getAuthorities().stream()
+                        .anyMatch(a -> "ROLE_CLIENTE".equals(a.getAuthority()));
+    }
+
+    /**
+     * Resuelve el cliente activo del usuario autenticado, primero por la relación
+     * Usuario -> Cliente y luego por email como respaldo (datos históricos).
+     */
+    private Cliente resolverClientePropio() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String email = auth.getName();
+        return usuarioRepository.findByEmail(email)
+                .map(Usuario::getCliente)
+                .filter(c -> c != null && c.isActivo())
+                .orElseGet(() -> clienteRepository.findFirstByEmail(email)
+                        .filter(Cliente::isActivo)
+                        .orElse(null));
+    }
+
     @Override
     public VentaResponseDTO guardar(VentaRequestDTO dto) {
         if (!ESTADOS_VALIDOS.contains(dto.getEstado())) {
@@ -102,23 +133,29 @@ public class VentaService implements IVentaService {
             throw new VentaSinDetallesException("La venta debe tener al menos un producto");
         }
 
-        Cliente cliente;
-        if (dto.getIdCliente() != null) {
+        boolean esClienteAutenticado = esClienteAutenticado();
+        Cliente cliente = esClienteAutenticado ? resolverClientePropio() : null;
+
+        // Solo se acepta el idCliente del payload cuando quien compra no es un
+        // CLIENTE autenticado (invitado, o ADMIN/EMPLEADO vendiendo a un tercero)
+        // y siempre que el cliente esté activo.
+        if (cliente == null && !esClienteAutenticado && dto.getIdCliente() != null) {
             cliente = clienteRepository.findById(dto.getIdCliente())
-                    .orElseGet(() -> {
-                        Cliente nuevo = new Cliente();
-                        nuevo.setNombre("Cliente");
-                        nuevo.setApellido("Invitado");
-                        nuevo.setEmail("invitado_" + System.currentTimeMillis() + "@sintaxis.com");
-                        nuevo.setTelefono("000000000");
-                        return clienteRepository.save(nuevo);
-                    });
-        } else {
+                    .filter(Cliente::isActivo)
+                    .orElse(null);
+        }
+
+        if (cliente == null) {
+            if (esClienteAutenticado) {
+                throw new UsuarioSinClienteException(
+                        "El usuario autenticado no tiene un cliente activo asociado");
+            }
             Cliente nuevo = new Cliente();
             nuevo.setNombre("Cliente");
             nuevo.setApellido("Invitado");
             nuevo.setEmail("invitado_" + System.currentTimeMillis() + "@sintaxis.com");
             nuevo.setTelefono("000000000");
+            nuevo.setActivo(true);
             cliente = clienteRepository.save(nuevo);
         }
 
@@ -238,15 +275,20 @@ public class VentaService implements IVentaService {
     @Override
     @Transactional(readOnly = true)
     public List<VentaResponseDTO> misVentas(String email) {
-        return usuarioRepository.findByEmail(email)
-                .map(usuario -> {
-                    if (usuario.getCliente() == null) {
-                        throw new UsuarioSinClienteException("El usuario no tiene un cliente asociado");
-                    }
-                    return ventaRepository.findByClienteIdCliente(usuario.getCliente().getIdCliente())
-                            .stream().map(this::toDTO).toList();
-                })
+        Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+
+        Cliente cliente = usuario.getCliente();
+        if (cliente == null || !cliente.isActivo()) {
+            cliente = clienteRepository.findFirstByEmail(email)
+                    .filter(Cliente::isActivo)
+                    .orElse(null);
+        }
+        if (cliente == null) {
+            throw new UsuarioSinClienteException("El usuario no tiene un cliente asociado");
+        }
+        return ventaRepository.findByClienteIdCliente(cliente.getIdCliente())
+                .stream().map(this::toDTO).toList();
     }
 
     @Override

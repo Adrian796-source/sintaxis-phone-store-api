@@ -103,7 +103,7 @@ class ClienteRepositoryTest {
 
     @Test
     void findByEmail_ShouldReturnCliente_WhenExists() {
-        Optional<Cliente> result = clienteRepository.findByEmail("juan@test.com");
+        Optional<Cliente> result = clienteRepository.findFirstByEmail("juan@test.com");
 
         assertThat(result).isPresent();
         assertThat(result.get().getNombre()).isEqualTo("Juan");
@@ -112,9 +112,34 @@ class ClienteRepositoryTest {
 
     @Test
     void findByEmail_ShouldReturnEmpty_WhenNotFound() {
-        Optional<Cliente> result = clienteRepository.findByEmail("noexiste@test.com");
+        Optional<Cliente> result = clienteRepository.findFirstByEmail("noexiste@test.com");
 
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    void findByEmail_ShouldPreferActiveCliente_WhenDuplicateEmailExists() {
+        // Activo creado primero (id menor) e inactivo después (id mayor):
+        // el activo debe ganar aunque el inactivo sea más reciente.
+        Cliente activo = new Cliente();
+        activo.setNombre("Activo");
+        activo.setEmail("duplicado@test.com");
+        activo.setActivo(true);
+        entityManager.persist(activo);
+
+        Cliente inactivo = new Cliente();
+        inactivo.setNombre("Inactivo");
+        inactivo.setEmail("duplicado@test.com");
+        inactivo.setActivo(false);
+        entityManager.persist(inactivo);
+
+        entityManager.flush();
+
+        Optional<Cliente> result = clienteRepository.findFirstByEmail("duplicado@test.com");
+
+        assertThat(result).isPresent();
+        assertThat(result.get().getNombre()).isEqualTo("Activo");
+        assertThat(result.get().isActivo()).isTrue();
     }
 
     @Test

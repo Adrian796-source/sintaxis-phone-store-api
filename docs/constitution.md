@@ -31,11 +31,23 @@ Este documento define los principios innegociables y las reglas arquitectónicas
 - Todo desarrollo debe seguir el flujo **SDD** (Spec -> Plan -> Tasks -> Implement). La IA no escribe código sin una especificación aprobada.
 - Al terminar una tarea, la IA debe actualizar el archivo `MEMORY.md` marcando lo completado y lo pendiente.
 
-## 7. Integridad Referencial y Protección contra Regresiones (Cero Rupturas Indirectas)
+## 7. Principio de No-Regresión (Innegociable)
+Preservación de la funcionalidad existente: Antes de implementar cualquier nueva funcionalidad, debes analizar si el cambio propuesto puede romper código o lógica que ya está funcionando correctamente. Si detectas un riesgo de conflicto o error, debes detenerte y proponer una alternativa más segura.
+
+Notificación y justificación: Si encuentras una forma de implementar lo nuevo sin afectar lo anterior, debes avisarme y explicarme detalladamente por qué esa implementación es segura (ej. "Este cambio no afecta la herencia de productos porque...").
+
+Política de "No tocar": Si una funcionalidad existente (como el login, la creación de productos o el carrito) ya está estable y pasando los tests, no debe ser modificada a menos que sea estrictamente necesario para la nueva tarea.
+
+## 8. Integridad Referencial y Protección contra Regresiones (Cero Rupturas Indirectas)
 - Está estrictamente prohibido introducir código, refactorizaciones o cambios en clases fuertemente acopladas o relacionadas bidireccionalmente (como `Usuario`, `Cliente`, `Venta`) que puedan romper indirectamente funcionalidades ya logradas.
 - Antes de modificar métodos críticos de eliminación o persistencia en cascada, se deben auditar todas las referencias cruzadas y optar por diseños seguros (como borrado lógico o desvinculación explícita de referencias) para garantizar la integridad referencial, el historial de ventas y la estabilidad del sistema.
 
-## 8. Seguridad Visual (Frontend)
+## 9. Seguridad Visual (Frontend)
 - La interfaz de usuario **NUNCA** debe mostrar componentes de administración (botones de panel, formularios de creación/edición) a menos que el `localStorage` contenga un token válido y el rol sea explícitamente `ADMIN` o `EMPLEADO`.
 - Las validaciones de visibilidad en JavaScript deben ser estrictas: `if (rol !== 'ADMIN' && rol !== 'EMPLEADO') { ocultar(); return; }`.
 - **Prohibido** usar variables intermedias que puedan fallar o quedar indefinidas al evaluar los roles (esto evita que el botón de "Panel Admin" se muestre por error a los clientes).
+
+## 10. Seguridad y Validación en Medios de Pago (Mercado Pago y Pasarelas)
+- **Validación Estricta de Payloads de Pago:** Todos los métodos de pago asociados a pasarelas externas o integraciones (como Mercado Pago: `MERCADO_PAGO_CREDITO`, `MERCADO_PAGO_DEBITO`, `MERCADO_PAGO_TRANSFERENCIA`, `MERCADO_PAGO_QR`) deben validarse estrictamente tanto en el cliente como en el backend (`VentaRequestDTO` / `VentaService`). Está prohibido aceptar cadenas vacías, nulos o valores arbitrarios no reconocidos.
+- **Transaccionalidad e Integridad de Inventario:** El procesamiento de cualquier venta con medios de pago digitales debe garantizar el control atómico del stock (descuento inmediato en base de datos) y la persistencia segura del estado de la transacción para evitar doble cobro, pérdida de stock o desincronización en el historial del cliente.
+- **Aislamiento de Credenciales y Secretos:** Si se configuran tokens, Client IDs o Client Secrets de Mercado Pago, estos jamás deben ser hardcodeados en el código fuente frontend ni expuestos en repositorios públicos; deben gestionarse mediante variables de entorno (`application.properties` / variables de sistema).
