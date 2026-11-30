@@ -1,9 +1,9 @@
-continua# Contexto del Proyecto: Sintaxis Phone Store API
+# Contexto del Proyecto: Sintaxis Phone Store API
 
 ## Stack Tecnológico (Backend)
 - **Lenguaje:** Java 17
 - **Framework:** Spring Boot 3.x
-- **Seguridad:** Spring Security + JWT
+- **Seguridad:** Spring Security + JWT + Rotación / Blacklist de Tokens
 - **Persistencia:** JPA / Hibernate
 - **Base de Datos:** PostgreSQL (producción) / H2 (test)
 - **Testing:** JUnit 5 + Mockito
@@ -16,9 +16,10 @@ continua# Contexto del Proyecto: Sintaxis Phone Store API
 - `/specs/`: Especificaciones y planes generados por IA.
 
 ## Endpoints Reales de la API
-- **Autenticación:** `/api/auth/login`, `/api/auth/register`
-- **Productos:** `/api/celulares`, `/api/accesorios` (GET público, POST/PUT/DELETE protegidos).
-- **Clientes y Ventas:** Protegidos por roles de ADMIN y EMPLEADO.
+- **Autenticación:** `/api/auth/login`, `/api/auth/register`, `/api/auth/logout`, `/api/auth/cambiar-password`
+- **Productos:** `/api/celulares`, `/api/accesorios`, `/api/subcategorias` (GET público, POST/PUT/DELETE protegidos).
+- **Clientes y Ventas:** Protegidos por roles de ADMIN, EMPLEADO y CLIENTE.
+- **Medios de Pago y Pasarelas Agnósticas:** Soporte integrado para Efectivo y pasarelas de pago (`MERCADO_PAGO_CREDITO`, `MERCADO_PAGO_DEBITO`, `MERCADO_PAGO_TRANSFERENCIA`, `MERCADO_PAGO_QR`), con validación estricta y aislamiento de secretos.
 
 ## Reglas para el Frontend (Lo que vas a construir)
 - **Stack Frontend:** HTML5, CSS3 y JavaScript Vanilla (puro). 
@@ -26,6 +27,14 @@ continua# Contexto del Proyecto: Sintaxis Phone Store API
 - **Diseño:** Tema oscuro (Dark Mode), moderno, minimalista y responsive. Inspirado en la app "Kyū".
 - **Consumo de API:** Usar `fetch()` nativo para comunicarse con el backend en `http://localhost:8080`.
 - **Persistencia Local:** El carrito de compras debe guardarse en `localStorage`.
+- **Seguridad Frontend:** Ocultamiento estricto de paneles y componentes de administración mediante validación estricta de roles (`ADMIN`, `EMPLEADO`) leídos desde `localStorage`.
+
+## Reglas de Máxima Seguridad para E-commerce (Mercado Pago y Transacciones)
+- **Validación Estricta de Payloads de Pago:** Todos los métodos de pago (incluyendo `MERCADO_PAGO_CREDITO`, `MERCADO_PAGE_DEBITO`, `MERCADO_PAGO_TRANSFERENCIA`, `MERCADO_PAGO_QR`, `EFECTIVO`) deben validarse estrictamente tanto en el cliente como en el backend (`VentaRequestDTO` / `VentaService`).
+- **Integridad de Precios y Stock:** El backend nunca debe confiar en los precios enviados por el cliente; debe recalcular los subtotales y totales consultando directamente la base de datos y validar de forma atómica el stock disponible antes de confirmar la transacción.
+- **Aislamiento de Credenciales y Secretos:** Está prohibido hardcodear credenciales, tokens o Client IDs de pasarelas de pago; deben residir exclusivamente en variables de entorno o `application.properties`.
+- **Claridad y Transparencia en Franquicias de Pago (UX de Checkout):** Al seleccionar métodos de pago con tarjeta (crédito o débito), la interfaz de usuario debe reflejar explícitamente la marca y franquicia elegida por el usuario (Visa, Mastercard, etc.) en la retroalimentación y confirmaciones de compra, evitando confusiones genéricas con las pasarelas intermedias, y agilizando flujos como el pago en efectivo sin fricciones innecesarias (ej. cálculo de vuelto).
+- **Vinculación Obligatoria e Inquebrantable de Compras y Clientes Autenticados:** Toda compra realizada por un usuario con sesión iniciada debe asociarse de forma infalible a su perfil de cliente en la base de datos (tanto mediante ID explícito como por resolución automática desde el contexto de seguridad JWT en el backend si el ID no se envía). Queda estrictamente prohibido que las compras de usuarios autenticados queden huérfanas como "clientes invitados", garantizando que su historial y acumulación de puntos VIP aparezcan siempre de forma transparente en su perfil.
 
 ## Reglas para la IA (Backend y Flujo de Trabajo)
 - **Estado del Proyecto:** SIEMPRE debes leer el archivo `MEMORY.md` al iniciar una tarea para entender qué está hecho y qué falta. NO intentes volver a implementar funcionalidades que ya figuran como completadas.

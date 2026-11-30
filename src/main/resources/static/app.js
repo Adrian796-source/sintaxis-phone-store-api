@@ -3,6 +3,24 @@ window.accesoriosGlobal = window.accesoriosGlobal || [];
 window.categoriaActiva = window.categoriaActiva || 'todos';
 window.subcategoriaActiva = window.subcategoriaActiva || 'Todas';
 
+// Función para mostrar/ocultar la Landing Page
+function mostrarLandingPage(mostrar) {
+    const landing = document.getElementById('landingPageView');
+    if (!landing) return;
+    if (mostrar) {
+        landing.style.display = 'flex';
+        landing.style.opacity = '1';
+        landing.style.visibility = 'visible';
+        landing.style.pointerEvents = 'auto';
+        landing.style.transform = 'scale(1)';
+    } else {
+        landing.style.display = 'none';
+        landing.style.opacity = '0';
+        landing.style.visibility = 'hidden';
+        landing.style.pointerEvents = 'none';
+    }
+}
+
 async function cargarProductos() {
     const gridCelulares = document.getElementById('gridCelulares');
     const containerAccesoriosSubcats = document.getElementById('containerAccesoriosSubcats');
@@ -420,7 +438,26 @@ function finalizarCompra() {
     mostrarModalPago();
 }
 
-async function procesarCompraConMetodo(metodoPago) {
+function formatearMetodoPago(metodo, idVenta = null) {
+    if (!metodo) return '💵 Efectivo';
+    const m = metodo.toUpperCase();
+    let brand = '';
+    if (idVenta) {
+        brand = localStorage.getItem('sintaxis_brand_' + idVenta) || '';
+    }
+    const brandLabel = brand ? ` (${brand.replace(/_/g, ' ')})` : '';
+
+    if (m === 'EFECTIVO') return '💵 Efectivo';
+    if (m === 'TARJETA') return '💳 Tarjeta Bancaria' + brandLabel;
+    if (m === 'TRANSFERENCIA') return '🏦 Transferencia Bancaria';
+    if (m === 'MERCADO_PAGO_CREDITO') return '💳 Tarjeta de Crédito' + brandLabel;
+    if (m === 'MERCADO_PAGO_DEBITO') return '💳 Tarjeta de Débito' + brandLabel;
+    if (m === 'MERCADO_PAGO_TRANSFERENCIA') return '🏦 Transferencia Bancaria';
+    if (m === 'MERCADO_PAGO_QR') return '📱 Billetera Digital / QR';
+    return metodo;
+}
+
+async function procesarCompraConMetodo(metodoPago, cardBrand) {
     const token = localStorage.getItem('sintaxis_token');
     const idCliente = localStorage.getItem('sintaxis_idCliente');
 
@@ -429,7 +466,16 @@ async function procesarCompraConMetodo(metodoPago) {
         finalIdCliente = Number(idCliente);
     }
 
-    const metodoFinal = ['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'].includes(metodoPago) ? metodoPago : 'EFECTIVO';
+    const metodosPermitidos = [
+        'EFECTIVO', 
+        'TARJETA', 
+        'TRANSFERENCIA', 
+        'MERCADO_PAGO_CREDITO', 
+        'MERCADO_PAGO_DEBITO', 
+        'MERCADO_PAGO_TRANSFERENCIA', 
+        'MERCADO_PAGO_QR'
+    ];
+    const metodoFinal = metodosPermitidos.includes(metodoPago) ? metodoPago : 'EFECTIVO';
 
     const detallesRequest = carrito.map(item => ({
         idProducto: item.idProducto || item.id,
@@ -463,7 +509,13 @@ async function procesarCompraConMetodo(metodoPago) {
         }
 
         const ventaCreada = await response.json();
+        if (cardBrand && ventaCreada.idVenta) {
+            localStorage.setItem('sintaxis_brand_' + ventaCreada.idVenta, cardBrand);
+        }
         
+        // Procesamiento unificado y fluido para todos los métodos de pago (Efectivo, Tarjetas, Transferencia, QR)
+        // sin redirecciones externas que hagan perder la sesión o vista actual.
+
         // Vaciado automático inmediato y limpio del carrito tras el éxito
         carrito = [];
         guardarCarrito();
@@ -480,8 +532,10 @@ async function procesarCompraConMetodo(metodoPago) {
 
         alert(mensajeExito);
 
-        // Si es invitado, mostrar modal profesional de registro post-compra
-        if (!finalIdCliente || !token) {
+        // Si es invitado (es decir, no tiene token o idCliente válido en localStorage al momento de comprar), mostrar modal profesional de registro post-compra
+        const tokenActual = localStorage.getItem('sintaxis_token');
+        const idClienteActual = localStorage.getItem('sintaxis_idCliente');
+        if (!tokenActual || !idClienteActual || idClienteActual === 'null' || idClienteActual === 'undefined') {
             if (typeof mostrarModalRegistroInvitado === 'function') {
                 mostrarModalRegistroInvitado(ventaCreada);
             }
@@ -639,6 +693,7 @@ function toggleMiPerfilModal(abrir) {
 }
 
 async function abrirModalMiPerfil() {
+    console.log('abrirModalMiPerfil ejecutado - cargando perfil de cliente e historial de ventas');
     toggleMiPerfilModal(true);
     const container = document.getElementById('miPerfilContainer');
     const token = localStorage.getItem('sintaxis_token');
@@ -695,7 +750,7 @@ async function abrirModalMiPerfil() {
                     <div style="background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                         <div>
                             <div style="font-size: 0.75rem; font-family: 'JetBrains Mono', monospace; color: var(--text-secondary);">PEDIDO #${v.idVenta} — ${fechaF}</div>
-                            <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-main); margin-top: 0.1rem;">💳 ${v.metodoPago || 'Efectivo'}</div>
+                            <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-main); margin-top: 0.1rem;">${formatearMetodoPago(v.metodoPago, v.idVenta)}</div>
                         </div>
                         <div style="display: flex; align-items: center; gap: 0.75rem;">
                             <span style="font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid; font-weight: 600; ${estadoCol}">${v.estado}</span>
@@ -899,7 +954,7 @@ async function abrirModalMisCompras() {
                         <div>
                             <div style="font-size: 0.75rem; font-family: 'JetBrains Mono', monospace; color: var(--text-secondary);">PEDIDO #${v.idVenta}</div>
                             <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.2rem;">📅 ${fechaFormateada}</div>
-                            <div style="font-size: 0.85rem; margin-top: 0.3rem;">💳 Método: <strong>${v.metodoPago || 'Efectivo'}</strong></div>
+                            <div style="font-size: 0.85rem; margin-top: 0.3rem;">Método: <strong>${formatearMetodoPago(v.metodoPago, v.idVenta)}</strong></div>
                         </div>
                         <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem;">
                             <span style="font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 4px; border: 1px solid; font-weight: 600; ${estadoColor}">${v.estado}</span>
@@ -1355,15 +1410,15 @@ function cambiarAdminTab(tab) {
         const btn = document.getElementById(`admin-tab-${t}`);
         if (btn) {
             if (t === tab) {
-                btn.style.background = t === 'stock-critico' ? 'rgba(244,63,94,0.2)' : 'var(--accent-cyan)';
-                btn.style.color = t === 'stock-critico' ? 'var(--danger-rose)' : '#090A0F';
+                btn.style.background = 'var(--accent-cyan)';
+                btn.style.color = '#090A0F';
                 btn.style.fontWeight = '600';
-                btn.style.border = t === 'stock-critico' ? '1px solid var(--danger-rose)' : 'none';
+                btn.style.border = 'none';
             } else {
                 btn.style.background = 'transparent';
-                btn.style.color = t === 'stock-critico' ? 'var(--danger-rose)' : 'var(--text-secondary)';
+                btn.style.color = t === 'stock-critico' ? 'var(--accent-cyan)' : 'var(--text-secondary)';
                 btn.style.fontWeight = '400';
-                btn.style.border = t === 'stock-critico' ? '1px solid rgba(244,63,94,0.3)' : '1px solid var(--border-color)';
+                btn.style.border = t === 'stock-critico' ? '1px solid rgba(56,189,248,0.3)' : '1px solid var(--border-color)';
             }
         }
     });
@@ -1701,6 +1756,15 @@ async function cargarVentasAdmin() {
 
         const jsonV = await res.json();
         ventasGlobal = Array.isArray(jsonV) ? jsonV : (jsonV.content || []);
+        // Sort reverse chronological order (newest first: today, yesterday, etc.)
+        ventasGlobal.sort((a, b) => {
+            const dateA = a.fecha ? new Date(a.fecha).getTime() : 0;
+            const dateB = b.fecha ? new Date(b.fecha).getTime() : 0;
+            if (dateB !== dateA) {
+                return dateB - dateA;
+            }
+            return (b.idVenta || 0) - (a.idVenta || 0);
+        });
         renderizarTablaVentas(ventasGlobal);
     } catch (err) {
         console.error(err);
@@ -2757,7 +2821,11 @@ renderizarCarrito();
 
 // Carga inicial
 actualizarUIAuth();
-cargarProductos();
+// La página de inicio (landing page) siempre aparece primero al cargar la aplicación
+document.addEventListener('DOMContentLoaded', () => {
+    cargarProductos();
+    mostrarLandingPage(true);
+});
 cargarSubcategorias();
 
 // ==================== GESTIÓN DE INACTIVIDAD (IDLE TIMEOUT - 5 MINUTOS) ====================

@@ -29,8 +29,8 @@ public class VentaRequestDTO {
 
     @NotBlank(message = "El método de pago es obligatorio")
     @Schema(description = "Método de pago utilizado",
-            example = "TARJETA_CREDITO",
-            allowableValues = {"TARJETA_CREDITO", "TARJETA_DEBITO", "EFECTIVO", "TRANSFERENCIA", "MERCADO_PAGO"},
+            example = "MERCADO_PAGO_CREDITO",
+            allowableValues = {"EFECTIVO", "TARJETA", "TRANSFERENCIA", "MERCADO_PAGO_CREDITO", "MERCADO_PAGO_DEBITO", "MERCADO_PAGO_TRANSFERENCIA", "MERCADO_PAGO_QR"},
             requiredMode = Schema.RequiredMode.REQUIRED)
     private String metodoPago;
 

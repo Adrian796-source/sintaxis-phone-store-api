@@ -8,15 +8,20 @@ import com.adrian.sintaxis.repository.ClienteRepository;
 import com.adrian.sintaxis.repository.ProductoRepository;
 import com.adrian.sintaxis.repository.UsuarioRepository;
 import com.adrian.sintaxis.repository.VentaRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -126,6 +131,17 @@ class VentaServiceTest {
         venta.setDetalles(Arrays.asList(detalle1, detalle2));
     }
 
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void autenticarComoCliente(String email) {
+        var auth = new UsernamePasswordAuthenticationToken(
+                email, null, List.of(new SimpleGrantedAuthority("ROLE_CLIENTE")));
+        SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
     // ==================== TESTS GUARDAR ====================
 
     @Test
@@ -167,6 +183,48 @@ class VentaServiceTest {
 
         assertThat(result).isNotNull();
         verify(clienteRepository).save(any(Cliente.class));
+    }
+
+    @Test
+    void guardar_ShouldAttachToAuthenticatedCliente_IgnoringPayloadId() {
+        Cliente clientePropio = new Cliente();
+        clientePropio.setIdCliente(2L);
+        clientePropio.setNombre("Propio");
+        clientePropio.setApellido("Cliente");
+        clientePropio.setEmail("juan@test.com");
+        clientePropio.setActivo(true);
+
+        Usuario usuario = new Usuario();
+        usuario.setEmail("juan@test.com");
+        usuario.setCliente(clientePropio);
+
+        autenticarComoCliente("juan@test.com");
+        when(usuarioRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(usuario));
+        when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
+        when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
+        when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        VentaResponseDTO result = ventaService.guardar(ventaRequestDTO);
+
+        assertThat(result.getIdCliente()).isEqualTo(2L);
+        verify(clienteRepository, never()).findById(1L);
+    }
+
+    @Test
+    void guardar_ShouldCreateGuestClient_WhenIdClienteIsInactiveAndNoAuth() {
+        cliente.setActivo(false);
+        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
+        when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
+        when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ventaService.guardar(ventaRequestDTO);
+
+        ArgumentCaptor<Cliente> captor = ArgumentCaptor.forClass(Cliente.class);
+        verify(clienteRepository).save(captor.capture());
+        assertThat(captor.getValue().isActivo()).isTrue();
+        assertThat(captor.getValue().getEmail()).startsWith("invitado_");
     }
 
     @Test
@@ -347,6 +405,32 @@ class VentaServiceTest {
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getIdVenta()).isEqualTo(1L);
+    }
+
+    @Test
+    void misVentas_ShouldFallbackToActiveCliente_WhenUsuarioClienteIsInactive() {
+        Cliente inactivo = new Cliente();
+        inactivo.setIdCliente(1L);
+        inactivo.setEmail("juan@test.com");
+        inactivo.setActivo(false);
+
+        Cliente activo = new Cliente();
+        activo.setIdCliente(2L);
+        activo.setEmail("juan@test.com");
+        activo.setActivo(true);
+
+        Usuario usuario = new Usuario();
+        usuario.setEmail("juan@test.com");
+        usuario.setCliente(inactivo);
+
+        when(usuarioRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(usuario));
+        when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.of(activo));
+        when(ventaRepository.findByClienteIdCliente(2L)).thenReturn(List.of(venta));
+
+        List<VentaResponseDTO> result = ventaService.misVentas("juan@test.com");
+
+        assertThat(result).hasSize(1);
+        verify(ventaRepository).findByClienteIdCliente(2L);
     }
 
     @Test

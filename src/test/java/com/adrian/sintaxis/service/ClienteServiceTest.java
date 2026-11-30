@@ -4,9 +4,11 @@ import com.adrian.sintaxis.dto.*;
 import com.adrian.sintaxis.exception.ResourceNotFoundException;
 import com.adrian.sintaxis.model.Cliente;
 import com.adrian.sintaxis.model.ConfiguracionPuntos;
+import com.adrian.sintaxis.model.Usuario;
 import com.adrian.sintaxis.model.Venta;
 import com.adrian.sintaxis.repository.ClienteRepository;
 import com.adrian.sintaxis.repository.ConfiguracionPuntosRepository;
+import com.adrian.sintaxis.repository.UsuarioRepository;
 import com.adrian.sintaxis.repository.VentaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,9 @@ class ClienteServiceTest {
 
     @Mock
     private VentaRepository ventaRepository;
+
+    @Mock
+    private UsuarioRepository usuarioRepository;
 
     @InjectMocks
     private ClienteService clienteService;
@@ -95,7 +100,7 @@ class ClienteServiceTest {
 
     @Test
     void guardar_ShouldCreateCliente_WhenValid() {
-        when(clienteRepository.findByEmail("juan@test.com")).thenReturn(Optional.empty());
+        when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.empty());
         when(clienteRepository.save(any(Cliente.class))).thenReturn(cliente);
 
         ClienteResponseDTO result = clienteService.guardar(clienteRequestDTO);
@@ -112,19 +117,40 @@ class ClienteServiceTest {
         assertThat(result.isActivo()).isTrue();
         assertThat(result.getFechaRegistro()).isNotNull();
 
-        verify(clienteRepository).findByEmail("juan@test.com");
+        verify(clienteRepository).findFirstByEmail("juan@test.com");
         verify(clienteRepository).save(any(Cliente.class));
     }
 
     @Test
     void guardar_ShouldThrowException_WhenEmailExists() {
-        when(clienteRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
+        when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
 
         assertThatThrownBy(() -> clienteService.guardar(clienteRequestDTO))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("Ya existe un cliente con el email: juan@test.com");
 
         verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
+    void guardar_ShouldReactivateInactiveCliente_WhenEmailBelongsToInactiveCliente() {
+        Cliente inactivo = new Cliente();
+        inactivo.setIdCliente(10L);
+        inactivo.setNombre("Viejo");
+        inactivo.setEmail("juan@test.com");
+        inactivo.setActivo(false);
+        inactivo.setPuntosAcumulados(50);
+
+        when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.of(inactivo));
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ClienteResponseDTO result = clienteService.guardar(clienteRequestDTO);
+
+        assertThat(result.getIdCliente()).isEqualTo(10L);
+        assertThat(result.isActivo()).isTrue();
+        assertThat(result.getNombre()).isEqualTo("Juan");
+        assertThat(result.getPuntosAcumulados()).isEqualTo(50);
+        verify(clienteRepository).save(inactivo);
     }
 
     // ==================== TESTS BUSCAR POR ID ====================
@@ -213,7 +239,7 @@ class ClienteServiceTest {
         clienteActualizado.setActivo(true);
 
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-        when(clienteRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
+        when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
         when(clienteRepository.save(any(Cliente.class))).thenReturn(clienteActualizado);
 
         ClienteResponseDTO result = clienteService.actualizar(1L, updateDTO);
@@ -247,6 +273,7 @@ class ClienteServiceTest {
         otroCliente.setNombre("Otro");
         otroCliente.setApellido("Usuario");
         otroCliente.setEmail("otro@test.com");
+        otroCliente.setActivo(true);
 
         ClienteRequestDTO updateDTO = new ClienteRequestDTO();
         updateDTO.setNombre("Juan");
@@ -256,7 +283,7 @@ class ClienteServiceTest {
         updateDTO.setDireccion("Calle Falsa 123");
 
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-        when(clienteRepository.findByEmail("otro@test.com")).thenReturn(Optional.of(otroCliente));
+        when(clienteRepository.findFirstByEmail("otro@test.com")).thenReturn(Optional.of(otroCliente));
 
         assertThatThrownBy(() -> clienteService.actualizar(1L, updateDTO))
                 .isInstanceOf(RuntimeException.class)
@@ -275,7 +302,7 @@ class ClienteServiceTest {
         updateDTO.setDireccion("Calle Falsa 123");
 
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-        when(clienteRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
+        when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
         when(clienteRepository.save(any(Cliente.class))).thenReturn(cliente);
 
         ClienteResponseDTO result = clienteService.actualizar(1L, updateDTO);
@@ -296,6 +323,26 @@ class ClienteServiceTest {
         clienteService.eliminar(1L);
 
         assertThat(cliente.isActivo()).isFalse();
+        verify(clienteRepository).save(cliente);
+    }
+
+    @Test
+    void eliminar_ShouldUnlinkUsuario_WhenClienteHasUsuario() {
+        Usuario usuario = new Usuario();
+        usuario.setIdUsuario(5L);
+        usuario.setEmail("juan@test.com");
+        usuario.setCliente(cliente);
+        cliente.setUsuario(usuario);
+
+        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(clienteRepository.save(any(Cliente.class))).thenReturn(cliente);
+        when(usuarioRepository.save(any(Usuario.class))).thenReturn(usuario);
+
+        clienteService.eliminar(1L);
+
+        assertThat(cliente.isActivo()).isFalse();
+        assertThat(usuario.getCliente()).isNull();
+        verify(usuarioRepository).save(usuario);
         verify(clienteRepository).save(cliente);
     }
 
@@ -356,7 +403,7 @@ class ClienteServiceTest {
 
     @Test
     void buscarPorEmail_ShouldReturnCliente_WhenExists() {
-        when(clienteRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
+        when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
 
         Optional<ClienteResponseDTO> result = clienteService.buscarPorEmail("juan@test.com");
 
@@ -364,17 +411,17 @@ class ClienteServiceTest {
         assertThat(result.get().getIdCliente()).isEqualTo(1L);
         assertThat(result.get().getEmail()).isEqualTo("juan@test.com");
 
-        verify(clienteRepository).findByEmail("juan@test.com");
+        verify(clienteRepository).findFirstByEmail("juan@test.com");
     }
 
     @Test
     void buscarPorEmail_ShouldReturnEmpty_WhenNotFound() {
-        when(clienteRepository.findByEmail("noexiste@test.com")).thenReturn(Optional.empty());
+        when(clienteRepository.findFirstByEmail("noexiste@test.com")).thenReturn(Optional.empty());
 
         Optional<ClienteResponseDTO> result = clienteService.buscarPorEmail("noexiste@test.com");
 
         assertThat(result).isEmpty();
-        verify(clienteRepository).findByEmail("noexiste@test.com");
+        verify(clienteRepository).findFirstByEmail("noexiste@test.com");
     }
 
     // ==================== TESTS LISTAR VIP ====================
@@ -523,7 +570,7 @@ class ClienteServiceTest {
 
     @Test
     void obtenerPerfilConHistorial_ShouldReturnProfile_WhenClienteExists() {
-        when(clienteRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
+        when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
         when(ventaRepository.findByClienteIdCliente(1L)).thenReturn(Arrays.asList(venta));
 
         PerfilConHistorialDTO result = clienteService.obtenerPerfilConHistorial("juan@test.com");
@@ -540,13 +587,13 @@ class ClienteServiceTest {
         assertThat(result.getHistorialCompras()).hasSize(1);
         assertThat(result.getHistorialCompras().get(0).getIdVenta()).isEqualTo(1L);
 
-        verify(clienteRepository).findByEmail("juan@test.com");
+        verify(clienteRepository).findFirstByEmail("juan@test.com");
         verify(ventaRepository).findByClienteIdCliente(1L);
     }
 
     @Test
     void obtenerPerfilConHistorial_ShouldReturnEmptyHistory_WhenNoVentas() {
-        when(clienteRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
+        when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
         when(ventaRepository.findByClienteIdCliente(1L)).thenReturn(List.of());
 
         PerfilConHistorialDTO result = clienteService.obtenerPerfilConHistorial("juan@test.com");
@@ -559,7 +606,7 @@ class ClienteServiceTest {
 
     @Test
     void obtenerPerfilConHistorial_ShouldThrowException_WhenClienteNotFound() {
-        when(clienteRepository.findByEmail("noexiste@test.com")).thenReturn(Optional.empty());
+        when(clienteRepository.findFirstByEmail("noexiste@test.com")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> clienteService.obtenerPerfilConHistorial("noexiste@test.com"))
                 .isInstanceOf(ResourceNotFoundException.class)

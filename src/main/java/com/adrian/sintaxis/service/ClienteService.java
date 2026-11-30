@@ -5,9 +5,11 @@ import com.adrian.sintaxis.exception.ResourceNotFoundException;
 import com.adrian.sintaxis.model.Cliente;
 import com.adrian.sintaxis.model.ConfiguracionPuntos;
 import com.adrian.sintaxis.model.DetalleVenta;
+import com.adrian.sintaxis.model.Usuario;
 import com.adrian.sintaxis.model.Venta;
 import com.adrian.sintaxis.repository.ClienteRepository;
 import com.adrian.sintaxis.repository.ConfiguracionPuntosRepository;
+import com.adrian.sintaxis.repository.UsuarioRepository;
 import com.adrian.sintaxis.repository.VentaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -29,6 +31,7 @@ public class ClienteService implements IClienteService {
     private final ClienteRepository clienteRepository;
     private final ConfiguracionPuntosRepository configuracionPuntosRepository;
     private final VentaRepository ventaRepository;
+    private final UsuarioRepository usuarioRepository;
 
     private ClienteResponseDTO toDTO(Cliente cliente) {
         ClienteResponseDTO dto = new ClienteResponseDTO();
@@ -75,7 +78,7 @@ public class ClienteService implements IClienteService {
     @Override
     public PerfilConHistorialDTO obtenerPerfilConHistorial(String email) {
         // 1. Buscar cliente por email
-        Cliente cliente = clienteRepository.findByEmail(email)
+        Cliente cliente = clienteRepository.findFirstByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado con email: " + email));
 
         // 2. Buscar todas sus ventas
@@ -158,9 +161,25 @@ public class ClienteService implements IClienteService {
 
     @Override
     public ClienteResponseDTO guardar(ClienteRequestDTO dto) {
-        if (clienteRepository.findByEmail(dto.getEmail()).isPresent()) {
+        Optional<Cliente> existente = clienteRepository.findFirstByEmail(dto.getEmail());
+
+        // Solo un cliente ACTIVO bloquea la creación: un cliente dado de baja
+        // (borrado lógico) se reactiva para no duplicar registros ni perder historial.
+        if (existente.isPresent() && existente.get().isActivo()) {
             throw new EmailYaExistenteException("Ya existe un cliente con el email: " + dto.getEmail());
         }
+
+        if (existente.isPresent()) {
+            Cliente reactivado = existente.get();
+            reactivado.setNombre(dto.getNombre());
+            reactivado.setApellido(dto.getApellido());
+            reactivado.setEmail(dto.getEmail());
+            reactivado.setTelefono(dto.getTelefono());
+            reactivado.setDireccion(dto.getDireccion());
+            reactivado.setActivo(true);
+            return toDTO(clienteRepository.save(reactivado));
+        }
+
         Cliente cliente = toEntity(dto);
         cliente.setFechaRegistro(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
         cliente.setEsVip(false);
@@ -186,8 +205,9 @@ public class ClienteService implements IClienteService {
         Cliente existente = clienteRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(CLIENTE_NO_ENCONTRADO + id));
 
-        Optional<Cliente> clienteConEmail = clienteRepository.findByEmail(dto.getEmail());
-        if (clienteConEmail.isPresent() && !clienteConEmail.get().getIdCliente().equals(id)) {
+        Optional<Cliente> clienteConEmail = clienteRepository.findFirstByEmail(dto.getEmail());
+        if (clienteConEmail.isPresent() && clienteConEmail.get().isActivo()
+                && !clienteConEmail.get().getIdCliente().equals(id)) {
             throw new EmailEnUsoException("El email ya está en uso por otro cliente");
         }
 
@@ -204,6 +224,16 @@ public class ClienteService implements IClienteService {
     public void eliminar(Long id) {
         Cliente cliente = clienteRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(CLIENTE_NO_ENCONTRADO + id));
+
+        // Desvincular el usuario antes del borrado lógico: evita que una cuenta
+        // siga apuntando a un cliente inactivo y que sus compras queden huérfanas.
+        Usuario usuario = cliente.getUsuario();
+        if (usuario != null) {
+            usuario.setCliente(null);
+            usuarioRepository.save(usuario);
+            cliente.setUsuario(null);
+        }
+
         cliente.setActivo(false);
         clienteRepository.save(cliente);
     }
@@ -216,7 +246,7 @@ public class ClienteService implements IClienteService {
 
     @Override
     public Optional<ClienteResponseDTO> buscarPorEmail(String email) {
-        return clienteRepository.findByEmail(email).map(this::toDTO);
+        return clienteRepository.findFirstByEmail(email).map(this::toDTO);
     }
 
     @Override
