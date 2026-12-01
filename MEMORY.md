@@ -99,3 +99,10 @@
      - Eliminación de `position: absolute` y `bottom: 2.5rem` en el elemento de texto del footer ('TERRA HSA • EST. 2026 • KYŪ V1.0') dentro de `#landingPageView`.
      - Reubicación del footer en el flujo normal del documento (`display: flex; flex-direction: column`) con margen superior e inferior adecuado (`margin-top: 4rem; margin-bottom: 1.5rem;`) para garantizar que se posicione de forma natural al final de la página (por debajo de todas las tarjetas de características y botones CTA) sin solaparse nunca con el contenido al hacer scroll vertical.
      - **Suite Verificada:** 391 tests pasando exitosamente (`BUILD SUCCESS`).
+- [x] **Eliminación de Campos de Comprobante / CBU de Origen en la Sección de Tarjeta de Débito:**
+     - Actualización en `src/main/resources/static/modal_pago.js` para omitir los campos de CBU/CVU de origen y Alias Bancario (`payDebitoCbu`, `payDebitoAlias`) cuando el método de pago seleccionado es Tarjeta de Débito (`MERCADO_PAGO_DEBITO`), manteniendo dichos campos únicamente en Tarjeta de Crédito y asegurando un flujo de pago con tarjeta de débito limpio y sin fricciones innecesarias.
+     - **Suite Verificada:** 391 tests pasando exitosamente (`BUILD SUCCESS`).
+- [x] **Corrección Definitiva en la Sección de Tarjeta de Crédito (`modal_pago.js`):**
+     - **Eliminación Total de CBU/CVU en Tarjeta de Crédito:** Remoción completa de los campos de entrada de CBU/CVU de origen y Alias Bancario (`payDebitoCbu`, `payDebitoAlias`) que se renderizaban erróneamente en la vista de tarjeta de crédito, dejando la interfaz limpia y acorde al diseño requerido.
+     - **Visibilidad y Funcionamiento del Botón Volver:** Verificación del botón "← Volver" en la vista de tarjeta de crédito (y todas las vistas de pago), asegurando que al eliminar el exceso de campos de CBU/CVU el formulario mantenga una altura óptima y el botón "← Volver" sea completamente visible y funcione de forma idéntica al resto de las vistas de pago (cerrando el modal de detalle y retornando al selector de métodos de pago).
+     - **Suite Verificada:** 391 tests pasando exitosamente (`BUILD SUCCESS`).
