@@ -21,6 +21,7 @@ function formatearVencimientoTarjeta(input) {
 
 // --- Modal de Pago Interactivo (Estilo Kyū) ---
 function mostrarModalPago() {
+    cerrarModalDetallePago();
     let modalExistente = document.getElementById('paymentModal');
     if (modalExistente) {
         modalExistente.remove();
@@ -131,7 +132,7 @@ function mostrarModalDetallePago(metodo) {
         const esDebito = metodo.includes('DEBITO');
         tituloMetodo = metodo.includes('CREDITO') ? 'Tarjeta de Crédito (Pasarela / Banco)' : 'Tarjeta de Débito (Pasarela / Banco)';
         iconoMetodo = '💳';
-        descripcionMetodo = 'Ingresa los datos de tu tarjeta de cualquier entidad bancaria y el CBU/CVU de origen.';
+        descripcionMetodo = esDebito ? 'Ingresa los datos de tu tarjeta de débito para el pago inmediato.' : 'Ingresa los datos de tu tarjeta de cualquier entidad bancaria y el CBU/CVU de origen.';
         formularioHtml = `
             <div style="margin-bottom: 0.85rem;">
                 <label style="display: block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.3rem;">Entidad / Tipo de Tarjeta</label>
@@ -162,14 +163,6 @@ function mostrarModalDetallePago(metodo) {
             <div style="margin-bottom: 0.85rem;">
                 <label style="display: block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.3rem;">Titular de la Tarjeta</label>
                 <input type="text" id="payCardHolder" placeholder="Como figura en la tarjeta" required style="width: 100%; padding: 0.75rem; background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); color: var(--text-main); font-size: 0.875rem;" />
-            </div>
-            <div style="margin-bottom: 0.85rem;">
-                <label style="display: block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.3rem;">CBU / CVU de Origen (22 dígitos - Banco emisor)</label>
-                <input type="text" id="payDebitoCbu" placeholder="0000000000000000000000" maxlength="22" oninput="formatearCbu(this)" required style="width: 100%; padding: 0.75rem; background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); color: var(--text-main); font-size: 0.875rem;" />
-            </div>
-            <div style="margin-bottom: 0.85rem;">
-                <label style="display: block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.3rem;">Alias Bancario (Opcional)</label>
-                <input type="text" id="payDebitoAlias" placeholder="ej. mi.banco.origen" style="width: 100%; padding: 0.75rem; background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); color: var(--text-main); font-size: 0.875rem;" />
             </div>
             ${metodo.includes('CREDITO') ? `
             <div style="margin-bottom: 0.85rem;">
@@ -263,7 +256,7 @@ function mostrarModalDetallePago(metodo) {
             <form id="formDetallePago" onsubmit="confirmarPagoConDatos(event, '${metodo}')" style="display: flex; flex-direction: column; gap: 0.85rem;">
                 ${formularioHtml}
                 <div style="display: flex; gap: 0.75rem; margin-top: 0.75rem;">
-                    <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="mostrarModalPago()">← Volver</button>
+                    <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="cerrarModalDetallePago(); mostrarModalPago();">← Volver</button>
                     <button type="submit" class="btn btn-primary" style="flex: 1;">Confirmar y Pagar</button>
                 </div>
             </form>
