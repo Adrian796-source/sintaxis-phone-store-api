@@ -102,7 +102,7 @@
 - [x] **Eliminación de Campos de Comprobante / CBU de Origen en la Sección de Tarjeta de Débito:**
      - Actualización en `src/main/resources/static/modal_pago.js` para omitir los campos de CBU/CVU de origen y Alias Bancario (`payDebitoCbu`, `payDebitoAlias`) cuando el método de pago seleccionado es Tarjeta de Débito (`MERCADO_PAGO_DEBITO`), manteniendo dichos campos únicamente en Tarjeta de Crédito y asegurando un flujo de pago con tarjeta de débito limpio y sin fricciones innecesarias.
      - **Suite Verificada:** 391 tests pasando exitosamente (`BUILD SUCCESS`).
-- [x] **Corrección Definitiva en la Sección de Tarjeta de Crédito (`modal_pago.js`):**
-     - **Eliminación Total de CBU/CVU en Tarjeta de Crédito:** Remoción completa de los campos de entrada de CBU/CVU de origen y Alias Bancario (`payDebitoCbu`, `payDebitoAlias`) que se renderizaban erróneamente en la vista de tarjeta de crédito, dejando la interfaz limpia y acorde al diseño requerido.
-     - **Visibilidad y Funcionamiento del Botón Volver:** Verificación del botón "← Volver" en la vista de tarjeta de crédito (y todas las vistas de pago), asegurando que al eliminar el exceso de campos de CBU/CVU el formulario mantenga una altura óptima y el botón "← Volver" sea completamente visible y funcione de forma idéntica al resto de las vistas de pago (cerrando el modal de detalle y retornando al selector de métodos de pago).
+- [x] **Pulido Quirúrgico de la Sección de Tarjeta de Crédito (`modal_pago.js`):**
+     - **Actualización de Descripción de Crédito:** Reemplazo de la descripción genérica de tarjeta para la sección de crédito, eliminando cualquier mención a CBU/CVU de origen ('Ingresa los datos de tu tarjeta de crédito para el pago en cuotas.').
+     - **Verificación de Botón Volver y Aislamiento:** Confirmación de la presencia exacta del botón "← Volver" con comportamiento idéntico al resto de métodos (`onclick="cerrarModalDetallePago(); mostrarModalPago();"`), manteniendo los campos CBU/CVU excluidos de la tarjeta de crédito y sin tocar lógica de backend ni otros métodos de pago.
      - **Suite Verificada:** 391 tests pasando exitosamente (`BUILD SUCCESS`).

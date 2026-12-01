@@ -130,9 +130,10 @@ function mostrarModalDetallePago(metodo) {
 
     if (metodo.includes('CREDITO') || metodo.includes('DEBITO') || metodo.includes('TARJETA')) {
         const esDebito = metodo.includes('DEBITO');
-        tituloMetodo = metodo.includes('CREDITO') ? 'Tarjeta de Crédito (Pasarela / Banco)' : 'Tarjeta de Débito (Pasarela / Banco)';
+        const esCredito = metodo.includes('CREDITO');
+        tituloMetodo = esCredito ? 'Tarjeta de Crédito' : (esDebito ? 'Tarjeta de Débito' : 'Tarjeta Bancaria');
         iconoMetodo = '💳';
-        descripcionMetodo = esDebito ? 'Ingresa los datos de tu tarjeta de débito para el pago inmediato.' : 'Ingresa los datos de tu tarjeta de cualquier entidad bancaria y el CBU/CVU de origen.';
+        descripcionMetodo = esCredito ? 'Ingresa los datos de tu tarjeta de crédito para el pago en cuotas.' : (esDebito ? 'Ingresa los datos de tu tarjeta de débito para el pago inmediato.' : 'Ingresa los datos de tu tarjeta bancaria.');
         formularioHtml = `
             <div style="margin-bottom: 0.85rem;">
                 <label style="display: block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.3rem;">Entidad / Tipo de Tarjeta</label>
