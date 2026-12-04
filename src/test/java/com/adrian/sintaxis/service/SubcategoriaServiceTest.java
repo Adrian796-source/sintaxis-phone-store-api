@@ -1,11 +1,15 @@
 package com.adrian.sintaxis.service;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.dto.SubcategoriaDTO;
 import com.adrian.sintaxis.exception.ResourceNotFoundException;
 import com.adrian.sintaxis.exception.ValoresInvalidosException;
 import com.adrian.sintaxis.model.Accesorio;
+import com.adrian.sintaxis.model.Celular;
 import com.adrian.sintaxis.model.Subcategoria;
 import com.adrian.sintaxis.repository.AccesorioRepository;
+import com.adrian.sintaxis.repository.CelularRepository;
 import com.adrian.sintaxis.repository.SubcategoriaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@ActiveProfiles("test")
 class SubcategoriaServiceTest {
 
     @Mock
@@ -31,6 +36,9 @@ class SubcategoriaServiceTest {
 
     @Mock
     private AccesorioRepository accesorioRepository;
+
+    @Mock
+    private CelularRepository celularRepository;
 
     @InjectMocks
     private SubcategoriaService subcategoriaService;
@@ -42,6 +50,7 @@ class SubcategoriaServiceTest {
         fundas = new Subcategoria();
         fundas.setIdSubcategoria(1L);
         fundas.setNombre("Fundas");
+        fundas.setTipo(Subcategoria.TIPO_ACCESORIO);
     }
 
     @Test
@@ -74,6 +83,61 @@ class SubcategoriaServiceTest {
 
         assertThat(resultado.getIdSubcategoria()).isEqualTo(10L);
         assertThat(resultado.getNombre()).isEqualTo("Templados");
+        assertThat(resultado.getTipo()).isEqualTo(Subcategoria.TIPO_ACCESORIO);
+    }
+
+    @Test
+    void guardar_creaSubcategoriaDeCelularConTipoCelular() {
+        when(subcategoriaRepository.existsByNombreIgnoreCase("Samsung")).thenReturn(false);
+        when(subcategoriaRepository.save(any(Subcategoria.class))).thenAnswer(inv -> {
+            Subcategoria s = inv.getArgument(0);
+            s.setIdSubcategoria(20L);
+            return s;
+        });
+
+        SubcategoriaDTO dto = new SubcategoriaDTO();
+        dto.setNombre("Samsung");
+        dto.setTipo(Subcategoria.TIPO_CELULAR);
+
+        SubcategoriaDTO resultado = subcategoriaService.guardar(dto);
+
+        assertThat(resultado.getIdSubcategoria()).isEqualTo(20L);
+        assertThat(resultado.getNombre()).isEqualTo("Samsung");
+        assertThat(resultado.getTipo()).isEqualTo(Subcategoria.TIPO_CELULAR);
+    }
+
+    @Test
+    void listarPorTipo_celular_devuelveSoloSubcategoriasDeCelulares() {
+        Subcategoria samsung = new Subcategoria();
+        samsung.setIdSubcategoria(20L);
+        samsung.setNombre("Samsung");
+        samsung.setTipo(Subcategoria.TIPO_CELULAR);
+
+        when(subcategoriaRepository.findByTipoIgnoreCaseOrderByNombreAsc(Subcategoria.TIPO_CELULAR))
+                .thenReturn(List.of(samsung));
+
+        List<SubcategoriaDTO> resultado = subcategoriaService.listarPorTipo("celular");
+
+        assertThat(resultado).hasSize(1);
+        assertThat(resultado.get(0).getNombre()).isEqualTo("Samsung");
+        assertThat(resultado.get(0).getTipo()).isEqualTo(Subcategoria.TIPO_CELULAR);
+    }
+
+    @Test
+    void listarPorTipo_accesorio_incluyeSubcategoriasHistoricasSinTipo() {
+        Subcategoria historica = new Subcategoria();
+        historica.setIdSubcategoria(2L);
+        historica.setNombre("Cargadores");
+
+        when(subcategoriaRepository.findByTipoIgnoreCaseOrTipoIsNullOrderByNombreAsc(Subcategoria.TIPO_ACCESORIO))
+                .thenReturn(List.of(fundas, historica));
+
+        List<SubcategoriaDTO> resultado = subcategoriaService.listarPorTipo("ACCESORIO");
+
+        assertThat(resultado).hasSize(2);
+        assertThat(resultado).extracting(SubcategoriaDTO::getNombre)
+                .containsExactly("Fundas", "Cargadores");
+        assertThat(resultado.get(1).getTipo()).isEqualTo(Subcategoria.TIPO_ACCESORIO);
     }
 
     @Test
@@ -109,6 +173,43 @@ class SubcategoriaServiceTest {
 
         assertThat(resultado.getNombre()).isEqualTo("Fundas Premium");
         assertThat(fundas.getNombre()).isEqualTo("Fundas Premium");
+        assertThat(resultado.getTipo()).isEqualTo(Subcategoria.TIPO_ACCESORIO);
+    }
+
+    @Test
+    void actualizar_permiteConvertirSubcategoriaEnCelular() {
+        when(subcategoriaRepository.findById(1L)).thenReturn(Optional.of(fundas));
+        when(subcategoriaRepository.existsByNombreIgnoreCaseAndIdSubcategoriaNot("Samsung", 1L))
+                .thenReturn(false);
+        when(subcategoriaRepository.save(any(Subcategoria.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        SubcategoriaDTO dto = new SubcategoriaDTO();
+        dto.setNombre("Samsung");
+        dto.setTipo(Subcategoria.TIPO_CELULAR);
+
+        SubcategoriaDTO resultado = subcategoriaService.actualizar(1L, dto);
+
+        assertThat(resultado.getNombre()).isEqualTo("Samsung");
+        assertThat(resultado.getTipo()).isEqualTo(Subcategoria.TIPO_CELULAR);
+        assertThat(fundas.getTipo()).isEqualTo(Subcategoria.TIPO_CELULAR);
+    }
+
+    @Test
+    void actualizar_rechazaCambioATipoCelularSiTieneAccesoriosAsociados() {
+        when(subcategoriaRepository.findById(1L)).thenReturn(Optional.of(fundas));
+        when(subcategoriaRepository.existsByNombreIgnoreCaseAndIdSubcategoriaNot("Samsung", 1L))
+                .thenReturn(false);
+        when(accesorioRepository.countBySubcategoriaIdSubcategoria(1L)).thenReturn(2L);
+
+        SubcategoriaDTO dto = new SubcategoriaDTO();
+        dto.setNombre("Samsung");
+        dto.setTipo(Subcategoria.TIPO_CELULAR);
+
+        assertThatThrownBy(() -> subcategoriaService.actualizar(1L, dto))
+                .isInstanceOf(ValoresInvalidosException.class)
+                .hasMessageContaining("tiene accesorios asociados");
+
+        verify(subcategoriaRepository, never()).save(any());
     }
 
     @Test
@@ -147,6 +248,22 @@ class SubcategoriaServiceTest {
         assertThat(fundaIphone.getSubcategoria()).isNull();
         assertThat(fundaSamsung.getSubcategoria()).isNull();
         verify(accesorioRepository).saveAll(Arrays.asList(fundaIphone, fundaSamsung));
+        verify(subcategoriaRepository).delete(fundas);
+    }
+
+    @Test
+    void eliminar_desvinculaCelularesYEliminaLaSubcategoria() {
+        Celular samsung = new Celular();
+        samsung.setSubcategoria(fundas);
+
+        when(subcategoriaRepository.findById(1L)).thenReturn(Optional.of(fundas));
+        when(accesorioRepository.findBySubcategoriaIdSubcategoria(1L)).thenReturn(List.of());
+        when(celularRepository.findBySubcategoriaIdSubcategoria(1L)).thenReturn(List.of(samsung));
+
+        subcategoriaService.eliminar(1L);
+
+        assertThat(samsung.getSubcategoria()).isNull();
+        verify(celularRepository).saveAll(List.of(samsung));
         verify(subcategoriaRepository).delete(fundas);
     }
 

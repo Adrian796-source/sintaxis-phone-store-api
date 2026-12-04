@@ -15,15 +15,18 @@ import java.util.List;
 @Schema(description = "DTO para crear una nueva venta")
 public class VentaRequestDTO {
 
-    @Schema(description = "ID del cliente que realiza la compra (opcional para invitados)",
+    @Schema(description = "ID del cliente. Para ROLE_CLIENTE es opcional porque el backend usa "
+            + "siempre el perfil autenticado. Para ADMIN/EMPLEADO es obligatorio e identifica "
+            + "al cliente existente de la venta de backoffice.",
             example = "1",
             requiredMode = Schema.RequiredMode.NOT_REQUIRED)
     private Long idCliente;
 
     @NotBlank(message = "El estado es obligatorio")
-    @Schema(description = "Estado de la venta",
-            example = "PENDIENTE",
-            allowableValues = {"PENDIENTE", "CONFIRMADO", "ENVIADO", "ENTREGADO", "CANCELADO"},
+    @Schema(description = "Estado inicial de la venta. Para pagos online de Mercado Pago "
+            + "la tienda envía Pendiente; el webhook firmado confirma el pago.",
+            example = "Pendiente",
+            allowableValues = {"Pendiente", "Pagada", "Entregada", "Rechazada", "Reembolsada", "Contracargo", "Cancelada"},
             requiredMode = Schema.RequiredMode.REQUIRED)
     private String estado;
 

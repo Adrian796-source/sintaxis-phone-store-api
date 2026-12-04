@@ -5,7 +5,7 @@
 - **Framework:** Spring Boot 3.x
 - **Seguridad:** Spring Security + JWT + Rotación / Blacklist de Tokens
 - **Persistencia:** JPA / Hibernate
-- **Base de Datos:** PostgreSQL (producción) / H2 (test)
+- **Base de Datos:** PostgreSQL (solo runtime dev/producción) / H2 en memoria (tests y verificaciones de IA)
 - **Testing:** JUnit 5 + Mockito
 - **Documentación:** Swagger / OpenAPI
 
@@ -27,6 +27,7 @@
 - **Diseño:** Tema oscuro (Dark Mode), moderno, minimalista y responsive. Inspirado en la app "Kyū".
 - **Consumo de API:** Usar `fetch()` nativo para comunicarse con el backend en `http://localhost:8080`.
 - **Persistencia Local:** El carrito de compras debe guardarse en `localStorage`.
+- **Compra solo con sesión de cliente:** Si un usuario sin `sintaxis_token` o sin rol `ROLE_CLIENTE` hace clic en un producto para comprarlo, intenta agregarlo al carrito o abre el carrito, la acción debe bloquearse de inmediato y abrirse el modal de Login / Registro de clientes. Tras el login o registro, el token debe guardarse y la acción pendiente puede reanudarse automáticamente. El checkout de invitados está prohibido.
 - **Seguridad Frontend:** Ocultamiento estricto de paneles y componentes de administración mediante validación estricta de roles (`ADMIN`, `EMPLEADO`) leídos desde `localStorage`.
 
 ## Reglas de Máxima Seguridad para E-commerce (Mercado Pago y Transacciones)
@@ -35,6 +36,25 @@
 - **Aislamiento de Credenciales y Secretos:** Está prohibido hardcodear credenciales, tokens o Client IDs de pasarelas de pago; deben residir exclusivamente en variables de entorno o `application.properties`.
 - **Claridad y Transparencia en Franquicias de Pago (UX de Checkout):** Al seleccionar métodos de pago con tarjeta (crédito o débito), la interfaz de usuario debe reflejar explícitamente la marca y franquicia elegida por el usuario (Visa, Mastercard, etc.) en la retroalimentación y confirmaciones de compra, evitando confusiones genéricas con las pasarelas intermedias, y agilizando flujos como el pago en efectivo sin fricciones innecesarias (ej. cálculo de vuelto).
 - **Vinculación Obligatoria e Inquebrantable de Compras y Clientes Autenticados:** Toda compra realizada por un usuario con sesión iniciada debe asociarse de forma infalible a su perfil de cliente en la base de datos (tanto mediante ID explícito como por resolución automática desde el contexto de seguridad JWT en el backend si el ID no se envía). Queda estrictamente prohibido que las compras de usuarios autenticados queden huérfanas como "clientes invitados", garantizando que su historial y acumulación de puntos VIP aparezcan siempre de forma transparente en su perfil.
+- **Flujo de Compra Obligatorio y Sin Invitados:** El único flujo permitido es **Registro/Login como Cliente (`ROLE_CLIENTE`) → Selección de producto y carrito → Pago**. Está estrictamente prohibido el checkout de invitados. Ningún usuario anónimo puede seleccionar productos para comprar, agregar al carrito, abrir el carrito ni finalizar una compra. `POST /api/ventas` exige JWT de `ROLE_CLIENTE` desde la tienda; `ADMIN` y `EMPLEADO` solo pueden registrar ventas de backoffice para un `idCliente` existente y activo. El backend no debe crear clientes invitados ni temporales, y toda compra de un cliente autenticado debe vincularse exclusivamente a su propio perfil.
+- **Higiene del Carrito entre Sesiones:** El carrito debe vaciarse de forma obligatoria al cerrar sesión (logout manual, expiración de token o cierre por inactividad), eliminando también `sintaxis_carrito` de `localStorage`, para impedir que un usuario vea o compre productos agregados por otra cuenta.
+
+## Integración Real de Mercado Pago (Checkout Pro)
+- **Pagos online unificados:** `MERCADO_PAGO_CREDITO`, `MERCADO_PAGO_DEBITO` y `MERCADO_PAGO_QR` deben usar Checkout Pro real mediante el SDK oficial de Mercado Pago (`PreferenceClient`). Está prohibido simular preferencias, QR o cobros.
+- **Sin datos de tarjeta en el frontend:** la tienda nunca debe recolectar número de tarjeta, CVV, vencimiento ni titular. El usuario debe ingresar esos datos únicamente en el checkout seguro de Mercado Pago. Solo la `public-key` puede exponerse al navegador.
+- **Precios server-side:** la preferencia se construye desde la venta y sus detalles persistidos en base de datos; nunca se confía en precios enviados por el navegador. Si hay descuentos, el monto de la preferencia debe coincidir exactamente con el total de la venta.
+- **Confirmación exclusiva por webhook:** ninguna venta online puede marcarse `Pagada` desde el navegador ni por parámetros de retorno. La confirmación llega únicamente por `POST /api/webhooks/mercadopago`, validando `x-signature` con el `MP_WEBHOOK_SECRET` y consultando el pago server-side.
+- **Estados:** `approved`/`processed` → `Pagada`; `pending`/`in_process`/`processing`/`authorized` → `Pendiente`; `rejected`/`failed` → `Rechazada`; `cancelled`/`canceled` → `Cancelada`; `refunded` → `Reembolsada`; `charged_back` → `Contracargo`. Los webhooks duplicados o fuera de orden no deben duplicar puntos, stock ni cobros.
+- **Efectivo y transferencia:** `EFECTIVO` y `TRANSFERENCIA` conservan su flujo offline: crean una venta `Pendiente` que Admin/Empleado confirma manualmente.
+- **Secretos:** `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`, `MP_NOTIFICATION_URL` y `FRONTEND_BASE_URL` se resuelven por variables de entorno. Sandbox usa `TEST-...`; producción usa `APP_USR-...`.
+- **Tests:** todas las llamadas a Mercado Pago deben mockearse (`MercadoPagoGateway`, `MercadoPagoSignatureValidator`). La suite se ejecuta en H2 con `@ActiveProfiles("test")` y jamás abre conexiones reales a Mercado Pago.
+
+## Reglas de Seguridad para Testing y Verificación con IA (Innegociables)
+- **Aislamiento total de PostgreSQL:** PostgreSQL está reservado exclusivamente para el runtime de desarrollo local (`dev`) y producción. Todos los tests automatizados y las verificaciones de funcionalidades realizadas por IA deben ejecutarse contra H2 en memoria (`jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1`) con el perfil `test` (`@ActiveProfiles("test")`). Está prohibido que `mvn test` o cualquier verificación de IA se conecte a, lea o modifique PostgreSQL.
+- **Datos de prueba exclusivos del scope de test:** Cualquier usuario administrador, empleado o cliente temporal necesario para verificar funcionalidades debe crearse exclusivamente dentro del scope de test (H2) o mediante `@Profile("test")`. Nunca debe persistirse en PostgreSQL ni hardcodearse en `src/main` (incluyendo `CommandLineRunner`, `DataInitializer`, `data.sql`, `application.properties` o código Java).
+- **Secretos fuera del código:** Las credenciales, tokens y secretos (admin, JWT, Mercado Pago, base de datos) deben resolverse mediante variables de entorno o placeholders `${...}`. Está prohibido incluir credenciales reales o de prueba en `src/main`.
+- **Verificación en navegador aislada:** Las verificaciones visuales o de navegador deben apuntar únicamente a `http://localhost:8080` y usar una sesión aislada/incógnito, sin perfiles personales del navegador, cookies ni almacenamiento local compartido.
+- **Chequeo de seguridad mínimo antes de cerrar una tarea:** confirmar que se mantiene `BCryptPasswordEncoder`, la protección de endpoints por rol (`ROLE_ADMIN` vs `ROLE_CLIENTE`) y los placeholders de entorno para secretos, y ejecutar `mvn test` con el perfil `test` verificando `BUILD SUCCESS`.
 
 ## Reglas para la IA (Backend y Flujo de Trabajo)
 - **Estado del Proyecto:** SIEMPRE debes leer el archivo `MEMORY.md` al iniciar una tarea para entender qué está hecho y qué falta. NO intentes volver a implementar funcionalidades que ya figuran como completadas.

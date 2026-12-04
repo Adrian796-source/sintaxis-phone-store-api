@@ -7,10 +7,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest
@@ -81,6 +85,28 @@ class UsuarioRepositoryTest {
     }
 
     @Test
+    void shouldFindByEmailIgnoringCase() {
+        Optional<Usuario> found = usuarioRepository.findByEmail("JUAN@EXAMPLE.COM");
+
+        assertTrue(found.isPresent());
+        assertEquals("juan@example.com", found.get().getEmail());
+        assertTrue(usuarioRepository.existsByEmail("JUAN@EXAMPLE.COM"));
+    }
+
+    @Test
+    void shouldRejectDuplicateEmail_ByUniqueConstraint() {
+        Usuario duplicado = new Usuario();
+        duplicado.setNombre("Otro Juan");
+        duplicado.setEmail("juan@example.com");
+        duplicado.setPassword("otraPassword");
+        duplicado.setRol(Rol.CLIENTE);
+        duplicado.setActivo(true);
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> usuarioRepository.saveAndFlush(duplicado));
+    }
+
+    @Test
     void shouldFindById() {
         // Cuando
         Optional<Usuario> found = usuarioRepository.findById(usuarioTest.getIdUsuario());
@@ -120,6 +146,25 @@ class UsuarioRepositoryTest {
         assertEquals(Rol.ADMIN, saved.getRol());
         assertNotNull(saved.getCliente());
         assertEquals("Maria", saved.getCliente().getNombre());
+    }
+
+    @Test
+    void shouldFindAllUsersOrderedByIdDesc() {
+        Usuario nuevo = new Usuario();
+        nuevo.setNombre("Usuario Nuevo");
+        nuevo.setEmail("nuevo@example.com");
+        nuevo.setPassword("encodedPassword789");
+        nuevo.setRol(Rol.EMPLEADO);
+        nuevo.setActivo(true);
+        usuarioRepository.saveAndFlush(nuevo);
+
+        List<Usuario> usuarios = usuarioRepository.findAllByOrderByIdUsuarioDesc();
+
+        assertThat(usuarios).isNotEmpty();
+        assertThat(usuarios).extracting(Usuario::getIdUsuario)
+                .isSortedAccordingTo(Comparator.reverseOrder());
+        assertThat(usuarios.get(0).getIdUsuario()).isEqualTo(nuevo.getIdUsuario());
+        assertThat(usuarios.get(0).getEmail()).isEqualTo("nuevo@example.com");
     }
 
     @Test

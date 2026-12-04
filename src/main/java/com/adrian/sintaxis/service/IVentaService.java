@@ -6,6 +6,7 @@ import com.adrian.sintaxis.dto.VentaResponseDTO;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,8 @@ public interface IVentaService {
     List<VentaResponseDTO> buscarPorEstado(String estado);
     List<VentaResponseDTO> buscarPorRangoFechas(LocalDateTime desde, LocalDateTime hasta);
     VentaResponseDTO cambiarEstado(Long id, String nuevoEstado);
+    VentaResponseDTO aplicarResultadoPago(Long idVenta, Long paymentId, String mpStatus,
+                                          String mpStatusDetail, BigDecimal montoConfirmado);
 
     Double totalRecaudado(LocalDateTime desde, LocalDateTime hasta);
     Map<String, Long> ventasPorEstado();

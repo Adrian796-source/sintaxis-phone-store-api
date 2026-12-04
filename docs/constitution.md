@@ -14,13 +14,19 @@ Este documento define los principios innegociables y las reglas arquitectónicas
 - El backend tiene la última palabra: Si un usuario no tiene el rol adecuado, la petición debe ser rechazada con un error `403 Forbidden` usando `@PreAuthorize`.
 
 ## 3. Base de Datos
-- Uso de PostgreSQL en producción y desarrollo.
+- Uso de PostgreSQL **exclusivamente** en el runtime de desarrollo local (`dev`) y producción.
 - Las entidades deben usar JPA/Hibernate.
 - Las relaciones deben ser explícitas (`@OneToMany`, `@ManyToOne`) y documentadas.
+- **Aislamiento de tests:** PostgreSQL nunca debe usarse para tests automatizados ni para verificaciones de funcionalidades realizadas por IA. Esas ejecuciones deben usar H2 en memoria (`jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1`) con el perfil `test`.
 
 ## 4. Testing
 - No se acepta código sin tests. Se debe usar JUnit 5 y Mockito para la capa de servicios y controladores.
+- **Perfil de test obligatorio:** todas las clases de test que levanten un contexto de Spring deben declarar `@ActiveProfiles("test")` y ejecutarse contra H2 en memoria, garantizando que `mvn test` jamás conecte ni modifique PostgreSQL.
+- **Datos de prueba aislados:** cualquier usuario admin, empleado o cliente temporal requerido para verificar una funcionalidad debe crearse exclusivamente dentro del scope de test (H2) o mediante `@Profile("test")`. Está prohibido persistirlo en PostgreSQL o hardcodearlo en `src/main` (`CommandLineRunner`, `DataInitializer`, `data.sql`, `application.properties` o código Java).
+- **Secretos y credenciales:** las credenciales y secretos deben provenir de variables de entorno o placeholders `${...}`; nunca deben hardcodearse en `src/main`.
+- **Verificación en navegador:** debe apuntar únicamente a `http://localhost:8080` y usar una sesión aislada/incógnito, sin perfiles personales del navegador ni almacenamiento compartido.
 - Antes de dar una tarea por terminada, el agente debe ejecutar `mvn test` y verificar que todos los tests sigan pasando (`BUILD SUCCESS`).
+- **Chequeo de seguridad mínimo:** verificar que se mantienen `BCryptPasswordEncoder`, la protección de endpoints por rol (`ROLE_ADMIN` vs `ROLE_CLIENTE`) y los placeholders de entorno para secretos.
 
 ## 5. Frontend y Diseño Visual
 - Interfaz en **HTML, CSS y JS Vanilla**. Está prohibido usar frameworks (React, Angular) o librerías de CSS (Bootstrap, Tailwind).
@@ -51,3 +57,22 @@ Política de "No tocar": Si una funcionalidad existente (como el login, la creac
 - **Validación Estricta de Payloads de Pago:** Todos los métodos de pago asociados a pasarelas externas o integraciones (como Mercado Pago: `MERCADO_PAGO_CREDITO`, `MERCADO_PAGO_DEBITO`, `MERCADO_PAGO_TRANSFERENCIA`, `MERCADO_PAGO_QR`) deben validarse estrictamente tanto en el cliente como en el backend (`VentaRequestDTO` / `VentaService`). Está prohibido aceptar cadenas vacías, nulos o valores arbitrarios no reconocidos.
 - **Transaccionalidad e Integridad de Inventario:** El procesamiento de cualquier venta con medios de pago digitales debe garantizar el control atómico del stock (descuento inmediato en base de datos) y la persistencia segura del estado de la transacción para evitar doble cobro, pérdida de stock o desincronización en el historial del cliente.
 - **Aislamiento de Credenciales y Secretos:** Si se configuran tokens, Client IDs o Client Secrets de Mercado Pago, estos jamás deben ser hardcodeados en el código fuente frontend ni expuestos en repositorios públicos; deben gestionarse mediante variables de entorno (`application.properties` / variables de sistema).
+
+## 11. Integración Real de Mercado Pago (Checkout Pro)
+- **Checkout Pro obligatorio para pagos online:** tarjeta de crédito, débito y QR deben usar el SDK oficial de Mercado Pago (`PreferenceClient`) para crear preferencias reales. Queda prohibido simular preferencias, códigos QR o cobros.
+- **Cero datos de tarjeta en el proyecto:** el frontend no debe recolectar número de tarjeta, CVV, vencimiento ni titular. Esos datos se ingresan exclusivamente en el checkout seguro de Mercado Pago. Solo la `public-key` puede exponerse al navegador.
+- **Integridad de montos:** la preferencia se construye server-side desde la venta persistida. Nunca se confía en precios del navegador; si existe descuento, el monto total de la preferencia debe coincidir exactamente con el total de la venta.
+- **Confirmación por webhook firmado:** la venta solo pasa a `Pagada` cuando `POST /api/webhooks/mercadopago` valida `x-signature` con `MP_WEBHOOK_SECRET` y consulta el pago en Mercado Pago server-side. Los parámetros de retorno del navegador nunca confirman un pago.
+- **Estados e idempotencia:** `approved`/`processed` → `Pagada`; `pending`/`in_process`/`processing`/`authorized` → `Pendiente`; `rejected`/`failed` → `Rechazada`; `cancelled`/`canceled` → `Cancelada`; `refunded` → `Reembolsada`; `charged_back` → `Contracargo`. Webhooks duplicados o fuera de orden no deben duplicar puntos, stock ni cobros.
+- **Flujos offline preservados:** `EFECTIVO` y `TRANSFERENCIA` crean ventas `Pendiente` confirmadas manualmente por Admin/Empleado.
+- **Configuración por entorno:** `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`, `MP_NOTIFICATION_URL` y `FRONTEND_BASE_URL` provienen de variables de entorno. Sandbox usa `TEST-...`; producción usa `APP_USR-...`.
+- **Tests sin red:** todas las llamadas a Mercado Pago se mockean (`MercadoPagoGateway`, `MercadoPagoSignatureValidator`) y la suite corre en H2 con `@ActiveProfiles("test")`.
+
+## 12. Regla de Negocio Obligatoria de Compra (E-commerce)
+- **Flujo único permitido:** Registro o Login como Cliente (`ROLE_CLIENTE`) → Selección de producto y agregado al carrito → Pago.
+- **Checkout de invitado estrictamente prohibido:** Ninguna persona puede seleccionar un producto para comprar, agregarlo al carrito, abrir el carrito ni finalizar una compra sin una sesión activa de `ROLE_CLIENTE`.
+- **Bloqueo inmediato en el frontend:** Si un usuario no autenticado intenta comprar, agregar al carrito o abrir el carrito, la acción debe bloquearse de inmediato y abrirse el modal de Login / Registro de clientes. Tras autenticarse, la acción intentada puede reanudarse automáticamente.
+- **Vinculación obligatoria al perfil propio:** Toda venta realizada por un `ROLE_CLIENTE` debe quedar asociada de forma infalible a su propio perfil de cliente. El backend ignora cualquier `idCliente` enviado por el navegador y resuelve el cliente desde el contexto de seguridad JWT.
+- **Sin clientes invitados:** El backend no debe crear clientes temporales, invitados ni registros con emails sintéticos durante el proceso de compra (no existe `crearClienteInvitado` ni lógica equivalente).
+- **Backoffice preservado:** `ADMIN` y `EMPLEADO` conservan la capacidad de gestionar clientes y registrar ventas para un `idCliente` existente y activo desde el panel de administración. Esa venta no es un checkout de invitado y debe rechazarse si el cliente no existe o está inactivo.
+- **Carrito aislado por sesión:** El carrito debe vaciarse obligatoriamente al cerrar sesión, por logout manual o por inactividad, para impedir la mezcla de compras entre usuarios distintos.

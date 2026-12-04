@@ -138,15 +138,9 @@
         </div>
     </div>
 
-    <!-- Menú de Subcategorías para Accesorios -->
+    <!-- Menú dinámico de Subcategorías (Celulares y Accesorios) -->
     <div id="subcategoriaContainer" style="display: none; margin-bottom: 1.5rem; background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 0.75rem 1rem; align-items: center; gap: 0.5rem; flex-wrap: wrap; box-shadow: var(--shadow-kyu);">
-        <span style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-right: 0.5rem; letter-spacing: 0.05em;">Subcategorías Accesorios:</span>
-        <button class="btn subcat-btn active" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: var(--accent-cyan); color: #090A0F; border: none; font-weight: 600;" onclick="cambiarSubcategoria('Todas')">Todas</button>
-        <button class="btn subcat-btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="cambiarSubcategoria('Fundas')">Fundas</button>
-        <button class="btn subcat-btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="cambiarSubcategoria('Templados')">Templados</button>
-        <button class="btn subcat-btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="cambiarSubcategoria('Cargadores')">Cargadores</button>
-        <button class="btn subcat-btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="cambiarSubcategoria('Auriculares')">Auriculares</button>
-        <button class="btn subcat-btn" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="cambiarSubcategoria('Cables')">Cables</button>
+        <!-- Se llena dinámicamente según la pestaña activa -->
     </div>
 
     <div class="table-container" style="display: none;">
@@ -550,13 +544,14 @@
                         <tr>
                             <th style="background: #0E1017; padding: 0.8rem 1rem;">ID Subcategoría</th>
                             <th style="background: #0E1017; padding: 0.8rem 1rem;">Nombre</th>
-                            <th style="background: #0E1017; padding: 0.8rem 1rem;">Accesorios</th>
+                            <th style="background: #0E1017; padding: 0.8rem 1rem;">Tipo</th>
+                            <th style="background: #0E1017; padding: 0.8rem 1rem;">Productos</th>
                             <th style="background: #0E1017; padding: 0.8rem 1rem; text-align: right;">Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="adminSubcategoriaTableBody">
                         <tr>
-                            <td colspan="4" class="loading">Cargando subcategorías...</td>
+                            <td colspan="5" class="loading">Cargando subcategorías...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -564,16 +559,16 @@
         </div>
     </div>
 
-    <!-- Product Quick View Modal -->
-    <div id="productDetailModal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(9, 10, 15, 0.85); z-index: 2600; justify-content: center; align-items: center; backdrop-filter: blur(8px); padding: 1.5rem;">
-        <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); width: 100%; max-width: 820px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: var(--shadow-kyu); overflow: hidden;">
-            <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #0E1017;">
-                <h3 id="detailModalTitle" style="font-size: 1.125rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
+    <!-- Product Quick View / Detail Modal -->
+    <div id="productDetailModal" class="product-detail-modal" onclick="if (event.target === this) cerrarModalDetalleProducto();">
+        <div class="product-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+            <div class="product-detail-header">
+                <h3 id="detailModalTitle" class="product-detail-title">
                     🔍 Detalle del Producto
                 </h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="cerrarModalDetalleProducto()">✕ Cerrar</button>
+                <button class="btn btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.75rem; flex-shrink: 0;" onclick="cerrarModalDetalleProducto()" aria-label="Cerrar detalle del producto">✕ Cerrar</button>
             </div>
-            <div style="padding: 2rem; overflow-y: auto; display: grid; grid-template-columns: 1fr 1.2fr; gap: 2rem; align-items: center;" id="detailModalContent">
+            <div class="product-detail-body" id="detailModalContent">
                 <!-- Se llena dinámicamente -->
             </div>
         </div>
@@ -637,6 +632,12 @@
                 <!-- Campos Específicos Celular -->
                 <div id="camposCelularGroup" style="display: flex; flex-direction: column; gap: 1rem; border-top: 1px dashed var(--border-color); padding-top: 1rem;">
                     <div style="font-size: 0.8rem; font-weight: 600; color: var(--accent-cyan); text-transform: uppercase;">📱 Especificaciones de Celular</div>
+                    <div>
+                        <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Subcategoría / Marca</label>
+                        <select id="formSubcategoriaCelular" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
+                            <!-- Se llena dinámicamente con subcategorías de tipo CELULAR -->
+                        </select>
+                    </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                         <div>
                             <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Modelo *</label>
@@ -857,8 +858,15 @@
             <form id="subcategoriaForm" onsubmit="guardarSubcategoriaAdmin(event)" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
                 <input type="hidden" id="subcatId">
                 <div>
+                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Tipo de Subcategoría *</label>
+                    <select id="subcatTipoInput" required style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.9rem;">
+                        <option value="ACCESORIO">Accesorio (Fundas, Cargadores, Audio...)</option>
+                        <option value="CELULAR">Celular (Samsung, Motorola, Xiaomi, iPhone...)</option>
+                    </select>
+                </div>
+                <div>
                     <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nombre de la Subcategoría *</label>
-                    <input type="text" id="subcatNombreInput" required maxlength="60" placeholder="Ej: Fundas de Silicona, Smartwatches..." style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.9rem;">
+                    <input type="text" id="subcatNombreInput" required maxlength="60" placeholder="Ej: Fundas de Silicona, Samsung, Xiaomi..." style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.9rem;">
                 </div>
                 <p id="subcatModalHint" style="font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4; display: none;"></p>
                 <div id="subcatFormErrorMsg" style="color: var(--danger-rose); font-size: 0.85rem; display: none;"></div>

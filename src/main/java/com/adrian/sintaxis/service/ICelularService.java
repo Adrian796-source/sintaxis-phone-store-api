@@ -22,7 +22,7 @@ public interface ICelularService {
     List<CelularResponseDTO> buscarPorSistemaOperativo(String sistemaOperativo);
     List<CelularResponseDTO> buscarLibres();
     List<CelularResponseDTO> buscarPorRangoAlmacenamiento(int minGB, int maxGB);
-    Page<CelularResponseDTO> buscarConFiltros(String marca, String sistemaOperativo, Double precioMin, Double precioMax, Boolean esLibre, Pageable pageable);
+    Page<CelularResponseDTO> buscarConFiltros(String marca, String sistemaOperativo, Long subcategoriaId, Double precioMin, Double precioMax, Boolean esLibre, Pageable pageable);
     CelularResponseDTO reponerStock(Long id, int cantidad);
     List<CelularResponseDTO> stockBajo();
 }

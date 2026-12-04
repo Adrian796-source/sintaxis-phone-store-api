@@ -25,12 +25,17 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/ventas")
 @RequiredArgsConstructor
-@Tag(name = "Ventas", description = "Gestión de ventas y reportes. Requiere rol ADMIN o EMPLEADO, excepto mis-ventas que es para CLIENTE.")
+@Tag(name = "Ventas", description = "Gestión de ventas y reportes. La tienda exige ROLE_CLIENTE para comprar; "
+        + "ADMIN/EMPLEADO operan el backoffice y registran ventas para un cliente existente. "
+        + "No existe checkout de invitados.")
 public class VentaController {
 
     private final IVentaService ventaService;
 
-    @Operation(summary = "Crear venta", description = "Registra una nueva venta. Reduce el stock de los productos automáticamente. Si el estado es Pagada, suma 10 puntos al cliente.")
+    @Operation(summary = "Crear venta", description = "Registra una nueva venta. Para ROLE_CLIENTE la venta "
+            + "se vincula siempre a su propio perfil (se ignora idCliente). Para ADMIN/EMPLEADO se exige "
+            + "un idCliente existente y activo. No se crean clientes invitados. Reduce el stock de los "
+            + "productos automáticamente. Si el estado es Pagada, suma puntos al cliente.")
     @PostMapping
     public ResponseEntity<VentaResponseDTO> guardar(@Valid @RequestBody VentaRequestDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ventaService.guardar(dto));
@@ -74,7 +79,7 @@ public class VentaController {
         return ResponseEntity.ok(ventaService.buscarPorCliente(idCliente));
     }
 
-    @Operation(summary = "Ventas por estado", description = "Filtra ventas por estado. Estados válidos: Pendiente, Pagada, Entregada, Cancelada.")
+    @Operation(summary = "Ventas por estado", description = "Filtra ventas por estado. Estados válidos: Pendiente, Pagada, Entregada, Rechazada, Reembolsada, Contracargo, Cancelada.")
     @GetMapping("/estado")
     public ResponseEntity<List<VentaResponseDTO>> buscarPorEstado(@RequestParam String estado) {
         return ResponseEntity.ok(ventaService.buscarPorEstado(estado));
@@ -102,7 +107,7 @@ public class VentaController {
         return ResponseEntity.ok(Map.of("desde", desde, "hasta", hasta, "totalRecaudado", ventaService.totalRecaudado(desde, hasta)));
     }
 
-    @Operation(summary = "Ventas agrupadas por estado", description = "Devuelve la cantidad de ventas en cada estado: Pendiente, Pagada, Entregada, Cancelada.")
+    @Operation(summary = "Ventas agrupadas por estado", description = "Devuelve la cantidad de ventas en cada estado: Pendiente, Pagada, Entregada, Rechazada, Reembolsada, Contracargo, Cancelada.")
     @GetMapping("/reportes/por-estado")
     public ResponseEntity<Map<String, Long>> ventasPorEstado() {
         return ResponseEntity.ok(ventaService.ventasPorEstado());

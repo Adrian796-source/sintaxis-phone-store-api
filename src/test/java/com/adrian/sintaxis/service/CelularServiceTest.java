@@ -1,10 +1,14 @@
 package com.adrian.sintaxis.service;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.dto.CelularRequestDTO;
 import com.adrian.sintaxis.dto.CelularResponseDTO;
 import com.adrian.sintaxis.exception.ResourceNotFoundException;
 import com.adrian.sintaxis.model.Celular;
+import com.adrian.sintaxis.model.Subcategoria;
 import com.adrian.sintaxis.repository.CelularRepository;
+import com.adrian.sintaxis.repository.SubcategoriaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,10 +31,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@ActiveProfiles("test")
 class CelularServiceTest {
 
     @Mock
     private CelularRepository celularRepository;
+
+    @Mock
+    private SubcategoriaRepository subcategoriaRepository;
 
     @InjectMocks
     private CelularService celularService;
@@ -188,9 +196,9 @@ class CelularServiceTest {
     // ==================== TESTS LISTAR TODOS ====================
 
     @Test
-    void listarTodos_ShouldReturnPageOfCelulares() {
+    void listarTodos_ShouldReturnPageOfCelularesOrderedBySubcategoria() {
         Page<Celular> page = new PageImpl<>(Arrays.asList(celular, celular2));
-        when(celularRepository.findAll(any(Pageable.class))).thenReturn(page);
+        when(celularRepository.findAllOrderedBySubcategoriaNombre(any(Pageable.class))).thenReturn(page);
 
         Page<CelularResponseDTO> result = celularService.listarTodos(Pageable.unpaged());
 
@@ -203,7 +211,7 @@ class CelularServiceTest {
     @Test
     void listarTodos_ShouldReturnEmptyPage_WhenNoCelulares() {
         Page<Celular> emptyPage = new PageImpl<>(Arrays.asList());
-        when(celularRepository.findAll(any(Pageable.class))).thenReturn(emptyPage);
+        when(celularRepository.findAllOrderedBySubcategoriaNombre(any(Pageable.class))).thenReturn(emptyPage);
 
         Page<CelularResponseDTO> result = celularService.listarTodos(Pageable.unpaged());
 
@@ -362,11 +370,62 @@ class CelularServiceTest {
                 .thenReturn(page);
 
         Page<CelularResponseDTO> result = celularService.buscarConFiltros(
-                "Samsung", "Android 14", 1000.0, 2000.0, true, Pageable.unpaged());
+                "Samsung", "Android 14", null, 1000.0, 2000.0, true, Pageable.unpaged());
 
         assertThat(result).isNotNull();
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getMarca()).isEqualTo("Samsung");
+    }
+
+    @Test
+    void guardar_ShouldAssignCelularSubcategoria_WhenSubcategoriaIdIsValid() {
+        Subcategoria samsung = new Subcategoria();
+        samsung.setIdSubcategoria(20L);
+        samsung.setNombre("Samsung");
+        samsung.setTipo(Subcategoria.TIPO_CELULAR);
+
+        celularRequestDTO.setSubcategoriaId(20L);
+        when(subcategoriaRepository.findById(20L)).thenReturn(Optional.of(samsung));
+        when(celularRepository.save(any(Celular.class))).thenAnswer(inv -> {
+            Celular guardado = inv.getArgument(0);
+            guardado.setIdProducto(1L);
+            return guardado;
+        });
+
+        CelularResponseDTO result = celularService.guardar(celularRequestDTO);
+
+        assertThat(result.getSubcategoriaId()).isEqualTo(20L);
+        assertThat(result.getSubcategoriaNombre()).isEqualTo("Samsung");
+        verify(celularRepository).save(argThat(c -> c.getSubcategoria() != null
+                && "Samsung".equals(c.getSubcategoria().getNombre())));
+    }
+
+    @Test
+    void guardar_ShouldRejectAccesorioSubcategoria_WhenAssigningToCelular() {
+        Subcategoria fundas = new Subcategoria();
+        fundas.setIdSubcategoria(30L);
+        fundas.setNombre("Fundas");
+        fundas.setTipo(Subcategoria.TIPO_ACCESORIO);
+
+        celularRequestDTO.setSubcategoriaId(30L);
+        when(subcategoriaRepository.findById(30L)).thenReturn(Optional.of(fundas));
+
+        assertThatThrownBy(() -> celularService.guardar(celularRequestDTO))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("no pertenece a Celulares");
+
+        verify(celularRepository, never()).save(any(Celular.class));
+    }
+
+    @Test
+    void buscarConFiltros_ShouldFilterBySubcategoriaId() {
+        Page<Celular> page = new PageImpl<>(List.of(celular));
+        when(celularRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
+
+        Page<CelularResponseDTO> result = celularService.buscarConFiltros(
+                null, null, 20L, null, null, null, Pageable.unpaged());
+
+        assertThat(result.getContent()).hasSize(1);
     }
 
     // ==================== TESTS REPONER STOCK ====================

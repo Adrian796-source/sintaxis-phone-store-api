@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.controller;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.dto.DetalleVentaRequestDTO;
 import com.adrian.sintaxis.dto.DetalleVentaResponseDTO;
 import com.adrian.sintaxis.dto.ReporteVentaDTO;
@@ -47,6 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(VentaController.class)
 @Import({ProductoExceptionHandler.class, AuthExceptionHandler.class, ClienteExceptionHandler.class, VentaExceptionHandler.class})
 @AutoConfigureMockMvc(addFilters = false)
+@ActiveProfiles("test")
 class VentaControllerTest {
 
     @Autowired

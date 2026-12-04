@@ -31,6 +31,16 @@ jwt.expiration=86400000
 jwt.blacklist.enabled=true
 jwt.blacklist.cleanup-interval=3600000
 
+# ===== MERCADO PAGO =====
+# Sandbox: MP_ACCESS_TOKEN=TEST-... | Producción: MP_ACCESS_TOKEN=APP_USR-...
+mercadopago.access.token=${MP_ACCESS_TOKEN:}
+mercadopago.public.key=${MP_PUBLIC_KEY:}
+mercadopago.webhook.secret=${MP_WEBHOOK_SECRET:}
+mercadopago.notification.url=${MP_NOTIFICATION_URL:http://localhost:8080/api/webhooks/mercadopago}
+mercadopago.frontend.base-url=${FRONTEND_BASE_URL:http://localhost:8080}
+mercadopago.statement.descriptor=${MP_STATEMENT_DESCRIPTOR:SINTAXIS}
+mercadopago.currency=${MP_CURRENCY:ARS}
+
 # ===== IMAGENES =====
 upload.path=uploads/
 spring.servlet.multipart.max-file-size=5MB

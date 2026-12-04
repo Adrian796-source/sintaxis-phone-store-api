@@ -1,9 +1,12 @@
 package com.adrian.sintaxis.service;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.dto.AccesorioRequestDTO;
 import com.adrian.sintaxis.dto.AccesorioResponseDTO;
 import com.adrian.sintaxis.exception.ResourceNotFoundException;
 import com.adrian.sintaxis.model.Accesorio;
+import com.adrian.sintaxis.model.Subcategoria;
 import com.adrian.sintaxis.repository.AccesorioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@ActiveProfiles("test")
 class AccesorioServiceTest {
 
     @Mock
@@ -168,7 +172,7 @@ class AccesorioServiceTest {
     @Test
     void listarTodos_ShouldReturnPageOfAccesorios() {
         Page<Accesorio> page = new PageImpl<>(Arrays.asList(accesorio, accesorio2));
-        when(accesorioRepository.findAll(any(Pageable.class))).thenReturn(page);
+        when(accesorioRepository.findAllOrderedBySubcategoriaNombre(any(Pageable.class))).thenReturn(page);
 
         Page<AccesorioResponseDTO> result = accesorioService.listarTodos(Pageable.unpaged());
 
@@ -181,9 +185,52 @@ class AccesorioServiceTest {
     }
 
     @Test
+    void listarTodos_ShouldPreserveSubcategoriaThenIdDescOrder() {
+        Subcategoria auriculares = new Subcategoria();
+        auriculares.setIdSubcategoria(2L);
+        auriculares.setNombre("Auriculares");
+
+        Subcategoria fundas = new Subcategoria();
+        fundas.setIdSubcategoria(1L);
+        fundas.setNombre("Fundas");
+
+        Accesorio auricularViejo = new Accesorio();
+        auricularViejo.setIdProducto(10L);
+        auricularViejo.setNombre("Auricular viejo");
+        auricularViejo.setSubcategoria(auriculares);
+
+        Accesorio auricularNuevo = new Accesorio();
+        auricularNuevo.setIdProducto(11L);
+        auricularNuevo.setNombre("Auricular nuevo");
+        auricularNuevo.setSubcategoria(auriculares);
+
+        Accesorio funda = new Accesorio();
+        funda.setIdProducto(5L);
+        funda.setNombre("Funda");
+        funda.setSubcategoria(fundas);
+
+        Accesorio sinSubcategoria = new Accesorio();
+        sinSubcategoria.setIdProducto(99L);
+        sinSubcategoria.setNombre("Sin subcategoría");
+        sinSubcategoria.setSubcategoria(null);
+
+        Page<Accesorio> page = new PageImpl<>(Arrays.asList(
+                auricularNuevo, auricularViejo, funda, sinSubcategoria));
+        when(accesorioRepository.findAllOrderedBySubcategoriaNombre(any(Pageable.class)))
+                .thenReturn(page);
+
+        Page<AccesorioResponseDTO> result = accesorioService.listarTodos(Pageable.unpaged());
+
+        assertThat(result.getContent()).extracting(AccesorioResponseDTO::getIdProducto)
+                .containsExactly(11L, 10L, 5L, 99L);
+        assertThat(result.getContent()).extracting(AccesorioResponseDTO::getSubcategoriaNombre)
+                .containsExactly("Auriculares", "Auriculares", "Fundas", null);
+    }
+
+    @Test
     void listarTodos_ShouldReturnEmptyPage_WhenNoAccesorios() {
         Page<Accesorio> emptyPage = new PageImpl<>(Arrays.asList());
-        when(accesorioRepository.findAll(any(Pageable.class))).thenReturn(emptyPage);
+        when(accesorioRepository.findAllOrderedBySubcategoriaNombre(any(Pageable.class))).thenReturn(emptyPage);
 
         Page<AccesorioResponseDTO> result = accesorioService.listarTodos(Pageable.unpaged());
 

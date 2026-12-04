@@ -48,6 +48,10 @@ public class CelularRequestDTO {
             requiredMode = Schema.RequiredMode.REQUIRED)
     private String marca;
 
+    @Schema(description = "ID de la subcategoría del celular (marca: Samsung, Motorola, Xiaomi, iPhone, etc.)",
+            example = "1")
+    private Long subcategoriaId;
+
     @NotBlank(message = "El modelo es obligatorio")
     @Schema(description = "Modelo del celular",
             example = "Galaxy S24 Ultra",

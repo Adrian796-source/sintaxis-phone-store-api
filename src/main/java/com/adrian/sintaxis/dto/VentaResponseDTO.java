@@ -19,13 +19,13 @@ public class VentaResponseDTO {
     private LocalDateTime fecha;
 
     @Schema(description = "Estado de la venta",
-            example = "CONFIRMADO",
-            allowableValues = {"PENDIENTE", "CONFIRMADO", "ENVIADO", "ENTREGADO", "CANCELADO"})
+            example = "Pagada",
+            allowableValues = {"Pendiente", "Pagada", "Entregada", "Rechazada", "Reembolsada", "Contracargo", "Cancelada"})
     private String estado;
 
     @Schema(description = "Método de pago utilizado",
-            example = "TARJETA_CREDITO",
-            allowableValues = {"TARJETA_CREDITO", "TARJETA_DEBITO", "EFECTIVO", "TRANSFERENCIA", "MERCADO_PAGO"})
+            example = "MERCADO_PAGO_CREDITO",
+            allowableValues = {"EFECTIVO", "TRANSFERENCIA", "MERCADO_PAGO_CREDITO", "MERCADO_PAGO_DEBITO", "MERCADO_PAGO_TRANSFERENCIA", "MERCADO_PAGO_QR"})
     private String metodoPago;
 
     @Schema(description = "Subtotal de la venta (suma de precios sin descuento)",
@@ -40,6 +40,15 @@ public class VentaResponseDTO {
     @Schema(description = "Total de la venta (subtotal - descuento)",
             example = "2990.00")
     private Double total;
+
+    @Schema(description = "ID de preferencia de Mercado Pago (Checkout Pro)", example = "123456789")
+    private String mpPreferenceId;
+
+    @Schema(description = "Estado del pago según Mercado Pago", example = "approved")
+    private String mpStatus;
+
+    @Schema(description = "Detalle del estado del pago según Mercado Pago", example = "accredited")
+    private String mpStatusDetail;
 
     @Schema(description = "ID del cliente que realizó la compra", example = "1")
     private Long idCliente;

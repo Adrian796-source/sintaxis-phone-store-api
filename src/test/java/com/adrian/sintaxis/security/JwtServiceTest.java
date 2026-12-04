@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.security;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -15,6 +17,7 @@ import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@ActiveProfiles("test")
 class JwtServiceTest {
 
     private JwtService jwtService;
@@ -85,6 +88,19 @@ class JwtServiceTest {
 
         boolean isValid = jwtService.esTokenValido(token, otherUser);
         assertThat(isValid).isFalse();
+    }
+
+    @Test
+    void esTokenValido_ShouldReturnFalse_WhenTokenIsExpired() {
+        ReflectionTestUtils.setField(jwtService, "expiration", -1000L);
+        String expiredToken = jwtService.generarToken(userDetails);
+
+        assertThat(jwtService.esTokenValido(expiredToken, userDetails)).isFalse();
+    }
+
+    @Test
+    void esTokenValido_ShouldReturnFalse_WhenTokenIsMalformed() {
+        assertThat(jwtService.esTokenValido("token-invalido", userDetails)).isFalse();
     }
 
     @Test
