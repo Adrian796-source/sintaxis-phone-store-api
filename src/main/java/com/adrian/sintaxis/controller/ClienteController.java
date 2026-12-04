@@ -21,7 +21,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/clientes")
 @RequiredArgsConstructor
-@Tag(name = "Clientes", description = "Gestión de clientes. Todos los endpoints requieren rol ADMIN.")
+@Tag(name = "Clientes", description = "Gestión de clientes. Requiere rol ADMIN. "
+        + "mi-perfil está disponible para CLIENTE.")
 public class ClienteController {
 
     private final IClienteService clienteService;

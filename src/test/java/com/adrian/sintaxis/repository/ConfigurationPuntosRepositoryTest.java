@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.repository;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.model.ConfiguracionPuntos;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +13,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
+@ActiveProfiles("test")
 class ConfiguracionPuntosRepositoryTest {
 
     @Autowired

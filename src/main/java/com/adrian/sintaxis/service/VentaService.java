@@ -22,12 +22,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.adrian.sintaxis.exception.*;
+import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -37,10 +40,17 @@ public class VentaService implements IVentaService {
     // 🔥 Constante para el estado "Pagada", "cancelada" y "venta no encontrada por id"
     private static final String ESTADO_PAGADA = "Pagada";
     private static final String ESTADO_CANCELADA = "Cancelada";
+    private static final String ESTADO_RECHAZADA = "Rechazada";
+    private static final String ESTADO_REEMBOLSADA = "Reembolsada";
+    private static final String ESTADO_CONTRACARGO = "Contracargo";
     // 🔥 Constante para el mensaje de error de recurso no encontrado
     private static final String VENTA_NO_ENCONTRADA = "Venta no encontrada con id: ";
     private static final int PUNTOS_POR_VENTA = 10;
-    private static final List<String> ESTADOS_VALIDOS = List.of("Pendiente", ESTADO_PAGADA, "Entregada", ESTADO_CANCELADA);
+    private static final List<String> ESTADOS_VALIDOS = List.of(
+            "Pendiente", ESTADO_PAGADA, "Entregada", ESTADO_RECHAZADA,
+            ESTADO_REEMBOLSADA, ESTADO_CONTRACARGO, ESTADO_CANCELADA);
+    private static final Set<String> ESTADOS_QUE_LIBERAN_STOCK = Set.of(
+            ESTADO_CANCELADA, ESTADO_RECHAZADA, ESTADO_REEMBOLSADA, ESTADO_CONTRACARGO);
     private static final double DESCUENTO_VIP = 0.10;
 
     private final VentaRepository ventaRepository;
@@ -79,6 +89,9 @@ public class VentaService implements IVentaService {
         dto.setSubtotal(venta.getSubtotal() != null ? venta.getSubtotal() : 0.0);
         dto.setDescuento(venta.getDescuento() != null ? venta.getDescuento() : 0.0);
         dto.setTotal(venta.getTotal() != null ? venta.getTotal() : 0.0);
+        dto.setMpPreferenceId(venta.getMpPreferenceId());
+        dto.setMpStatus(venta.getMpStatus());
+        dto.setMpStatusDetail(venta.getMpStatusDetail());
         if (venta.getCliente() != null) {
             dto.setIdCliente(venta.getCliente().getIdCliente());
             dto.setNombreCliente(venta.getCliente().getNombre() != null ? venta.getCliente().getNombre() : "");
@@ -101,12 +114,24 @@ public class VentaService implements IVentaService {
      * En ese caso la venta SIEMPRE debe quedar asociada a su propio perfil.
      */
     private boolean esClienteAutenticado() {
+        return tieneRol("ROLE_CLIENTE");
+    }
+
+    /**
+     * Indica si la petición actual corresponde a un usuario de backoffice.
+     * ADMIN y EMPLEADO pueden registrar ventas para un cliente existente.
+     */
+    private boolean esStaffAutenticado() {
+        return tieneRol("ROLE_ADMIN") || tieneRol("ROLE_EMPLEADO");
+    }
+
+    private boolean tieneRol(String rol) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         return auth != null
                 && auth.isAuthenticated()
                 && !"anonymousUser".equals(auth.getPrincipal())
                 && auth.getAuthorities().stream()
-                        .anyMatch(a -> "ROLE_CLIENTE".equals(a.getAuthority()));
+                        .anyMatch(a -> rol.equals(a.getAuthority()));
     }
 
     /**
@@ -133,36 +158,45 @@ public class VentaService implements IVentaService {
             throw new VentaSinDetallesException("La venta debe tener al menos un producto");
         }
 
-        boolean esClienteAutenticado = esClienteAutenticado();
-        Cliente cliente = esClienteAutenticado ? resolverClientePropio() : null;
+        Cliente cliente;
 
-        // Solo se acepta el idCliente del payload cuando quien compra no es un
-        // CLIENTE autenticado (invitado, o ADMIN/EMPLEADO vendiendo a un tercero)
-        // y siempre que el cliente esté activo.
-        if (cliente == null && !esClienteAutenticado && dto.getIdCliente() != null) {
-            cliente = clienteRepository.findById(dto.getIdCliente())
-                    .filter(Cliente::isActivo)
-                    .orElse(null);
-        }
-
-        if (cliente == null) {
-            if (esClienteAutenticado) {
+        if (esClienteAutenticado()) {
+            // La compra de un CLIENTE siempre se vincula a su propio perfil.
+            // El idCliente enviado por el navegador se ignora por seguridad.
+            cliente = resolverClientePropio();
+            if (cliente == null) {
                 throw new UsuarioSinClienteException(
                         "El usuario autenticado no tiene un cliente activo asociado");
             }
-            Cliente nuevo = new Cliente();
-            nuevo.setNombre("Cliente");
-            nuevo.setApellido("Invitado");
-            nuevo.setEmail("invitado_" + System.currentTimeMillis() + "@sintaxis.com");
-            nuevo.setTelefono("000000000");
-            nuevo.setActivo(true);
-            cliente = clienteRepository.save(nuevo);
+        } else if (esStaffAutenticado()) {
+            // Backoffice: ADMIN/EMPLEADO deben indicar un cliente existente y activo.
+            if (dto.getIdCliente() == null) {
+                throw new UsuarioSinClienteException(
+                        "Debe indicar un idCliente activo para registrar la venta");
+            }
+            cliente = clienteRepository.findById(dto.getIdCliente())
+                    .filter(Cliente::isActivo)
+                    .orElseThrow(() -> new ClienteNoEncontradoException(
+                            "Cliente no encontrado o inactivo con id: " + dto.getIdCliente()));
+        } else {
+            // Defensa en profundidad: la compra desde la tienda exige ROLE_CLIENTE.
+            throw new UsuarioSinClienteException(
+                    "La compra en la tienda requiere iniciar sesión con una cuenta de cliente");
         }
 
         Venta venta = new Venta();
         venta.setCliente(cliente);
         venta.setEstado(dto.getEstado());
-        venta.setMetodoPago(dto.getMetodoPago());
+        String metodoPago = dto.getMetodoPago() != null
+                ? dto.getMetodoPago().trim().toUpperCase(Locale.ROOT)
+                : "EFECTIVO";
+        // Cualquier alias de QR (QR, PAGO_QR, BILLETERA_QR, etc.) se persiste
+        // bajo el identificador canónico para que aparezca correctamente tanto
+        // en el panel de Ventas como en el historial del cliente.
+        if (metodoPago.contains("QR")) {
+            metodoPago = "MERCADO_PAGO_QR";
+        }
+        venta.setMetodoPago(metodoPago);
         venta.setFecha(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
         venta.setActivo(true);
 
@@ -204,13 +238,13 @@ public class VentaService implements IVentaService {
         venta.setDescuento(descuento);
         venta.setTotal(subtotal - descuento);
 
-        Venta ventaGuardada = ventaRepository.save(venta);
-
         if (ESTADO_PAGADA.equals(dto.getEstado())) {
-            int puntos = clienteService.calcularPuntosPorMonto(ventaGuardada.getTotal());
+            int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
             clienteService.agregarPuntos(cliente.getIdCliente(), puntos);
+            venta.setPuntosOtorgados(true);
         }
 
+        Venta ventaGuardada = ventaRepository.save(venta);
         return toDTO(ventaGuardada);
     }
 
@@ -348,29 +382,141 @@ public class VentaService implements IVentaService {
         Venta venta = ventaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(VENTA_NO_ENCONTRADA + id));
 
-        if (ESTADO_CANCELADA.equals(venta.getEstado())) {
-            throw new VentaCanceladaException("No se puede cambiar el estado de una venta cancelada");
+        if (esEstadoTerminal(venta.getEstado())) {
+            throw new VentaCanceladaException(
+                    "No se puede cambiar el estado de una venta cancelada, rechazada, reembolsada o con contracargo");
         }
 
+        // Los pagos online de Mercado Pago solo se confirman por webhook firmado.
+        if (ESTADO_PAGADA.equals(nuevoEstado) && esMetodoMercadoPagoOnline(venta.getMetodoPago())) {
+            throw new EstadoInvalidoException(
+                    "Las ventas de Mercado Pago solo pueden marcarse Pagadas mediante el webhook firmado");
+        }
+
+        aplicarTransicionEstado(venta, nuevoEstado);
+        return toDTO(ventaRepository.save(venta));
+    }
+
+    /**
+     * Aplica el resultado confirmado por Mercado Pago. El estado y el monto se
+     * resuelven server-side; nunca se confía en datos enviados por el navegador.
+     */
+    @Override
+    public VentaResponseDTO aplicarResultadoPago(Long idVenta, Long paymentId,
+                                                 String mpStatus, String mpStatusDetail,
+                                                 BigDecimal montoConfirmado) {
+        Venta venta = ventaRepository.findById(idVenta)
+                .orElseThrow(() -> new ResourceNotFoundException(VENTA_NO_ENCONTRADA + idVenta));
+
+        // Evita que un pago distinto modifique una venta ya vinculada.
+        if (venta.getMpPaymentId() != null && !venta.getMpPaymentId().equals(paymentId)) {
+            throw new EstadoInvalidoException(
+                    "La venta ya está vinculada a otro pago de Mercado Pago");
+        }
+
+        venta.setMpPaymentId(paymentId);
+        venta.setMpStatus(mpStatus);
+        venta.setMpStatusDetail(mpStatusDetail);
+
+        String nuevoEstado = mapearEstadoMercadoPago(mpStatus);
+        if (nuevoEstado == null) {
+            return toDTO(ventaRepository.save(venta));
+        }
+
+        if (ESTADO_PAGADA.equals(nuevoEstado)) {
+            if (montoConfirmado == null || venta.getTotal() == null
+                    || montoConfirmado.subtract(BigDecimal.valueOf(venta.getTotal())).abs()
+                    .compareTo(new BigDecimal("0.01")) > 0) {
+                throw new PagoMontoInvalidoException(
+                        "El monto confirmado por Mercado Pago no coincide con el total de la venta");
+            }
+            if (esEstadoTerminal(venta.getEstado())) {
+                // Un pago aprobado no debe revivir ventas rechazadas, reembolsadas o canceladas.
+                return toDTO(ventaRepository.save(venta));
+            }
+        }
+
+        // Los webhooks pueden llegar duplicados o fuera de orden. Nunca se
+        // degrada una venta ya pagada/entregada por un "pending" tardío.
+        String estadoActual = venta.getEstado();
+        if (esEstadoTerminal(estadoActual) && !esEstadoTerminal(nuevoEstado)) {
+            return toDTO(ventaRepository.save(venta));
+        }
+        if (("Pagada".equals(estadoActual) || "Entregada".equals(estadoActual))
+                && "Pendiente".equals(nuevoEstado)) {
+            return toDTO(ventaRepository.save(venta));
+        }
+        if ("Entregada".equals(estadoActual) && ESTADO_PAGADA.equals(nuevoEstado)) {
+            return toDTO(ventaRepository.save(venta));
+        }
+
+        aplicarTransicionEstado(venta, nuevoEstado);
+        return toDTO(ventaRepository.save(venta));
+    }
+
+    private void aplicarTransicionEstado(Venta venta, String nuevoEstado) {
         String estadoAnterior = venta.getEstado();
+        if (nuevoEstado.equals(estadoAnterior)) {
+            return;
+        }
+
         venta.setEstado(nuevoEstado);
 
-        if (ESTADO_CANCELADA.equals(nuevoEstado)) {
+        if (ESTADOS_QUE_LIBERAN_STOCK.contains(nuevoEstado) && !venta.isStockRestaurado()) {
             venta.getDetalles().forEach(d -> {
                 d.getProducto().devolverStock(d.getCantidad());
                 productoRepository.save(d.getProducto());
             });
-            if (ESTADO_PAGADA.equals(estadoAnterior)) {
-                int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
-                clienteService.restarPuntos(venta.getCliente().getIdCliente(), puntos);
-            }
+            venta.setStockRestaurado(true);
         }
 
-        if (ESTADO_PAGADA.equals(nuevoEstado) && !ESTADO_PAGADA.equals(estadoAnterior)) {
+        if (ESTADO_PAGADA.equals(nuevoEstado) && !venta.isPuntosOtorgados()) {
             int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
             clienteService.agregarPuntos(venta.getCliente().getIdCliente(), puntos);
+            venta.setPuntosOtorgados(true);
         }
 
-        return toDTO(ventaRepository.save(venta));
+        // Compatibilidad con ventas históricas: si el estado anterior era pagado,
+        // los puntos se consideran vigentes aunque el flag no existiera antes.
+        boolean puntosVigentes = venta.isPuntosOtorgados()
+                || ESTADO_PAGADA.equals(estadoAnterior)
+                || "Entregada".equals(estadoAnterior);
+        if (ESTADOS_QUE_LIBERAN_STOCK.contains(nuevoEstado) && puntosVigentes) {
+            int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
+            clienteService.restarPuntos(venta.getCliente().getIdCliente(), puntos);
+            venta.setPuntosOtorgados(false);
+        }
+    }
+
+    private boolean esEstadoTerminal(String estado) {
+        return ESTADO_CANCELADA.equals(estado)
+                || ESTADO_RECHAZADA.equals(estado)
+                || ESTADO_REEMBOLSADA.equals(estado)
+                || ESTADO_CONTRACARGO.equals(estado);
+    }
+
+    private boolean esMetodoMercadoPagoOnline(String metodoPago) {
+        if (metodoPago == null) {
+            return false;
+        }
+        String metodo = metodoPago.trim().toUpperCase(Locale.ROOT);
+        return "MERCADO_PAGO_CREDITO".equals(metodo)
+                || "MERCADO_PAGO_DEBITO".equals(metodo)
+                || "MERCADO_PAGO_QR".equals(metodo);
+    }
+
+    private String mapearEstadoMercadoPago(String mpStatus) {
+        if (mpStatus == null) {
+            return null;
+        }
+        return switch (mpStatus.trim().toLowerCase(Locale.ROOT)) {
+            case "approved", "processed" -> ESTADO_PAGADA;
+            case "pending", "in_process", "processing", "authorized", "action_required" -> "Pendiente";
+            case "rejected", "failed" -> ESTADO_RECHAZADA;
+            case "cancelled", "canceled" -> ESTADO_CANCELADA;
+            case "refunded" -> ESTADO_REEMBOLSADA;
+            case "charged_back" -> ESTADO_CONTRACARGO;
+            default -> null;
+        };
     }
 }

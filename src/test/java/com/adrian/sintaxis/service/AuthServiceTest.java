@@ -1,6 +1,9 @@
 package com.adrian.sintaxis.service;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.dto.*;
+import com.adrian.sintaxis.exception.EmailYaExistenteException;
 import com.adrian.sintaxis.model.Cliente;
 import com.adrian.sintaxis.model.Rol;
 import com.adrian.sintaxis.model.Usuario;
@@ -30,9 +33,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@ActiveProfiles("test")
 class AuthServiceTest {
 
     @Mock
@@ -262,6 +267,67 @@ class AuthServiceTest {
 
         verify(usuarioRepository, never()).save(any(Usuario.class));
         verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
+    void register_ShouldThrowException_WhenEmailAlreadyExistsAsUsuario() {
+        when(usuarioRepository.existsByEmail("juan@test.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(registerRequestDTO))
+                .isInstanceOf(EmailYaExistenteException.class)
+                .hasMessageContaining("El email ya está registrado");
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+        verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
+    void register_ShouldThrowException_WhenEmailAlreadyExistsAsCliente() {
+        when(usuarioRepository.existsByEmail("juan@test.com")).thenReturn(false);
+        when(clienteRepository.existsByEmailIgnoreCase("juan@test.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(registerRequestDTO))
+                .isInstanceOf(EmailYaExistenteException.class)
+                .hasMessageContaining("El email ya está registrado");
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+        verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
+    void register_ShouldNormalizeEmailBeforeCheckingDuplicates() {
+        registerRequestDTO.setEmail("  JUAN@TEST.COM  ");
+        when(usuarioRepository.existsByEmail("juan@test.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(registerRequestDTO))
+                .isInstanceOf(EmailYaExistenteException.class)
+                .hasMessageContaining("El email ya está registrado");
+
+        verify(usuarioRepository).existsByEmail("juan@test.com");
+    }
+
+    @Test
+    void register_ShouldStoreNormalizedEmail_WhenValid() {
+        registerRequestDTO.setEmail("  JUAN@TEST.COM  ");
+
+        when(usuarioRepository.existsByEmail("juan@test.com")).thenReturn(false);
+        when(clienteRepository.existsByEmailIgnoreCase("juan@test.com")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("encodedPassword");
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> {
+            Usuario usuarioGuardado = invocation.getArgument(0);
+            usuarioGuardado.setIdUsuario(1L);
+            return usuarioGuardado;
+        });
+        when(userDetailsService.loadUserByUsername("juan@test.com")).thenReturn(userDetails);
+        when(jwtService.generarToken(userDetails)).thenReturn("jwt-token-mock");
+
+        AuthResponseDTO result = authService.register(registerRequestDTO);
+
+        assertThat(result.getEmail()).isEqualTo("juan@test.com");
+        verify(clienteRepository).save(argThat(c -> "juan@test.com".equals(c.getEmail())));
+        verify(usuarioRepository).save(argThat(u -> "juan@test.com".equals(u.getEmail())));
+        verify(userDetailsService).loadUserByUsername("juan@test.com");
     }
 
     @Test
@@ -530,5 +596,36 @@ class AuthServiceTest {
 
         assertThat(result).isEmpty();
         verify(clienteRepository).findAll();
+    }
+
+    // ==================== TESTS LISTAR USUARIOS ====================
+
+    @Test
+    void listarUsuarios_ShouldReturnUsersInDescendingIdOrder() {
+        Usuario usuario1 = new Usuario();
+        usuario1.setIdUsuario(1L);
+        usuario1.setNombre("Usuario Viejo");
+        usuario1.setEmail("viejo@test.com");
+        usuario1.setRol(Rol.CLIENTE);
+        usuario1.setActivo(true);
+
+        Usuario usuario2 = new Usuario();
+        usuario2.setIdUsuario(2L);
+        usuario2.setNombre("Usuario Nuevo");
+        usuario2.setEmail("nuevo@test.com");
+        usuario2.setRol(Rol.EMPLEADO);
+        usuario2.setActivo(true);
+
+        when(usuarioRepository.findAllByOrderByIdUsuarioDesc())
+                .thenReturn(Arrays.asList(usuario2, usuario1));
+
+        List<UsuarioResponseDTO> result = authService.listarUsuarios();
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getIdUsuario()).isEqualTo(2L);
+        assertThat(result.get(0).getEmail()).isEqualTo("nuevo@test.com");
+        assertThat(result.get(1).getIdUsuario()).isEqualTo(1L);
+        assertThat(result.get(1).getEmail()).isEqualTo("viejo@test.com");
+        verify(usuarioRepository).findAllByOrderByIdUsuarioDesc();
     }
 }

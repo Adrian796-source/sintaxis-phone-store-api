@@ -1,11 +1,16 @@
 package com.adrian.sintaxis.repository;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.model.Celular;
+import com.adrian.sintaxis.model.Subcategoria;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -13,6 +18,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
+@ActiveProfiles("test")
 class CelularRepositoryTest {
 
     @Autowired
@@ -154,5 +160,97 @@ class CelularRepositoryTest {
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getMarca()).isEqualTo("Apple");
+    }
+
+    @Test
+    void findBySubcategoriaIdSubcategoria_ShouldReturnOnlyCelularesOfThatSubcategoria() {
+        Subcategoria samsung = crearSubcategoria("Samsung Test", Subcategoria.TIPO_CELULAR);
+        Celular galaxyA = crearCelular("Galaxy A55", samsung);
+        Celular galaxyS = crearCelular("Galaxy S24", samsung);
+        entityManager.flush();
+
+        List<Celular> resultado = celularRepository.findBySubcategoriaIdSubcategoria(samsung.getIdSubcategoria());
+
+        assertThat(resultado).hasSize(2);
+        assertThat(resultado).extracting(Celular::getNombre)
+                .containsExactlyInAnyOrder("Galaxy A55", "Galaxy S24");
+        assertThat(celularRepository.countBySubcategoriaIdSubcategoria(samsung.getIdSubcategoria()))
+                .isEqualTo(2);
+        assertThat(galaxyA.getSubcategoria().getIdSubcategoria())
+                .isEqualTo(galaxyS.getSubcategoria().getIdSubcategoria());
+    }
+
+    @Test
+    void findAllOrderedBySubcategoriaNombre_ShouldGroupBySubcategoriaAscAndIdDescWithNullsLast() {
+        Subcategoria samsung = crearSubcategoria("Samsung Test", Subcategoria.TIPO_CELULAR);
+        Subcategoria xiaomi = crearSubcategoria("Xiaomi Test", Subcategoria.TIPO_CELULAR);
+
+        Celular samsungViejo = crearCelular("Samsung viejo", samsung);
+        Celular samsungNuevo = crearCelular("Samsung nuevo", samsung);
+        Celular xiaomiNuevo = crearCelular("Xiaomi nuevo", xiaomi);
+        entityManager.flush();
+
+        List<Celular> resultado = celularRepository.findAllOrderedBySubcategoriaNombre();
+
+        assertThat(resultado).extracting(Celular::getNombre)
+                .containsExactly(
+                        "Samsung nuevo",
+                        "Samsung viejo",
+                        "Xiaomi nuevo",
+                        "Xiaomi 14 Pro",
+                        "iPhone 15 Pro Max",
+                        "Samsung Galaxy S24 Ultra"
+                );
+        assertThat(resultado).extracting(Celular::getIdProducto)
+                .containsExactly(
+                        samsungNuevo.getIdProducto(),
+                        samsungViejo.getIdProducto(),
+                        xiaomiNuevo.getIdProducto(),
+                        celular3.getIdProducto(),
+                        celular2.getIdProducto(),
+                        celular1.getIdProducto()
+                );
+        assertThat(resultado.get(0).getSubcategoria().getNombre()).isEqualTo("Samsung Test");
+        assertThat(resultado.get(resultado.size() - 1).getSubcategoria()).isNull();
+    }
+
+    @Test
+    void findAllOrderedBySubcategoriaNombrePaged_ShouldApplySameOrder() {
+        Subcategoria samsung = crearSubcategoria("Samsung Test", Subcategoria.TIPO_CELULAR);
+        Celular samsungViejo = crearCelular("Samsung viejo", samsung);
+        Celular samsungNuevo = crearCelular("Samsung nuevo", samsung);
+        entityManager.flush();
+
+        Page<Celular> resultado = celularRepository.findAllOrderedBySubcategoriaNombre(PageRequest.of(0, 10));
+
+        assertThat(resultado.getContent()).extracting(Celular::getNombre)
+                .containsSubsequence("Samsung nuevo", "Samsung viejo");
+        assertThat(resultado.getContent().get(0).getIdProducto())
+                .isEqualTo(samsungNuevo.getIdProducto());
+        assertThat(resultado.getTotalElements()).isGreaterThanOrEqualTo(5);
+    }
+
+    private Subcategoria crearSubcategoria(String nombre, String tipo) {
+        Subcategoria subcategoria = new Subcategoria();
+        subcategoria.setNombre(nombre);
+        subcategoria.setTipo(tipo);
+        entityManager.persist(subcategoria);
+        return subcategoria;
+    }
+
+    private Celular crearCelular(String nombre, Subcategoria subcategoria) {
+        Celular celular = new Celular();
+        celular.setNombre(nombre);
+        celular.setSubcategoria(subcategoria);
+        celular.setPrecio(999.99);
+        celular.setStock(10);
+        celular.setStockMinimo(1);
+        celular.setMarca(subcategoria.getNombre());
+        celular.setCategoria("Celular");
+        celular.setFechaAlta(LocalDateTime.now());
+        celular.setActivo(true);
+        celular.setModelo(nombre);
+        entityManager.persist(celular);
+        return celular;
     }
 }

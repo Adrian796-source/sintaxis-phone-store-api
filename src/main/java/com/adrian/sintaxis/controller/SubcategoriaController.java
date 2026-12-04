@@ -16,16 +16,18 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/subcategorias")
-@Tag(name = "Subcategorías", description = "Gestión de subcategorías para accesorios")
+@Tag(name = "Subcategorías", description = "Gestión de subcategorías para celulares y accesorios")
 public class SubcategoriaController {
 
     @Autowired
     private SubcategoriaService subcategoriaService;
 
     @GetMapping
-    @Operation(summary = "Listar todas las subcategorías (Público)")
-    public ResponseEntity<List<SubcategoriaDTO>> listar() {
-        return ResponseEntity.ok(subcategoriaService.listarTodas());
+    @Operation(summary = "Listar subcategorías (Público)",
+            description = "Sin parámetros devuelve todas. Con `tipo=CELULAR` o `tipo=ACCESORIO` filtra por tipo de producto.")
+    public ResponseEntity<List<SubcategoriaDTO>> listar(
+            @RequestParam(required = false) String tipo) {
+        return ResponseEntity.ok(subcategoriaService.listarPorTipo(tipo));
     }
 
     @PostMapping
@@ -47,7 +49,7 @@ public class SubcategoriaController {
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'EMPLEADO')")
     @Operation(summary = "Eliminar subcategoría (ADMIN o EMPLEADO)",
-            description = "Elimina la subcategoría y desvincula los accesorios asociados (quedan sin subcategoría, sin perderse del inventario).",
+            description = "Elimina la subcategoría y desvincula los celulares y accesorios asociados (quedan sin subcategoría, sin perderse del inventario).",
             security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         subcategoriaService.eliminar(id);

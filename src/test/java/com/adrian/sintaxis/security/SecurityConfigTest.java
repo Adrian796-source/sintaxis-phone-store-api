@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.security;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(locations = "classpath:application-test.properties")
+@ActiveProfiles("test")
 class SecurityConfigTest {
 
     @Autowired
@@ -117,6 +120,33 @@ class SecurityConfigTest {
         // ✅ Luego acceder a mis-ventas
         mockMvc.perform(get("/api/ventas/mis-ventas"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldDenyAnonymousToCreateVenta() throws Exception {
+        mockMvc.perform(post("/api/ventas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "CLIENTE")
+    void shouldAllowClienteToReachCreateVentaEndpoint() throws Exception {
+        // Sin detalles la validación responde 400: la petición superó la capa de seguridad.
+        mockMvc.perform(post("/api/ventas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = "EMPLEADO")
+    void shouldAllowEmpleadoToReachCreateVentaEndpoint() throws Exception {
+        mockMvc.perform(post("/api/ventas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

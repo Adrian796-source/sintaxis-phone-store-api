@@ -1,8 +1,11 @@
 package com.adrian.sintaxis.model;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
+@ActiveProfiles("test")
 class RolTest {
 
     @Test

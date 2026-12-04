@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.repository;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.model.Cliente;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -8,12 +10,14 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
+@ActiveProfiles("test")
 class ClienteRepositoryTest {
 
     @Autowired
@@ -140,6 +144,26 @@ class ClienteRepositoryTest {
         assertThat(result).isPresent();
         assertThat(result.get().getNombre()).isEqualTo("Activo");
         assertThat(result.get().isActivo()).isTrue();
+    }
+
+    @Test
+    void findByActivoTrueOrderByIdClienteDesc_ShouldReturnNewestFirstAndExcludeInactive() {
+        Cliente nuevo = new Cliente();
+        nuevo.setNombre("Nuevo");
+        nuevo.setApellido("Cliente");
+        nuevo.setEmail("nuevo@test.com");
+        nuevo.setActivo(true);
+        entityManager.persist(nuevo);
+        entityManager.flush();
+
+        List<Cliente> result = clienteRepository.findByActivoTrueOrderByIdClienteDesc();
+
+        assertThat(result).isNotEmpty();
+        assertThat(result).extracting(Cliente::getIdCliente)
+                .isSortedAccordingTo(Comparator.reverseOrder());
+        assertThat(result.get(0).getIdCliente()).isEqualTo(nuevo.getIdCliente());
+        assertThat(result).extracting(Cliente::getIdCliente)
+                .doesNotContain(cliente3.getIdCliente());
     }
 
     @Test

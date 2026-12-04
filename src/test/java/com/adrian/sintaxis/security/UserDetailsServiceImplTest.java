@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.security;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.model.Rol;
 import com.adrian.sintaxis.model.Usuario;
 import com.adrian.sintaxis.repository.UsuarioRepository;
@@ -19,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@ActiveProfiles("test")
 class UserDetailsServiceImplTest {
 
     @Mock

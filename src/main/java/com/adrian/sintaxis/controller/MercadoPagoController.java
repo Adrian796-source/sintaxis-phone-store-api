@@ -19,7 +19,10 @@ public class MercadoPagoController {
     private final MercadoPagoService mercadoPagoService;
 
     @PostMapping("/crear-preferencia")
-    @Operation(summary = "Crear preferencia de pago en Mercado Pago", description = "Genera un preference_id y un init_point para derivar el cobro de la venta hacia el flujo seguro de Mercado Pago.")
+    @Operation(summary = "Crear preferencia de pago en Mercado Pago",
+            description = "Crea una preferencia real de Checkout Pro con precios validados server-side. "
+                    + "Devuelve el init_point para redirigir al checkout seguro de Mercado Pago. "
+                    + "La venta solo se marca Pagada cuando el webhook firmado confirma el pago.")
     public ResponseEntity<MercadoPagoPreferenceResponseDTO> crearPreferencia(@Valid @RequestBody MercadoPagoPreferenceRequestDTO dto) {
         MercadoPagoPreferenceResponseDTO response = mercadoPagoService.crearPreferencia(dto);
         return ResponseEntity.ok(response);

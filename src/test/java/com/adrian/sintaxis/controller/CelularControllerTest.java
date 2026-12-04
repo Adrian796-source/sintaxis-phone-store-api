@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.controller;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.dto.CelularRequestDTO;
 import com.adrian.sintaxis.dto.CelularResponseDTO;
 import com.adrian.sintaxis.exception.ProductoNoEncontradoException;
@@ -40,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(CelularController.class)
 @Import({ProductoExceptionHandler.class, AuthExceptionHandler.class, ClienteExceptionHandler.class, VentaExceptionHandler.class})
 @AutoConfigureMockMvc(addFilters = false)
+@ActiveProfiles("test")
 class CelularControllerTest {
 
     @Autowired
@@ -264,7 +267,7 @@ class CelularControllerTest {
         Page<CelularResponseDTO> page = new PageImpl<>(celulares);
 
         when(celularService.buscarConFiltros(
-                eq("Apple"), eq("iOS 17"), eq(1000.0), eq(1500.0), eq(true), any(Pageable.class)))
+                eq("Apple"), eq("iOS 17"), eq(null), eq(1000.0), eq(1500.0), eq(true), any(Pageable.class)))
                 .thenReturn(page);
 
         mockMvc.perform(get("/api/celulares/buscar")
@@ -278,6 +281,22 @@ class CelularControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].nombre").value("iPhone 15 Pro"));
+    }
+
+    @Test
+    void buscarConFiltros_ShouldAceptarSubcategoriaId() throws Exception {
+        Page<CelularResponseDTO> page = new PageImpl<>(List.of(celularResponseDTO));
+
+        when(celularService.buscarConFiltros(
+                eq(null), eq(null), eq(20L), eq(null), eq(null), eq(null), any(Pageable.class)))
+                .thenReturn(page);
+
+        mockMvc.perform(get("/api/celulares/buscar")
+                        .param("subcategoriaId", "20")
+                        .param("page", "0")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1));
     }
 
     @Test

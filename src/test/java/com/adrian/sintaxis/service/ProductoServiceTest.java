@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.service;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.dto.ProductoResponseDTO;
 import com.adrian.sintaxis.model.Producto;
 import com.adrian.sintaxis.repository.ProductoRepository;
@@ -22,6 +24,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@ActiveProfiles("test")
 class ProductoServiceTest {
 
     @Mock

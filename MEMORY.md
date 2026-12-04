@@ -1,5 +1,124 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
+## Última Actualización: Integración Real de Mercado Pago Checkout Pro + Webhook Firmado
+
+- [x] **SDK oficial y configuración:** se agregó `com.mercadopago:sdk-java:3.7.0`. `application.properties` ahora define `mercadopago.access.token`, `public.key`, `webhook.secret`, `notification.url`, `frontend.base-url`, `statement.descriptor` y `currency`, todos por variables de entorno (`MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`, `MP_NOTIFICATION_URL`, `FRONTEND_BASE_URL`, `MP_STATEMENT_DESCRIPTOR`, `MP_CURRENCY`). Sandbox usa `TEST-...`; producción `APP_USR-...`.
+- [x] **Gateway mockeable:** nuevo `MercadoPagoGateway` + `SdkMercadoPagoGateway` (`PreferenceClient` / `PaymentClient`). `MercadoPagoSignatureValidator` + `SdkMercadoPagoSignatureValidator` envuelven `WebhookSignatureValidator`. Los tests mockean ambos y nunca abren conexiones reales.
+- [x] **Preferencias reales:** `MercadoPagoService.crearPreferencia` construye ítems desde `Venta.detalles` y precios persistidos, usa `external_reference = SINTAXIS-{idVenta}`, `notification_url`, `back_urls`, `auto_return`, moneda y statement descriptor. Si hay descuento, usa un ítem resumen para que el monto coincida exactamente con el total. Reutiliza preferencias pendientes y valida que el cliente autenticado sea dueño de la venta (ADMIN/EMPLEADO pueden asistir).
+- [x] **Webhook firmado:** `POST /api/webhooks/mercadopago` es público pero exige `x-signature` válido. `MercadoPagoWebhookService` consulta el pago server-side (`GET /v1/payments/{id}`) y nunca confía en el body o en parámetros del navegador.
+- [x] **Estados e idempotencia:** se agregaron `mpPreferenceId`, `mpInitPoint`, `mpSandboxInitPoint`, `mpPaymentId`, `mpStatus`, `mpStatusDetail`, `puntosOtorgados` y `stockRestaurado` a `Venta`. Mapeo: approved/processed→Pagada; pending/in_process/processing/authorized→Pendiente; rejected/failed→Rechazada; cancelled/canceled→Cancelada; refunded→Reembolsada; charged_back→Contracargo. Webhooks duplicados o fuera de orden no duplican puntos, stock ni cobros; se valida el monto contra el total server-side.
+- [x] **Flujos separados:** `MERCADO_PAGO_CREDITO`, `MERCADO_PAGO_DEBITO` y `MERCADO_PAGO_QR` usan Checkout Pro y redirigen a `init_point`/`sandbox_init_point`. `EFECTIVO` y `TRANSFERENCIA` conservan el flujo offline con venta `Pendiente` confirmada manualmente por Admin/Empleado.
+- [x] **Frontend sin datos de tarjeta:** se eliminaron por completo los campos de número de tarjeta, CVV, vencimiento y titular. Los métodos online muestran un aviso y redirigen a Mercado Pago. Al volver, la tienda consulta el estado real de la venta y nunca marca pagos desde el navegador. Se agregaron badge/opciones para Rechazada, Reembolsada y Contracargo en el panel admin.
+- [x] **Seguridad:** `/api/pagos/**` exige `ROLE_CLIENTE`, `ROLE_ADMIN` o `ROLE_EMPLEADO`; el webhook está permitido sin JWT pero protegido por firma. Se mantiene el aislamiento H2 (`@ActiveProfiles("test")`) y BCrypt.
+- [x] **Tests:** nuevos `MercadoPagoServiceTest`, `MercadoPagoWebhookServiceTest`, `MercadoPagoWebhookControllerTest`, `VentaServiceMercadoPagoTest`, `SdkMercadoPagoGatewayTest` y `SdkMercadoPagoSignatureValidatorTest`, todos sin red: gateway/validator mockeados y firma HMAC validada localmente. Se actualizaron tests de `VentaService` por la idempotencia de puntos/stock.
+- **Suite Verificada:** 459 tests Maven pasando (`0 failures, 0 errors`) sobre `jdbc:h2:mem:testdb`, 8 tests Node pasando y `node --check` OK en `app.js` y `modal_pago.js`.
+
+## Actualización Anterior: Endurecimiento de Seguridad en Testing — Aislamiento Total de PostgreSQL (H2)
+
+- [x] **Aislamiento H2 estricto:** `src/test/resources/application-test.properties` usa `jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1`, `org.h2.Driver` y `spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect` para sobrescribir el dialecto PostgreSQL de `application.properties`. La suite nunca se conecta ni modifica PostgreSQL.
+- [x] **Perfil `test` obligatorio:** las 39 clases Java de test existentes más la nueva guardia declaran `@ActiveProfiles("test")`. `mvn test` arranca siempre con el perfil `test` y datasource H2.
+- [x] **Guardia anti-regresión:** nuevo `TestDatabaseIsolationTest` (`@SpringBootTest`, `@ActiveProfiles("test")`) verifica que el perfil activo sea `test` y que la URL JDBC real empiece con `jdbc:h2:mem:testdb` y no contenga `postgresql`.
+- [x] **Sin admin de prueba en producción:** `DataInitializer` quedó anotado con `@Profile("!test")`; no se ejecuta en tests y sus credenciales siguen viniendo exclusivamente de `${ADMIN_EMAIL}` / `${ADMIN_PASSWORD}`. No se crean usuarios admin/customer de prueba en PostgreSQL ni en `src/main`.
+- [x] **Auditoría de secretos en `src/main`:** no se encontraron credenciales, passwords, tokens ni API keys hardcodeadas. Los únicos emails detectados son ejemplos de Swagger en DTOs. JWT, DB, admin, Mercado Pago y upload se resuelven por variables de entorno o placeholders `${...}`.
+- [x] **Documentación de seguridad:** `AGENTS.md` y `docs/constitution.md` incorporan reglas explícitas: PostgreSQL solo dev/producción; tests y verificaciones de IA siempre en H2 con `@ActiveProfiles("test")`; datos temporales solo en scope de test; secretos fuera del código; verificación de navegador únicamente en `http://localhost:8080` con sesión aislada/incógnito.
+- [x] **Chequeo de seguridad:** se confirmó `BCryptPasswordEncoder`, protección por roles (`ROLE_ADMIN` vs `ROLE_CLIENTE`, más `ROLE_EMPLEADO` en backoffice) y placeholders de entorno intactos.
+- **Suite Verificada:** 437 tests Maven pasando (`0 failures, 0 errors`), con todas las conexiones registradas contra `jdbc:h2:mem:testdb` (`BUILD SUCCESS`).
+
+## Actualización Anterior: Subcategorías (Marcas) para Celulares — Paridad con Accesorios
+
+- [x] **Modelo y datos:** `Celular` ahora tiene `@ManyToOne Subcategoria subcategoria` (`id_subcategoria`, nullable) para no invalidar teléfonos existentes. `Subcategoria` suma `tipo` (`CELULAR` / `ACCESORIO`, nullable); las filas históricas sin tipo se interpretan como `ACCESORIO` por compatibilidad.
+- [x] **Repositorios y orden:** `CelularRepository` incorpora `findBySubcategoriaIdSubcategoria`, `countBySubcategoriaIdSubcategoria` y `findAllOrderedBySubcategoriaNombre` con orden portable `subcategoria.nombre ASC NULLS LAST + idProducto DESC` (CASO explícito para nulos). `SubcategoriaRepository` agrega búsquedas por tipo incluyendo subcategorías históricas nulas para accesorios.
+- [x] **Servicios y DTOs:** `CelularRequestDTO` / `CelularResponseDTO` incluyen `subcategoriaId` y `subcategoriaNombre`; `CelularService` resuelve y valida la subcategoría (debe ser de tipo `CELULAR`, salvo históricas nulas), ordena/listar y filtra por `subcategoriaId` en `/api/celulares/buscar`. `AccesorioService` rechaza asignar una subcategoría de tipo `CELULAR` a un accesorio.
+- [x] **Subcategorías CRUD:** `SubcategoriaService` crea/edita/lista por tipo y al eliminar desvincula tanto accesorios como celulares. Reclasificar una subcategoría entre tipos se bloquea si aún tiene productos del tipo anterior. El endpoint `GET /api/subcategorias` acepta `?tipo=CELULAR|ACCESORIO`.
+- [x] **Panel Admin:** el modal de Subcategorías permite elegir tipo y muestra columnas Tipo/Productos; el formulario de Nuevo/Editar Producto muestra el selector `formSubcategoriaCelular` solo para Celulares (poblado únicamente con subcategorías CELULAR) y persiste `subcategoriaId`. La tabla de productos muestra la subcategoría asignada también para celulares.
+- [x] **Storefront:** las píldoras de subcategoría ahora funcionan tanto en Celulares como en Accesorios, con etiqueta y filtrado por tipo; las tarjetas y el modal de detalle muestran el badge de la marca/subcategoría del celular. El orden del catálogo usa la misma agrupación por subcategoría + ID DESC.
+- [x] **Tests:** nuevos tests de repositorio (asignación, filtro, orden con nulos al final), servicio (crear subcategoría CELULAR, asignar a teléfono, rechazar tipos incompatibles, desvincular al eliminar), integración H2 (`CelularSubcategoriaIntegrationTest`: crear → asignar → listar → filtrar) y controlador (`subcategoriaId`).
+- [x] **Verificación UI real:** con una instancia aislada H2 se creó la subcategoría CELULAR “Samsung”, se registró un Galaxy S24 Ultra asignado, se vio la subcategoría en la tabla admin y en la tarjeta, y se confirmó el filtro “Samsung” en la pestaña Celulares; la pestaña Accesorios no mostró esa píldora.
+- **Suite Verificada:** 436 tests Maven pasando (`0 failures, 0 errors`), 8 tests Node pasando y `node --check` OK sobre `app.js`.
+
+## Actualización Anterior: Experiencia de Producto — Tarjetas sin Recorte y Vista Rápida con Zoom
+
+- [x] **Tarjetas de producto (`styles.css`):** `.product-card-img-container` ahora usa proporción estable `4 / 3`, padding limpio, fondo oscuro con brillo radial sutil y `.product-card-img` con `object-fit: contain`, por lo que celulares y accesorios se muestran completos y nunca recortados. Se mantiene una animación de zoom muy leve al hacer hover.
+- [x] **Vista de detalle pública (`app.js` / `index.html`):** `abrirModalDetalleProducto` dejó de exigir login. Cualquier visitante (logueado o no) puede abrir el modal haciendo clic en la tarjeta, imagen o título del producto. El modal se rediseñó con clases CSS (`.product-detail-modal`, `.product-detail-dialog`, `.product-detail-body`) y es responsive (2 columnas en desktop, 1 columna en mobile).
+- [x] **Galería y zoom interactivo:** se agregó un visor grande con `object-fit: contain` y zoom hover `scale(1.8)` que sigue la posición del cursor mediante `transform-origin`. En pantallas táctiles se implementó tap-to-zoom con toggle. `obtenerImagenesProducto` soporta `imagenUrl` y, a futuro, arreglos `imagenes` / `imagenesUrls` / `galeria`, mostrando una tira de miniaturas clickeables cuando hay más de una imagen.
+- [x] **Información completa:** el modal muestra marca, badge de categoría/subcategoría, nombre, descripción completa sin truncar, estado y cantidad de stock, precio formateado, ficha técnica y botón "Agregar al carrito".
+- [x] **Regla login-before-cart intacta:** el botón del modal llama a `agregarAlCarrito`, que sigue exigiendo `ROLE_CLIENTE`. Sin sesión se abre el Login/Registro y la acción pendiente se reanuda tras autenticarse; `agregarAlCarrito` ahora devuelve booleano para feedback interno. El modal de detalle usa `z-index` inferior al de login para que este último siempre quede visible.
+- [x] **Cierre accesible:** se cierra con botón, tecla `Escape` o clic en el fondo; al abrir se bloquea el scroll del body y se restaura al cerrar.
+- **Suite Verificada:** 420 tests Maven pasando (`0 failures, 0 errors`), 8 tests Node pasando y `node --check` OK sobre `app.js`.
+
+## Actualización Anterior: Cierre de Sesión Automático por Inactividad (5 minutos) y Tokens Expirados
+
+- [x] **Backend (`JwtAuthFilter`):** `doFilterInternal` ahora envuelve la extracción/validación del token en `try/catch`. Un `ExpiredJwtException`, `MalformedJwtException`, firma inválida u otro `JwtException`/`IllegalArgumentException` limpia el `SecurityContext` y responde `401 Unauthorized` con JSON (`{"error": "...", "status": 401}`) en lugar de derivar en un `500`. Un `UsernameNotFoundException` (usuario eliminado/desactivado) también responde `401`. Se eliminaron los `System.out.println` de depuración.
+- [x] **Backend (`JwtService`):** `esTokenValido` captura `JwtException`/`IllegalArgumentException` y devuelve `false` para tokens expirados o malformados, evitando excepciones propagadas.
+- [x] **Frontend (`app.js`) — temporizador de inactividad:** se centralizaron las constantes `IDLE_TIME_MS` (4:30), `COUNTDOWN_TIME_S` (30) y `TOTAL_IDLE_TIME_MS` (5 min exactos) y la lista `INACTIVITY_EVENTS` (`mousemove`, `keydown`, `click`, `scroll`, `touchstart`, `input`). Se registran además `visibilitychange` y `focus` para detectar el retorno tras suspensión del navegador; si al volver ya pasaron 5 minutos reales, se cierra la sesión de inmediato. `registrarActividadUsuario` ignora la actividad mientras el modal de advertencia está abierto y valida el tiempo real transcurrido antes de reiniciar el ciclo.
+- [x] **Frontend — logout por inactividad:** `cerrarSesionPorInactividad()` elimina `sintaxis_token`, `sintaxis_rol`, `sintaxis_email` y `sintaxis_idCliente`, vacía el carrito (`vaciarCarrito()`), cancela la acción pendiente, actualiza la UI, cierra los modales de admin/perfil, muestra el aviso `⚠️ Sesión cerrada automáticamente por 5 minutos de inactividad.` y **revoca el token en el backend** con `POST /api/auth/logout` (`keepalive: true`) para que quede en la blacklist.
+- [x] **Frontend — fugas de listeners:** `detenerTemporizadorInactividad()` ahora elimina todos los listeners de actividad, `visibilitychange` y `focus`, además de limpiar `timeout`/`interval`, evitando handlers duplicados y ejecuciones fantasma.
+- [x] **Frontend — manejo global de 401:** se instaló un interceptor sobre `window.fetch` que, ante un `401` en cualquier endpoint protegido (excluyendo `login`, `register`, `forgot-password`, `reset-password` y `logout`), limpia la sesión local, vacía el carrito, detiene el temporizador y muestra `⚠️ Tu sesión expiró. Iniciá sesión nuevamente.`. Los flujos de admin/clientes/ventas distinguen ahora `401` (sesión expirada, ya gestionada) de `403` (permisos insuficientes).
+- [x] **Tests backend:** `JwtAuthFilterTest` suma casos de token expirado, malformado y usuario inexistente (los tres responden `401` sin continuar la cadena); `JwtServiceTest` suma token expirado y token malformado (`esTokenValido == false`).
+- [x] **Tests frontend (Node):** nuevo `src/test/js/session-timeout.test.js` que extrae los bloques reales de `app.js` y verifica con timers simulados: total de 5 minutos, listeners registrados, reinicio por actividad, logout con limpieza total + revocación del token, suspensión del navegador, botón "Continuar Trabajando", remoción de listeners y el interceptor `401`. Se ejecuta con `node --test src/test/js/session-timeout.test.js` (8 tests).
+- [x] **Limpieza:** `inactivity_js_snippet.js` (no cargado por `index.html`) se redujo a una nota de referencia que apunta a `app.js` como única fuente de verdad, para evitar que una copia desactualizada reintroduzca los bugs corregidos.
+- **Suite Verificada:** 420 tests Maven pasando (`0 failures, 0 errors`), 8 tests Node pasando y `node --check` OK sobre `app.js`.
+
+## Actualización Anterior: Orden Compuesto de Accesorios (Subcategoría ASC + ID DESC)
+
+- [x] **Backend (`AccesorioRepository` / `AccesorioService`):** se agregó la consulta `findAllOrderedBySubcategoriaNombre` (versiones paginada y de lista) con orden `CASE WHEN subcategoria IS NULL THEN 1 ELSE 0 END, subcategoria.nombre ASC, idProducto DESC`. Los accesorios quedan agrupados por subcategoría y, dentro de cada grupo, los más nuevos primero; los que no tienen subcategoría quedan al final sin lanzar `NullPointerException`.
+- [x] **Servicio:** `listarTodos` descarta el orden por defecto (`nombre`) y usa el orden compuesto; `buscarConFiltros` aplica el mismo criterio (`subcategoria.nombre ASC`, `idProducto DESC`) al paginar.
+- [x] **Frontend (`app.js`):** se agregó el helper `ordenarAccesorios` (subcategoría ASC, ID DESC, sin subcategoría al final). Se aplica al cargar `/api/accesorios`, por lo que la tienda agrupa con ese orden, y también en `renderizarTablaAdmin` para la sección Accesorios del panel.
+- [x] **Tests:** tests de repositorio que verifican el agrupamiento por subcategoría, el orden descendente por ID dentro del grupo y el NULLS LAST; tests de servicio actualizados para la consulta ordenada.
+- **Suite Verificada:** 415 tests pasando (`0 failures, 0 errors`) y `node --check` OK sobre `app.js`.
+
+## Actualización Anterior: Orden Descendente de Usuarios en el Panel Admin
+
+- [x] **Backend (`UsuarioRepository` / `AuthService`):** `GET /api/auth/usuarios` ahora usa `findAllByOrderByIdUsuarioDesc()`, devolviendo los usuarios del ID más alto al más bajo (los más nuevos primero), con el mismo criterio descendente que Ventas y Clientes.
+- [x] **Frontend (`app.js`):** `renderizarTablaUsuarios` ordena una copia por `idUsuario` descendente antes de renderizar, garantizando el orden incluso si el endpoint devolviera otro orden. Tras crear un usuario, `cargarUsuariosAdmin()` recarga la tabla y el nuevo registro aparece arriba.
+- [x] **Tests:** nuevo test de repositorio que verifica orden descendente y que el último usuario creado quede primero; test de servicio para `listarUsuarios` que confirma el orden y el mapeo a DTO.
+- **Suite Verificada:** 412 tests pasando (`0 failures, 0 errors`) y `node --check` OK sobre `app.js`.
+
+## Actualización Anterior: Orden Descendente de Clientes en el Panel Admin
+
+- [x] **Backend (`ClienteRepository` / `ClienteService`):** `GET /api/clientes` ahora usa `findByActivoTrueOrderByIdClienteDesc()`, devolviendo los clientes activos del ID más alto al más bajo (los más nuevos primero), con el mismo criterio descendente que la sección Ventas.
+- [x] **Frontend (`app.js`):** `renderizarTablaClientes` ordena una copia por `idCliente` descendente antes de renderizar, garantizando el orden incluso si el endpoint devolviera otro orden. Tras crear un cliente, `cargarClientesAdmin()` recarga la tabla y el nuevo registro aparece arriba.
+- [x] **Tests:** nuevo test de repositorio que verifica orden descendente, exclusión de clientes inactivos y que el último cliente creado quede primero; tests de servicio actualizados para usar la consulta ordenada.
+- **Suite Verificada:** 410 tests pasando (`0 failures, 0 errors`) y `node --check` OK sobre `app.js`.
+
+## Actualización Previa: Simplificación del Flujo de Transferencia Bancaria (sin comprobante)
+
+- [x] **Frontend (`modal_pago.js`):** se eliminó el campo opcional "Nro. de Comprobante / Operación" del paso de Transferencia Bancaria.
+- **Instrucciones intactas:** se mantienen los datos de destino (CBU/CVU, Alias y Titular), los campos opcionales de CBU/Alias de origen y el botón "Confirmar y Pagar" con el mismo comportamiento.
+- **Payload intacto:** `confirmarPagoConDatos` no leía `payTransferRef`; el `POST /api/ventas` sigue enviando únicamente `metodoPago`, `estado` y `detalles`, sin valores `undefined` ni cambios en validaciones backend.
+- **Suite Verificada:** 409 tests pasando (`0 failures, 0 errors`) y `node --check` OK sobre `modal_pago.js`.
+
+## Actualización Histórica: Blindaje contra Emails Duplicados y `NonUniqueResultException`
+
+- [x] **Normalización y validación estricta de emails en registro (`AuthService` / `ClienteService`):**
+  - `AuthService.register` normaliza el email con `trim().toLowerCase(Locale.ROOT)` antes de comparar y persistir, y rechaza duplicados consultando `UsuarioRepository` y `ClienteRepository` con un mensaje único: `"El email ya está registrado"` (HTTP 409).
+  - `ClienteService.guardar` aplica la misma normalización y rechaza el alta si el email pertenece a un cliente activo o a un usuario existente. Si existe un cliente inactivo (borrado lógico), se conserva la re-alta segura sin crear filas duplicadas.
+  - El caso de asociación intencional de un cliente existente mediante `idCliente` no se bloquea por su propio email.
+- [x] **Constraint de base de datos (`Usuario`):** el campo `email` ahora es `@Column(unique = true, nullable = false)`, impidiendo duplicados a nivel de esquema.
+- [x] **Búsquedas deterministas y case-insensitive (`UsuarioRepository` / `ClienteRepository`):**
+  - `findByEmail` delega en `findFirstByEmailIgnoreCaseOrderByIdUsuarioDesc`, por lo que la autenticación ya no lanza `NonUniqueResultException` si quedaran filas históricas duplicadas.
+  - `existsByEmail` y las búsquedas de clientes ignoran mayúsculas/minúsculas y priorizan al cliente activo más reciente.
+- [x] **Pago QR verificado (`VentaService` / `modal_pago.js`):** cualquier alias de QR (`QR`, `PAGO_QR`, `BILLETERA_QR`, etc.) se normaliza a `MERCADO_PAGO_QR`; la venta queda vinculada al cliente autenticado y visible tanto en Ventas como en el historial de su perfil.
+- [x] **Tests agregados:** rechazo de email duplicado en usuario y en cliente, normalización de emails, constraint único en H2, lookup case-insensitive y persistencia/visibilidad de ventas QR.
+- **Suite Verificada:** 409 tests pasando (`0 failures, 0 errors`).
+- **Nota operativa:** si la base existente ya contiene emails duplicados en `usuario`, conviene limpiarlos antes de reiniciar para que Hibernate pueda aplicar el constraint único. La búsqueda determinista evita que la autenticación falle mientras se realiza esa limpieza.
+
+## Registro Histórico: Corrección de Persistencia y Normalización para Pago con QR (`MERCADO_PAGO_QR`)
+
+- [x] **Corrección de Bug de Pago con QR (`MERCADO_PAGO_QR`):**
+  - **Backend (`VentaService.java`):** Incorporación de normalización robusta de `metodoPago` en `guardar()` para garantizar que cualquier variante o short-code asociado a QR (`"QR"`, `"PAGO_QR"`, etc.) se mapee correctamente y se persista como `"MERCADO_PAGO_QR"`, vinculado de forma inquebrantable al perfil del cliente autenticado (`ROLE_CLIENTE`).
+  - **Frontend (`app.js` / `modal_pago.js`):** Sincronización y normalización de `metodoFinal` en `procesarCompraConMetodo` y expansión de `formatearMetodoPago` para reconocer `"MERCADO_PAGO_QR"`, `"QR"`, y `"PAGO_QR"`, asegurando que las ventas realizadas con QR aparezcan correctamente tanto en la tabla de Ventas del panel de administración como en el historial de compras del perfil del cliente.
+  - **Testing:** Se agregó un test unitario dedicado en `VentaServiceTest.java` (`guardar_ShouldPersistQrPayment_WhenRoleCliente`) para verificar la persistencia y asociación correcta de las compras por QR bajo el rol `ROLE_CLIENTE`.
+  - **Suite Verificada:** 399 tests pasando exitosamente (`0 failures, 0 errors`).
+
+- [x] **Regla de negocio implementada y documentada:** registro/login como `ROLE_CLIENTE` → producto/carrito → pago. El checkout de invitados quedó estrictamente prohibido en `docs/constitution.md`, `AGENTS.md` y la UI.
+- **Backend (`VentaService`):** se eliminó por completo la creación inline de clientes invitados. `ROLE_CLIENTE` siempre usa su propio perfil activo (ignora `idCliente` del payload); `ADMIN/EMPLEADO` deben indicar un `idCliente` existente y activo para ventas de backoffice; una petición sin rol se rechaza de forma defensiva.
+- **Seguridad (`SecurityConfig`):** `POST /api/ventas` dejó de ser público y ahora exige `ROLE_CLIENTE`, `ROLE_ADMIN` o `ROLE_EMPLEADO`. La gestión de `/api/clientes/**` sigue reservada a `ADMIN` para no romper los tests de seguridad existentes.
+- **Frontend (`app.js` / `modal_pago.js`):** producto, agregar al carrito, abrir carrito y finalizar compra se bloquean sin sesión `ROLE_CLIENTE`; se abre el login/registro y la acción se reanuda automáticamente tras autenticarse. Se eliminaron `mostrarModalRegistroInvitado`, `cerrarModalRegistroInvitado` y `enviarRegistroInvitado`.
+- **Higiene de sesión:** `cerrarSesion`, `limpiarSesionLocal`, cierre por inactividad y expiración 401/403 vacían el carrito y eliminan `sintaxis_carrito` de `localStorage`. Al cargar sin sesión de cliente también se purga cualquier carrito heredado.
+- **Pagos:** los cinco métodos (`EFECTIVO`, `MERCADO_PAGO_CREDITO`, `MERCADO_PAGO_DEBITO`, `MERCADO_PAGO_TRANSFERENCIA`, `MERCADO_PAGO_QR`) comparten el flujo autenticado y quedaron cubiertos por test.
+- **Tests:** suite completa verificada con **398 tests, 0 failures, 0 errors**. Se actualizaron los tests de `VentaService` (sin invitados) y se agregaron pruebas de seguridad para `POST /api/ventas`.
+
 ## Backend (Completado y Estable)
 - Entidades creadas: `Producto` (abstracta), `Celular`, `Accesorio`, `Usuario`, `Venta`, `Subcategoria`.
 - Relación `@ManyToOne` robusta implementada entre `Accesorio` y `Subcategoria` basada en ID (`subcategoriaId`), asegurando persistencia limpia y DTOs de respuesta con el nombre de subcategoría asociado.
@@ -25,7 +144,7 @@
    - **CBU de 22 dígitos y Alias Bancario Opcional:** Incorporación de campos estándar para CBU/CVU de 22 dígitos y Alias en el flujo de Tarjeta de Débito (Mercado Pago).
    - **Botón Volver Corregido:** Navegación fluida hacia el selector principal de métodos de pago (`mostrarModalPago()`) con flecha `← Volver`.
    - **Planes de Cuotas Ampliados:** Selector ampliado de cuotas para tarjetas de crédito (1, 3, 6, 9, 12, 18 y 24 cuotas).
-   - **Corrección de Registro Post-Compra para Invitados:** Verificación robusta basada en la ausencia de token y ID de cliente en `localStorage` al procesar la venta, garantizando que el modal de registro y acumulación de puntos VIP aparezca de forma fiable en cada compra de invitado.
+   - **[SUPERADO] Registro Post-Compra para Invitados:** Este flujo fue eliminado. Ahora la compra exige registro/login previo con `ROLE_CLIENTE`; no se crean clientes invitados ni se muestra el modal posterior al pago.
    - **Optimización del Flujo de Pago en Efectivo y Tarjetas:** Eliminación del campo innecesario de cálculo de vuelto en efectivo para agilizar el retiro en tienda, y personalización de la confirmación de compra con la franquicia de tarjeta seleccionada (Visa, Mastercard, etc.).
      - **Asociación Automática de Ventas al Perfil del Cliente:** Optimización en `VentaService` para resolver automáticamente el cliente autenticado desde el contexto de seguridad JWT si `idCliente` no se especifica en el payload, garantizando que todas las compras de usuarios registrados aparezcan correctamente en su perfil y historial de compras (además del panel de administración).
      - **Formateo Avanzado y Específico de Métodos de Pago en Historial de Compras:** Actualización de la función `formatearMetodoPago(metodo, idVenta)` en `app.js` para mostrar explícitamente la franquicia de tarjeta seleccionada (Visa, Mastercard, American Express, etc.) en Tarjetas de Crédito y Débito, y eliminar cualquier mención a "Mercado Pago" en Transferencias Bancarias (mostrándolas como "Transferencia Bancaria"). Además, se documentaron los campos opcionales recomendados para persistencia backend (`marcaTarjeta`, `bancoOrigen`) en `Venta` / DTOs en caso de requerir almacenamiento relacional directo en base de datos.
@@ -105,4 +224,7 @@
 - [x] **Pulido Quirúrgico de la Sección de Tarjeta de Crédito (`modal_pago.js`):**
      - **Actualización de Descripción de Crédito:** Reemplazo de la descripción genérica de tarjeta para la sección de crédito, eliminando cualquier mención a CBU/CVU de origen ('Ingresa los datos de tu tarjeta de crédito para el pago en cuotas.').
      - **Verificación de Botón Volver y Aislamiento:** Confirmación de la presencia exacta del botón "← Volver" con comportamiento idéntico al resto de métodos (`onclick="cerrarModalDetallePago(); mostrarModalPago();"`), manteniendo los campos CBU/CVU excluidos de la tarjeta de crédito y sin tocar lógica de backend ni otros métodos de pago.
+     - **Suite Verificada:** 391 tests pasando exitosamente (`BUILD SUCCESS`).
+- [x] **Flujo Unificado y Sin Fricción para Transferencia Bancaria y Pago con QR (`modal_pago.js`):**
+     - Actualización en `src/main/resources/static/modal_pago.js` para eliminar los campos obligatorios de CBU/CVU de origen y número de comprobante/referencia en la sección de Transferencia Bancaria (`MERCADO_PAGO_TRANSFERENCIA`), volviéndolos opcionales exactamente igual que en el flujo de Tarjeta de Débito y Crédito. Esto elimina los bloqueos de validación HTML5 que impedían que apareciera el formulario de registro post-compra o provocaban reintentos y duplicidad de ventas en el panel de administración.
      - **Suite Verificada:** 391 tests pasando exitosamente (`BUILD SUCCESS`).

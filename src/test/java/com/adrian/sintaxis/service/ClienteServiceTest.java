@@ -1,6 +1,9 @@
 package com.adrian.sintaxis.service;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.dto.*;
+import com.adrian.sintaxis.exception.EmailYaExistenteException;
 import com.adrian.sintaxis.exception.ResourceNotFoundException;
 import com.adrian.sintaxis.model.Cliente;
 import com.adrian.sintaxis.model.ConfiguracionPuntos;
@@ -29,9 +32,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@ActiveProfiles("test")
 class ClienteServiceTest {
 
     @Mock
@@ -126,10 +131,36 @@ class ClienteServiceTest {
         when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
 
         assertThatThrownBy(() -> clienteService.guardar(clienteRequestDTO))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("Ya existe un cliente con el email: juan@test.com");
+                .isInstanceOf(EmailYaExistenteException.class)
+                .hasMessageContaining("El email ya está registrado");
 
         verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
+    void guardar_ShouldThrowException_WhenEmailBelongsToUsuario() {
+        when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.empty());
+        when(usuarioRepository.existsByEmail("juan@test.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> clienteService.guardar(clienteRequestDTO))
+                .isInstanceOf(EmailYaExistenteException.class)
+                .hasMessageContaining("El email ya está registrado");
+
+        verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
+    void guardar_ShouldNormalizeEmail_WhenCreatingCliente() {
+        clienteRequestDTO.setEmail("  JUAN@TEST.COM  ");
+
+        when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.empty());
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ClienteResponseDTO result = clienteService.guardar(clienteRequestDTO);
+
+        assertThat(result.getEmail()).isEqualTo("juan@test.com");
+        verify(clienteRepository).findFirstByEmail("juan@test.com");
+        verify(clienteRepository).save(argThat(c -> "juan@test.com".equals(c.getEmail())));
     }
 
     @Test
@@ -192,27 +223,28 @@ class ClienteServiceTest {
         cliente2.setPuntosAcumulados(0);
         cliente2.setActivo(true);
 
-        when(clienteRepository.findByActivoTrue()).thenReturn(Arrays.asList(cliente, cliente2));
+        when(clienteRepository.findByActivoTrueOrderByIdClienteDesc())
+                .thenReturn(Arrays.asList(cliente2, cliente));
 
         List<ClienteResponseDTO> result = clienteService.listarTodos();
 
         assertThat(result).hasSize(2);
-        assertThat(result.get(0).getIdCliente()).isEqualTo(1L);
-        assertThat(result.get(0).getNombre()).isEqualTo("Juan");
-        assertThat(result.get(1).getIdCliente()).isEqualTo(2L);
-        assertThat(result.get(1).getNombre()).isEqualTo("Maria");
+        assertThat(result.get(0).getIdCliente()).isEqualTo(2L);
+        assertThat(result.get(0).getNombre()).isEqualTo("Maria");
+        assertThat(result.get(1).getIdCliente()).isEqualTo(1L);
+        assertThat(result.get(1).getNombre()).isEqualTo("Juan");
 
-        verify(clienteRepository).findByActivoTrue();
+        verify(clienteRepository).findByActivoTrueOrderByIdClienteDesc();
     }
 
     @Test
     void listarTodos_ShouldReturnEmpty_WhenNoClientes() {
-        when(clienteRepository.findByActivoTrue()).thenReturn(List.of());
+        when(clienteRepository.findByActivoTrueOrderByIdClienteDesc()).thenReturn(List.of());
 
         List<ClienteResponseDTO> result = clienteService.listarTodos();
 
         assertThat(result).isEmpty();
-        verify(clienteRepository).findByActivoTrue();
+        verify(clienteRepository).findByActivoTrueOrderByIdClienteDesc();
     }
 
     // ==================== TESTS ACTUALIZAR ====================

@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.config;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -14,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @TestPropertySource(locations = "classpath:application-test.properties")
+@ActiveProfiles("test")
 class SwaggerConfigTest {
 
     @Autowired

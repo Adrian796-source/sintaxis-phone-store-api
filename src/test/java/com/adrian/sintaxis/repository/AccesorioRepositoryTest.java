@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.repository;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.model.Accesorio;
 import com.adrian.sintaxis.model.Subcategoria;
 import org.junit.jupiter.api.BeforeEach;
@@ -7,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -15,6 +19,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
+@ActiveProfiles("test")
 class AccesorioRepositoryTest {
 
     @Autowired
@@ -168,5 +173,78 @@ class AccesorioRepositoryTest {
         assertThat(accesorioRepository.countBySubcategoriaIdSubcategoria(idSubcategoria)).isEqualTo(2);
         assertThat(resultado).extracting("nombre")
                 .containsExactlyInAnyOrder("Funda de Silicona", "Cargador USB-C");
+    }
+
+    @Test
+    void findAllOrderedBySubcategoriaNombre_ShouldGroupBySubcategoriaAscAndIdDescWithNullsLast() {
+        Subcategoria auriculares = new Subcategoria();
+        auriculares.setNombre("Auriculares Test");
+        entityManager.persist(auriculares);
+
+        Subcategoria cargadores = new Subcategoria();
+        cargadores.setNombre("Cargadores Test");
+        entityManager.persist(cargadores);
+
+        // Se crean en orden ascendente para comprobar que el ID más nuevo queda primero.
+        Accesorio auricularViejo = crearAccesorio("Auricular viejo", auriculares);
+        Accesorio auricularNuevo = crearAccesorio("Auricular nuevo", auriculares);
+        Accesorio cargadorNuevo = crearAccesorio("Cargador nuevo", cargadores);
+        entityManager.flush();
+
+        List<Accesorio> resultado = accesorioRepository.findAllOrderedBySubcategoriaNombre();
+
+        // Auriculares (ASC) + ID DESC, Cargadores (ASC), Fundas (ASC) + ID DESC y NULL al final.
+        assertThat(resultado).extracting(Accesorio::getNombre)
+                .containsExactly(
+                        "Auricular nuevo",
+                        "Auricular viejo",
+                        "Cargador nuevo",
+                        "Cargador USB-C",
+                        "Funda de Silicona",
+                        "Auriculares Bluetooth"
+                );
+        assertThat(resultado).extracting(Accesorio::getIdProducto)
+                .containsExactly(
+                        auricularNuevo.getIdProducto(),
+                        auricularViejo.getIdProducto(),
+                        cargadorNuevo.getIdProducto(),
+                        accesorio2.getIdProducto(),
+                        accesorio1.getIdProducto(),
+                        accesorio3.getIdProducto()
+                );
+        assertThat(resultado.get(resultado.size() - 1).getSubcategoria()).isNull();
+    }
+
+    @Test
+    void findAllOrderedBySubcategoriaNombrePaged_ShouldApplySameOrder() {
+        Subcategoria auriculares = new Subcategoria();
+        auriculares.setNombre("Auriculares Test");
+        entityManager.persist(auriculares);
+
+        Accesorio auricularViejo = crearAccesorio("Auricular viejo", auriculares);
+        Accesorio auricularNuevo = crearAccesorio("Auricular nuevo", auriculares);
+        entityManager.flush();
+
+        Page<Accesorio> resultado = accesorioRepository.findAllOrderedBySubcategoriaNombre(PageRequest.of(0, 10));
+
+        assertThat(resultado.getContent()).extracting(Accesorio::getNombre)
+                .containsSubsequence("Auricular nuevo", "Auricular viejo");
+        assertThat(resultado.getContent().get(0).getIdProducto())
+                .isEqualTo(auricularNuevo.getIdProducto());
+        assertThat(resultado.getTotalElements()).isGreaterThanOrEqualTo(5);
+    }
+
+    private Accesorio crearAccesorio(String nombre, Subcategoria subcategoria) {
+        Accesorio accesorio = new Accesorio();
+        accesorio.setNombre(nombre);
+        accesorio.setSubcategoria(subcategoria);
+        accesorio.setPrecio(10.0);
+        accesorio.setStock(10);
+        accesorio.setStockMinimo(1);
+        accesorio.setCategoria("Accesorio");
+        accesorio.setFechaAlta(LocalDateTime.now());
+        accesorio.setActivo(true);
+        entityManager.persist(accesorio);
+        return accesorio;
     }
 }

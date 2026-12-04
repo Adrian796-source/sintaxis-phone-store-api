@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.repository;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.model.Cliente;
 import com.adrian.sintaxis.model.Venta;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +16,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
+@ActiveProfiles("test")
 class VentaRepositoryTest {
 
     @Autowired

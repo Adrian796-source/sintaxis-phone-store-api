@@ -4,11 +4,13 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -61,28 +63,42 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         //  VERIFICAR SI EL TOKEN ESTÁ EN LA BLACKLIST
         if (tokenBlacklistService.isBlacklisted(token)) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json");
-            response.getWriter().write("{\"error\": \"Token invalidado. Por favor, inicie sesión nuevamente.\", \"status\": 401}");
+            writeUnauthorized(response, "Token invalidado. Por favor, inicie sesión nuevamente.");
             return;
         }
 
+        try {
+            String email = jwtService.extraerEmail(token);
 
-        String email = jwtService.extraerEmail(token);
-        System.out.println("[JwtAuthFilter] Token recibido: " + token);
-        System.out.println("[JwtAuthFilter] Email extraído: " + email);
-
-        if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
-            System.out.println("[JwtAuthFilter] UserDetails authorities: " + userDetails.getAuthorities());
-            if (jwtService.esTokenValido(token, userDetails)) {
-                UsernamePasswordAuthenticationToken authToken =
-                        new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authToken);
+            if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+                if (jwtService.esTokenValido(token, userDetails)) {
+                    UsernamePasswordAuthenticationToken authToken =
+                            new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authToken);
+                }
             }
+        } catch (JwtException | IllegalArgumentException ex) {
+            // Token expirado, malformado o con firma inválida: responder 401
+            // en lugar de dejar que la excepción derive en un 500.
+            SecurityContextHolder.clearContext();
+            writeUnauthorized(response, "Token inválido o expirado. Por favor, inicie sesión nuevamente.");
+            return;
+        } catch (UsernameNotFoundException ex) {
+            // El usuario del token ya no existe o fue desactivado.
+            SecurityContextHolder.clearContext();
+            writeUnauthorized(response, "Usuario no válido. Por favor, inicie sesión nuevamente.");
+            return;
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void writeUnauthorized(HttpServletResponse response, String mensaje) throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write("{\"error\": \"" + mensaje + "\", \"status\": 401}");
     }
 }

@@ -1,7 +1,11 @@
 package com.adrian.sintaxis.service;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.dto.*;
+import com.adrian.sintaxis.exception.ClienteNoEncontradoException;
 import com.adrian.sintaxis.exception.ResourceNotFoundException;
+import com.adrian.sintaxis.exception.UsuarioSinClienteException;
 import com.adrian.sintaxis.exception.VentaCanceladaException;
 import com.adrian.sintaxis.model.*;
 import com.adrian.sintaxis.repository.ClienteRepository;
@@ -14,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -32,6 +35,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@ActiveProfiles("test")
 class VentaServiceTest {
 
     @Mock
@@ -142,10 +146,17 @@ class VentaServiceTest {
         SecurityContextHolder.getContext().setAuthentication(auth);
     }
 
+    private void autenticarComoStaff(String rol) {
+        var auth = new UsernamePasswordAuthenticationToken(
+                "staff@test.com", null, List.of(new SimpleGrantedAuthority(rol)));
+        SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
     // ==================== TESTS GUARDAR ====================
 
     @Test
     void guardar_ShouldCreateVenta_WhenValidRequest() {
+        autenticarComoStaff("ROLE_EMPLEADO");
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
         when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
         when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
@@ -168,21 +179,50 @@ class VentaServiceTest {
         verify(clienteService).agregarPuntos(eq(1L), anyInt());
     }
     @Test
-    void guardar_ShouldCreateGuestClient_WhenClienteNotFound() {
+    void guardar_ShouldThrowException_WhenStaffClienteNotFound() {
+        autenticarComoStaff("ROLE_EMPLEADO");
         when(clienteRepository.findById(1L)).thenReturn(Optional.empty());
-        when(clienteRepository.save(any(Cliente.class))).thenReturn(cliente);
-        when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
-        when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
-        when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> {
-            Venta v = invocation.getArgument(0);
-            v.setIdVenta(1L);
-            return v;
-        });
 
-        VentaResponseDTO result = ventaService.guardar(ventaRequestDTO);
+        assertThatThrownBy(() -> ventaService.guardar(ventaRequestDTO))
+                .isInstanceOf(ClienteNoEncontradoException.class)
+                .hasMessageContaining("Cliente no encontrado o inactivo con id: 1");
 
-        assertThat(result).isNotNull();
-        verify(clienteRepository).save(any(Cliente.class));
+        verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
+    void guardar_ShouldRejectAnonymousPurchase() {
+        assertThatThrownBy(() -> ventaService.guardar(ventaRequestDTO))
+                .isInstanceOf(UsuarioSinClienteException.class)
+                .hasMessageContaining("requiere iniciar sesión");
+
+        verify(clienteRepository, never()).save(any(Cliente.class));
+        verify(ventaRepository, never()).save(any(Venta.class));
+    }
+
+    @Test
+    void guardar_ShouldRejectStaffWithoutIdCliente() {
+        autenticarComoStaff("ROLE_ADMIN");
+        ventaRequestDTO.setIdCliente(null);
+
+        assertThatThrownBy(() -> ventaService.guardar(ventaRequestDTO))
+                .isInstanceOf(UsuarioSinClienteException.class)
+                .hasMessageContaining("Debe indicar un idCliente activo");
+
+        verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
+    void guardar_ShouldRejectClienteWithoutActiveProfile() {
+        autenticarComoCliente("sinperfil@test.com");
+        when(usuarioRepository.findByEmail("sinperfil@test.com")).thenReturn(Optional.empty());
+        when(clienteRepository.findFirstByEmail("sinperfil@test.com")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> ventaService.guardar(ventaRequestDTO))
+                .isInstanceOf(UsuarioSinClienteException.class)
+                .hasMessageContaining("no tiene un cliente activo asociado");
+
+        verify(clienteRepository, never()).save(any(Cliente.class));
     }
 
     @Test
@@ -211,24 +251,22 @@ class VentaServiceTest {
     }
 
     @Test
-    void guardar_ShouldCreateGuestClient_WhenIdClienteIsInactiveAndNoAuth() {
+    void guardar_ShouldThrowException_WhenStaffClienteIsInactive() {
+        autenticarComoStaff("ROLE_EMPLEADO");
         cliente.setActivo(false);
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
-        when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
-        when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ventaService.guardar(ventaRequestDTO);
+        assertThatThrownBy(() -> ventaService.guardar(ventaRequestDTO))
+                .isInstanceOf(ClienteNoEncontradoException.class)
+                .hasMessageContaining("Cliente no encontrado o inactivo con id: 1");
 
-        ArgumentCaptor<Cliente> captor = ArgumentCaptor.forClass(Cliente.class);
-        verify(clienteRepository).save(captor.capture());
-        assertThat(captor.getValue().isActivo()).isTrue();
-        assertThat(captor.getValue().getEmail()).startsWith("invitado_");
+        verify(clienteRepository, never()).save(any(Cliente.class));
+        verify(ventaRepository, never()).save(any(Venta.class));
     }
 
     @Test
     void guardar_ShouldThrowException_WhenProductoNotFound() {
+        autenticarComoStaff("ROLE_EMPLEADO");
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
         when(productoRepository.findById(1L)).thenReturn(Optional.empty());
 
@@ -248,6 +286,7 @@ class VentaServiceTest {
 
     @Test
     void guardar_ShouldThrowException_WhenStockInsuficiente() {
+        autenticarComoStaff("ROLE_EMPLEADO");
         producto1.setStock(1); // Stock insuficiente para 2 unidades
 
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
@@ -269,6 +308,7 @@ class VentaServiceTest {
 
     @Test
     void guardar_ShouldApplyVipDiscount_WhenClienteIsVip() {
+        autenticarComoStaff("ROLE_EMPLEADO");
         cliente.setEsVip(true);
         cliente.setPuntosAcumulados(200);
 
@@ -284,6 +324,116 @@ class VentaServiceTest {
         assertThat(result).isNotNull();
         // El descuento VIP se aplica en el servicio (10% adicional)
         verify(ventaRepository).save(any(Venta.class));
+    }
+
+    @Test
+    void guardar_ShouldSupportAllFivePaymentMethods() {
+        autenticarComoStaff("ROLE_EMPLEADO");
+        ventaRequestDTO.setEstado("Pendiente");
+        producto1.setStock(100);
+        producto2.setStock(100);
+
+        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
+        when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
+        when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<String> metodos = List.of(
+                "EFECTIVO",
+                "MERCADO_PAGO_CREDITO",
+                "MERCADO_PAGO_DEBITO",
+                "MERCADO_PAGO_TRANSFERENCIA",
+                "MERCADO_PAGO_QR"
+        );
+
+        for (String metodo : metodos) {
+            ventaRequestDTO.setMetodoPago(metodo);
+            VentaResponseDTO result = ventaService.guardar(ventaRequestDTO);
+            assertThat(result.getMetodoPago()).isEqualTo(metodo);
+        }
+
+        verify(ventaRepository, times(5)).save(any(Venta.class));
+    }
+
+    @Test
+    void guardar_ShouldPersistQrPayment_WhenRoleCliente() {
+        autenticarComoCliente("juan@test.com");
+        ventaRequestDTO.setEstado("Pagada");
+        ventaRequestDTO.setMetodoPago("MERCADO_PAGO_QR");
+        producto1.setStock(10);
+        producto2.setStock(20);
+
+        Usuario usuario = new Usuario();
+        usuario.setEmail("juan@test.com");
+        usuario.setCliente(cliente);
+
+        when(usuarioRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(usuario));
+        when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
+        when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
+        when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        VentaResponseDTO result = ventaService.guardar(ventaRequestDTO);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getMetodoPago()).isEqualTo("MERCADO_PAGO_QR");
+        assertThat(result.getIdCliente()).isEqualTo(cliente.getIdCliente());
+        assertThat(result.getEstado()).isEqualTo("Pagada");
+        verify(ventaRepository).save(any(Venta.class));
+    }
+
+    @Test
+    void guardar_ShouldNormalizeQrAliasesToMercadoPagoQr() {
+        autenticarComoCliente("juan@test.com");
+        ventaRequestDTO.setEstado("Pendiente");
+        producto1.setStock(100);
+        producto2.setStock(100);
+
+        Usuario usuario = new Usuario();
+        usuario.setEmail("juan@test.com");
+        usuario.setCliente(cliente);
+
+        when(usuarioRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(usuario));
+        when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
+        when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
+        when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        for (String alias : List.of("QR", "PAGO_QR", "BILLETERA_QR", "  mercado_pago_qr  ")) {
+            ventaRequestDTO.setMetodoPago(alias);
+            VentaResponseDTO result = ventaService.guardar(ventaRequestDTO);
+
+            assertThat(result.getMetodoPago()).isEqualTo("MERCADO_PAGO_QR");
+            assertThat(result.getIdCliente()).isEqualTo(cliente.getIdCliente());
+        }
+
+        verify(ventaRepository, times(4)).save(any(Venta.class));
+    }
+
+    @Test
+    void misVentas_ShouldIncludeQrVenta_WhenClienteAuthenticated() {
+        Usuario usuario = new Usuario();
+        usuario.setEmail("juan@test.com");
+        usuario.setCliente(cliente);
+
+        Venta ventaQr = new Venta();
+        ventaQr.setIdVenta(99L);
+        ventaQr.setCliente(cliente);
+        ventaQr.setEstado("Pendiente");
+        ventaQr.setMetodoPago("MERCADO_PAGO_QR");
+        ventaQr.setSubtotal(1000.0);
+        ventaQr.setDescuento(0.0);
+        ventaQr.setTotal(1000.0);
+        ventaQr.setFecha(LocalDateTime.now());
+        ventaQr.setActivo(true);
+
+        when(usuarioRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(usuario));
+        when(ventaRepository.findByClienteIdCliente(1L)).thenReturn(List.of(ventaQr));
+
+        List<VentaResponseDTO> result = ventaService.misVentas("juan@test.com");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getIdVenta()).isEqualTo(99L);
+        assertThat(result.get(0).getMetodoPago()).isEqualTo("MERCADO_PAGO_QR");
+        assertThat(result.get(0).getIdCliente()).isEqualTo(1L);
     }
 
     // ==================== TESTS BUSCAR POR ID ====================

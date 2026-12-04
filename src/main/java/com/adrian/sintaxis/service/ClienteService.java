@@ -18,6 +18,7 @@ import com.adrian.sintaxis.exception.*;
 import java.time.ZoneId;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -49,14 +50,22 @@ public class ClienteService implements IClienteService {
         return dto;
     }
 
-    private Cliente toEntity(ClienteRequestDTO dto) {
+    private Cliente toEntity(ClienteRequestDTO dto, String emailNormalizado) {
         Cliente cliente = new Cliente();
         cliente.setNombre(dto.getNombre());
         cliente.setApellido(dto.getApellido());
-        cliente.setEmail(dto.getEmail());
+        cliente.setEmail(emailNormalizado);
         cliente.setTelefono(dto.getTelefono());
         cliente.setDireccion(dto.getDireccion());
         return cliente;
+    }
+
+    /**
+     * Normaliza un email para comparaciones y persistencia:
+     * elimina espacios accidentales y unifica mayúsculas/minúsculas.
+     */
+    private String normalizarEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
     public ConfiguracionPuntosDTO obtenerConfiguracion() {
@@ -161,26 +170,33 @@ public class ClienteService implements IClienteService {
 
     @Override
     public ClienteResponseDTO guardar(ClienteRequestDTO dto) {
-        Optional<Cliente> existente = clienteRepository.findFirstByEmail(dto.getEmail());
+        String email = normalizarEmail(dto.getEmail());
+        Optional<Cliente> existente = clienteRepository.findFirstByEmail(email);
 
         // Solo un cliente ACTIVO bloquea la creación: un cliente dado de baja
         // (borrado lógico) se reactiva para no duplicar registros ni perder historial.
         if (existente.isPresent() && existente.get().isActivo()) {
-            throw new EmailYaExistenteException("Ya existe un cliente con el email: " + dto.getEmail());
+            throw new EmailYaExistenteException("El email ya está registrado");
+        }
+
+        // Si no hay una fila de cliente que reactivar, el email tampoco puede
+        // pertenecer ya a un usuario: evitamos identidades duplicadas.
+        if (existente.isEmpty() && usuarioRepository.existsByEmail(email)) {
+            throw new EmailYaExistenteException("El email ya está registrado");
         }
 
         if (existente.isPresent()) {
             Cliente reactivado = existente.get();
             reactivado.setNombre(dto.getNombre());
             reactivado.setApellido(dto.getApellido());
-            reactivado.setEmail(dto.getEmail());
+            reactivado.setEmail(email);
             reactivado.setTelefono(dto.getTelefono());
             reactivado.setDireccion(dto.getDireccion());
             reactivado.setActivo(true);
             return toDTO(clienteRepository.save(reactivado));
         }
 
-        Cliente cliente = toEntity(dto);
+        Cliente cliente = toEntity(dto, email);
         cliente.setFechaRegistro(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
         cliente.setEsVip(false);
         cliente.setPuntosAcumulados(0);
@@ -197,7 +213,10 @@ public class ClienteService implements IClienteService {
 
     @Override
     public List<ClienteResponseDTO> listarTodos() {
-        return clienteRepository.findByActivoTrue().stream().map(this::toDTO).toList();
+        // Más recientes primero: mismo criterio descendente que Ventas.
+        return clienteRepository.findByActivoTrueOrderByIdClienteDesc().stream()
+                .map(this::toDTO)
+                .toList();
     }
 
     @Override
@@ -205,7 +224,8 @@ public class ClienteService implements IClienteService {
         Cliente existente = clienteRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(CLIENTE_NO_ENCONTRADO + id));
 
-        Optional<Cliente> clienteConEmail = clienteRepository.findFirstByEmail(dto.getEmail());
+        String email = normalizarEmail(dto.getEmail());
+        Optional<Cliente> clienteConEmail = clienteRepository.findFirstByEmail(email);
         if (clienteConEmail.isPresent() && clienteConEmail.get().isActivo()
                 && !clienteConEmail.get().getIdCliente().equals(id)) {
             throw new EmailEnUsoException("El email ya está en uso por otro cliente");
@@ -213,7 +233,7 @@ public class ClienteService implements IClienteService {
 
         existente.setNombre(dto.getNombre());
         existente.setApellido(dto.getApellido());
-        existente.setEmail(dto.getEmail());
+        existente.setEmail(email);
         existente.setTelefono(dto.getTelefono());
         existente.setDireccion(dto.getDireccion());
         return toDTO(clienteRepository.save(existente));

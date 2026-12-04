@@ -3,6 +3,49 @@ window.accesoriosGlobal = window.accesoriosGlobal || [];
 window.categoriaActiva = window.categoriaActiva || 'todos';
 window.subcategoriaActiva = window.subcategoriaActiva || 'Todas';
 
+/**
+ * Devuelve el nombre de la subcategoría de un accesorio de forma segura.
+ * Soporta respuestas con `subcategoriaNombre` (DTO) o `subcategoria` (objeto/string).
+ */
+function obtenerNombreSubcategoria(accesorio) {
+    let sub = accesorio ? (accesorio.subcategoriaNombre ?? accesorio.subcategoria) : '';
+    if (sub && typeof sub === 'object') {
+        sub = sub.nombre;
+    }
+    return String(sub || '').trim();
+}
+
+/**
+ * Orden compuesto de accesorios:
+ * 1) nombre de subcategoría ASC (agrupados),
+ * 2) id de accesorio DESC (los más nuevos primero dentro del grupo).
+ * Los accesorios sin subcategoría quedan al final (NULLS LAST).
+ */
+function ordenarPorSubcategoriaYIdDesc(productos) {
+    return [...(productos || [])].sort((a, b) => {
+        const subA = obtenerNombreSubcategoria(a);
+        const subB = obtenerNombreSubcategoria(b);
+
+        if (subA !== subB) {
+            if (!subA) return 1;
+            if (!subB) return -1;
+            return subA.localeCompare(subB, 'es', { sensitivity: 'base' });
+        }
+
+        const idA = Number(a.idProducto ?? a.id ?? 0);
+        const idB = Number(b.idProducto ?? b.id ?? 0);
+        return idB - idA;
+    });
+}
+
+function ordenarAccesorios(accesorios) {
+    return ordenarPorSubcategoriaYIdDesc(accesorios);
+}
+
+function ordenarCelulares(celulares) {
+    return ordenarPorSubcategoriaYIdDesc(celulares);
+}
+
 // Función para mostrar/ocultar la Landing Page
 function mostrarLandingPage(mostrar) {
     const landing = document.getElementById('landingPageView');
@@ -49,7 +92,7 @@ async function cargarProductos() {
         }
 
         celularesGlobal = dataCelulares.map(p => ({ ...p, _tipo: 'celular' }));
-        accesoriosGlobal = dataAccesorios.map(p => ({ ...p, _tipo: 'accesorio' }));
+        accesoriosGlobal = ordenarAccesorios(dataAccesorios.map(p => ({ ...p, _tipo: 'accesorio' })));
 
         filtrarProductos();
         actualizarMetricas([...celularesGlobal, ...accesoriosGlobal]);
@@ -70,8 +113,9 @@ function cambiarTab(tab) {
     subcategoriaActiva = 'Todas';
     
     const subContainer = document.getElementById('subcategoriaContainer');
-    if (tab === 'accesorios') {
+    if (tab === 'celulares' || tab === 'accesorios') {
         subContainer.style.display = 'flex';
+        renderizarFiltrosSubcategorias();
         cambiarSubcategoria('Todas', false); // No dispara doble filtro innecesario
     } else {
         subContainer.style.display = 'none';
@@ -113,23 +157,24 @@ function cambiarSubcategoria(sub, ejecutarFiltro = true) {
     }
 }
 
+function filtrarPorSubcategoriaActiva(productos) {
+    if (subcategoriaActiva === 'Todas') return productos;
+
+    const buscada = subcategoriaActiva.trim().toLowerCase();
+    return productos.filter(p => {
+        const subNorm = obtenerNombreSubcategoria(p).toLowerCase();
+        return subNorm === buscada || (subNorm && subNorm.includes(buscada));
+    });
+}
+
 function filtrarProductos() {
     let fuente = [];
     if (categoriaActiva === 'todos') {
         fuente = [...celularesGlobal, ...accesoriosGlobal];
     } else if (categoriaActiva === 'celulares') {
-        fuente = celularesGlobal;
+        fuente = filtrarPorSubcategoriaActiva(celularesGlobal);
     } else if (categoriaActiva === 'accesorios') {
-        fuente = accesoriosGlobal;
-        if (subcategoriaActiva !== 'Todas') {
-            fuente = fuente.filter(p => {
-                const sub = p.subcategoriaNombre || p.subcategoria || '';
-                const subStr = typeof sub === 'string' ? sub : (sub.nombre || '');
-                const subNorm = subStr.trim().toLowerCase();
-                const buscada = subcategoriaActiva.trim().toLowerCase();
-                return subNorm === buscada || (subNorm && subNorm.includes(buscada));
-            });
-        }
+        fuente = filtrarPorSubcategoriaActiva(accesoriosGlobal);
     }
 
     const query = document.getElementById('searchInput').value.trim().toLowerCase();
@@ -249,6 +294,10 @@ function crearTarjetaProducto(p) {
     let badgeHtml = '';
     if (p._tipo === 'celular') {
         badgeHtml = `<span class="badge badge-active" style="background: rgba(56, 189, 248, 0.15); color: var(--accent-cyan); border-color: rgba(56,189,248,0.3);">Celular</span>`;
+        const subCelular = obtenerNombreSubcategoria(p);
+        if (subCelular) {
+            badgeHtml += ` <span class="badge" style="background: rgba(99, 102, 241, 0.15); color: #A5B4FC; border-color: rgba(99, 102, 241, 0.35);">${escapeHtml(subCelular)}</span>`;
+        }
     } else {
         const sub = p.subcategoriaNombre || p.subcategoria || 'Accesorio';
         badgeHtml = `<span class="badge" style="background: rgba(236, 72, 153, 0.15); color: #ec4899; border-color: rgba(236,72,153,0.3);">${escapeHtml(sub)}</span>`;
@@ -313,12 +362,80 @@ function escapeHtml(str) {
     );
 }
 
+// --- Control de acceso a la compra (solo ROLE_CLIENTE) ---
+let accionPendienteCheckout = null;
+
+function normalizarRol(rol) {
+    if (!rol) return '';
+    return String(rol).startsWith('ROLE_') ? String(rol) : 'ROLE_' + String(rol);
+}
+
+function esClienteAutenticado() {
+    const token = localStorage.getItem('sintaxis_token');
+    const rol = normalizarRol(localStorage.getItem('sintaxis_rol'));
+    return Boolean(token) && rol === 'ROLE_CLIENTE';
+}
+
+/**
+ * Bloquea cualquier acción de compra si no hay una sesión ROLE_CLIENTE.
+ * Guarda la acción intentada para reanudarla automáticamente tras el login/registro.
+ */
+function exigirClienteParaComprar(accion) {
+    if (esClienteAutenticado()) {
+        return true;
+    }
+
+    const token = localStorage.getItem('sintaxis_token');
+    if (token) {
+        mostrarToast('Solo una cuenta de cliente puede comprar. Iniciá sesión con tu cuenta de cliente.', 'error');
+        return false;
+    }
+
+    accionPendienteCheckout = typeof accion === 'function' ? accion : null;
+    mostrarToast('Para comprar debés iniciar sesión o registrarte como cliente.', 'error');
+    toggleLoginModal(true);
+    return false;
+}
+
+function reanudarAccionPendiente() {
+    const accion = accionPendienteCheckout;
+    accionPendienteCheckout = null;
+    if (typeof accion === 'function') {
+        setTimeout(accion, 250);
+    }
+}
+
+function cancelarAccionPendiente() {
+    accionPendienteCheckout = null;
+}
+
 // --- Carrito de Compras ---
 let carrito = JSON.parse(localStorage.getItem('sintaxis_carrito')) || [];
 
 function toggleCartDrawer() {
     const drawer = document.getElementById('cartDrawer');
-    drawer.classList.toggle('open');
+    if (!drawer) return;
+
+    // Cerrar siempre está permitido.
+    if (drawer.classList.contains('open')) {
+        drawer.classList.remove('open');
+        return;
+    }
+
+    if (!exigirClienteParaComprar(() => toggleCartDrawer())) {
+        return;
+    }
+    drawer.classList.add('open');
+}
+
+function vaciarCarrito() {
+    carrito = [];
+    localStorage.removeItem('sintaxis_carrito');
+    const badge = document.getElementById('cart-badge');
+    if (badge) badge.textContent = '0';
+    renderizarCarrito();
+    const drawer = document.getElementById('cartDrawer');
+    if (drawer) drawer.classList.remove('open');
 }
 
 function guardarCarrito() {
@@ -333,6 +450,10 @@ function actualizarContadorCarrito() {
 }
 
 function agregarAlCarrito(producto) {
+    if (!exigirClienteParaComprar(() => agregarAlCarrito(producto))) {
+        return false;
+    }
+
     const idProd = producto.idProducto || producto.id;
     const existente = carrito.find(item => (item.idProducto || item.id) === idProd);
     
@@ -344,7 +465,7 @@ function agregarAlCarrito(producto) {
             mostrarToast(`Se agregó otra unidad de "${producto.nombre}" al carrito.`, 'success');
         } else {
             mostrarToast(`Stock máximo alcanzado (${stockDisponible} unidades disponibles).`, 'error');
-            return;
+            return false;
         }
     } else {
         if (stockDisponible > 0) {
@@ -352,7 +473,7 @@ function agregarAlCarrito(producto) {
             mostrarToast(`"${producto.nombre}" añadido al carrito.`, 'success');
         } else {
             mostrarToast(`Lo sentimos, "${producto.nombre}" está agotado.`, 'error');
-            return;
+            return false;
         }
     }
     guardarCarrito();
@@ -361,6 +482,7 @@ function agregarAlCarrito(producto) {
     if (!drawer.classList.contains('open')) {
         toggleCartDrawer();
     }
+    return true;
 }
 
 function cambiarCantidad(idProducto, delta) {
@@ -431,6 +553,9 @@ function renderizarCarrito() {
 }
 
 function finalizarCompra() {
+    if (!exigirClienteParaComprar(() => finalizarCompra())) {
+        return;
+    }
     if (carrito.length === 0) {
         alert('El carrito está vacío.');
         return;
@@ -453,97 +578,153 @@ function formatearMetodoPago(metodo, idVenta = null) {
     if (m === 'MERCADO_PAGO_CREDITO') return '💳 Tarjeta de Crédito' + brandLabel;
     if (m === 'MERCADO_PAGO_DEBITO') return '💳 Tarjeta de Débito' + brandLabel;
     if (m === 'MERCADO_PAGO_TRANSFERENCIA') return '🏦 Transferencia Bancaria';
-    if (m === 'MERCADO_PAGO_QR') return '📱 Billetera Digital / QR';
+    if (m === 'MERCADO_PAGO_QR' || m === 'QR' || m === 'PAGO_QR' || m === 'BILLETERA_QR') return '📱 Billetera Digital / QR';
     return metodo;
 }
 
-async function procesarCompraConMetodo(metodoPago, cardBrand) {
-    const token = localStorage.getItem('sintaxis_token');
-    const idCliente = localStorage.getItem('sintaxis_idCliente');
+const METODOS_MERCADO_PAGO_ONLINE = [
+    'MERCADO_PAGO_CREDITO',
+    'MERCADO_PAGO_DEBITO',
+    'MERCADO_PAGO_QR'
+];
 
-    let finalIdCliente = null;
-    if (idCliente && idCliente !== 'null' && idCliente !== 'undefined') {
-        finalIdCliente = Number(idCliente);
+async function procesarCompraConMetodo(metodoPago) {
+    // Regla de negocio: solo un cliente autenticado puede completar la compra.
+    if (!esClienteAutenticado()) {
+        exigirClienteParaComprar(() => procesarCompraConMetodo(metodoPago));
+        return;
+    }
+
+    const token = localStorage.getItem('sintaxis_token');
+
+    let metodoNorm = metodoPago ? metodoPago.toUpperCase() : 'EFECTIVO';
+    if (metodoNorm.includes('QR') || metodoNorm === 'QR' || metodoNorm === 'PAGO_QR') {
+        metodoNorm = 'MERCADO_PAGO_QR';
     }
 
     const metodosPermitidos = [
-        'EFECTIVO', 
-        'TARJETA', 
-        'TRANSFERENCIA', 
-        'MERCADO_PAGO_CREDITO', 
-        'MERCADO_PAGO_DEBITO', 
-        'MERCADO_PAGO_TRANSFERENCIA', 
+        'EFECTIVO',
+        'MERCADO_PAGO_CREDITO',
+        'MERCADO_PAGO_DEBITO',
+        'MERCADO_PAGO_TRANSFERENCIA',
         'MERCADO_PAGO_QR'
     ];
-    const metodoFinal = metodosPermitidos.includes(metodoPago) ? metodoPago : 'EFECTIVO';
+    const metodoFinal = metodosPermitidos.includes(metodoNorm) ? metodoNorm : 'EFECTIVO';
+    const esPagoOnline = METODOS_MERCADO_PAGO_ONLINE.includes(metodoFinal);
 
     const detallesRequest = carrito.map(item => ({
         idProducto: item.idProducto || item.id,
         cantidad: item.cantidad
     }));
 
+    // Para ROLE_CLIENTE el backend ignora el idCliente y usa el perfil del JWT.
     const ventaPayload = {
-        idCliente: finalIdCliente,
         metodoPago: metodoFinal,
         estado: 'Pendiente',
         detalles: detallesRequest
     };
 
     try {
-        const headers = {
-            'Content-Type': 'application/json'
-        };
-        if (token) {
-            headers['Authorization'] = 'Bearer ' + token;
-        }
-
         const response = await fetch('/api/ventas', {
             method: 'POST',
-            headers: headers,
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token
+            },
             body: JSON.stringify(ventaPayload)
         });
 
         if (!response.ok) {
             const errData = await response.json().catch(() => ({}));
-            throw new Error(errData.message || 'Error al procesar la venta en el servidor.');
+            throw new Error(errData.message || errData.error || 'Error al procesar la venta en el servidor.');
         }
 
         const ventaCreada = await response.json();
-        if (cardBrand && ventaCreada.idVenta) {
-            localStorage.setItem('sintaxis_brand_' + ventaCreada.idVenta, cardBrand);
-        }
-        
-        // Procesamiento unificado y fluido para todos los métodos de pago (Efectivo, Tarjetas, Transferencia, QR)
-        // sin redirecciones externas que hagan perder la sesión o vista actual.
 
-        // Vaciado automático inmediato y limpio del carrito tras el éxito
-        carrito = [];
-        guardarCarrito();
-        renderizarCarrito();
-        toggleCartDrawer();
+        // Vaciado inmediato y limpio del carrito tras crear la venta.
+        vaciarCarrito();
 
-        // Mensaje de éxito profesional con invitación a registrarse si es invitado
-        let mensajeExito = `🎉 ¡Compra procesada con éxito!\n\nID de Venta: #${ventaCreada.idVenta || 'N/A'}\nTotal Pagado: $${ventaCreada.total ? ventaCreada.total.toLocaleString('es-ES', { minimumFractionDigits: 2 }) : '0.00'}\n\n`;
-        if (!finalIdCliente || !token) {
-            mensajeExito += `💡 ¡Regístrate o inicia sesión en Sintaxis Store para acumular puntos, obtener beneficios VIP y consultar todo tu historial de compras!`;
-        } else {
-            mensajeExito += `¡Gracias por tu compra frecuente en Sintaxis Store!`;
+        if (esPagoOnline) {
+            await iniciarCheckoutMercadoPago(ventaCreada.idVenta, token);
+            return;
         }
 
+        // EFECTIVO y TRANSFERENCIA conservan el flujo offline: la venta queda
+        // Pendiente y el Admin/Empleado la confirma manualmente.
+        const mensajeExito = `🎉 ¡Compra registrada con éxito!\n\nID de Venta: #${ventaCreada.idVenta || 'N/A'}\nTotal: $${ventaCreada.total ? ventaCreada.total.toLocaleString('es-ES', { minimumFractionDigits: 2 }) : '0.00'}\n\nEl pago se confirma al retirar/transferir. ¡Gracias por tu compra en Sintaxis Store!`;
         alert(mensajeExito);
-
-        // Si es invitado (es decir, no tiene token o idCliente válido en localStorage al momento de comprar), mostrar modal profesional de registro post-compra
-        const tokenActual = localStorage.getItem('sintaxis_token');
-        const idClienteActual = localStorage.getItem('sintaxis_idCliente');
-        if (!tokenActual || !idClienteActual || idClienteActual === 'null' || idClienteActual === 'undefined') {
-            if (typeof mostrarModalRegistroInvitado === 'function') {
-                mostrarModalRegistroInvitado(ventaCreada);
-            }
-        }
     } catch (err) {
         console.error(err);
         alert('Error al finalizar compra: ' + err.message);
     }
+}
+
+async function iniciarCheckoutMercadoPago(idVenta, token) {
+    const response = await fetch('/api/pagos/crear-preferencia', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({ idVenta: idVenta })
+    });
+
+    if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || errData.message || 'No se pudo iniciar el checkout de Mercado Pago.');
+    }
+
+    const preferencia = await response.json();
+    const checkoutUrl = preferencia.initPoint || preferencia.sandboxInitPoint;
+    if (!checkoutUrl) {
+        throw new Error('Mercado Pago no devolvió una URL de checkout válida.');
+    }
+
+    // La confirmación definitiva llega por webhook firmado; nunca desde el navegador.
+    window.location.assign(checkoutUrl);
+}
+
+async function procesarRetornoPagoMercadoPago() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('pago') !== 'mercadopago') {
+        return;
+    }
+
+    const idVenta = params.get('venta');
+    const resultado = (params.get('estado') || 'pending').toLowerCase();
+    const token = localStorage.getItem('sintaxis_token');
+    let estadoVenta = 'Pendiente';
+
+    if (token && idVenta) {
+        try {
+            const res = await fetch('/api/ventas/mis-ventas', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (res.ok) {
+                const ventas = await res.json();
+                const venta = Array.isArray(ventas)
+                    ? ventas.find(v => String(v.idVenta) === String(idVenta))
+                    : null;
+                if (venta && venta.estado) {
+                    estadoVenta = venta.estado;
+                }
+            }
+        } catch (error) {
+            console.warn('No se pudo consultar el estado de la venta:', error);
+        }
+    }
+
+    let mensaje;
+    if (resultado === 'failure') {
+        mensaje = '⚠️ El pago no pudo completarse. La venta quedó pendiente y no se cobró nada.';
+    } else if (estadoVenta === 'Pagada' || estadoVenta === 'Entregada') {
+        mensaje = `✅ ¡Pago confirmado por Mercado Pago!\n\nVenta #${idVenta || 'N/A'} acreditada correctamente.`;
+    } else {
+        mensaje = `⏳ Estamos confirmando tu pago con Mercado Pago.\n\nVenta #${idVenta || 'N/A'}. El estado se actualizará automáticamente cuando Mercado Pago lo confirme.`;
+    }
+
+    window.history.replaceState({}, document.title, window.location.pathname);
+    setTimeout(() => alert(mensaje), 250);
 }
 
 // --- Autenticación y Control de Sesión ---
@@ -593,7 +774,7 @@ function actualizarUIAuth() {
     }
 }
 
-function toggleLoginModal(abrir) {
+function toggleLoginModal(abrir, mantenerAccionPendiente = false) {
     const modal = document.getElementById('loginModal');
     const errorMsg = document.getElementById('loginErrorMsg');
     errorMsg.style.display = 'none';
@@ -604,6 +785,9 @@ function toggleLoginModal(abrir) {
     } else {
         modal.style.display = 'none';
         document.getElementById('loginForm').reset();
+        if (!mantenerAccionPendiente) {
+            cancelarAccionPendiente();
+        }
     }
 }
 
@@ -645,10 +829,11 @@ async function ejecutarLogin(event) {
             localStorage.removeItem('sintaxis_idCliente');
         }
 
-        toggleLoginModal(false);
+        toggleLoginModal(false, true);
         actualizarUIAuth();
         iniciarTemporizadorInactividad();
         mostrarToast(`¡Bienvenido de nuevo, ${data.email}!`, 'success');
+        reanudarAccionPendiente();
     } catch (err) {
         console.error(err);
         errorMsg.textContent = err.message || 'Error al iniciar sesión.';
@@ -674,6 +859,8 @@ async function cerrarSesion() {
         localStorage.removeItem('sintaxis_rol');
         localStorage.removeItem('sintaxis_email');
         localStorage.removeItem('sintaxis_idCliente');
+        vaciarCarrito();
+        cancelarAccionPendiente();
         detenerTemporizadorInactividad();
         actualizarUIAuth();
         alert('Sesión cerrada correctamente.');
@@ -1002,7 +1189,7 @@ function mostrarToast(mensaje, tipo = 'success') {
 }
 
 // --- Registro Público & Gestión de Usuarios ---
-function toggleRegisterModal(abrir) {
+function toggleRegisterModal(abrir, mantenerAccionPendiente = false) {
     const modal = document.getElementById('registerModal');
     const errorMsg = document.getElementById('registerErrorMsg');
     if (errorMsg) {
@@ -1012,10 +1199,13 @@ function toggleRegisterModal(abrir) {
     if (modal) {
         modal.style.display = abrir ? 'flex' : 'none';
     }
+    if (!abrir && !mantenerAccionPendiente) {
+        cancelarAccionPendiente();
+    }
 }
 
 function abrirModalRegistroPublico() {
-    toggleLoginModal(false);
+    toggleLoginModal(false, true);
     const form = document.getElementById('registerForm');
     if (form) form.reset();
     toggleRegisterModal(true);
@@ -1063,10 +1253,17 @@ async function ejecutarRegistroPublico(event) {
         localStorage.setItem('sintaxis_token', data.token);
         localStorage.setItem('sintaxis_rol', rolGuardar);
         localStorage.setItem('sintaxis_email', data.email);
+        if (data.idCliente) {
+            localStorage.setItem('sintaxis_idCliente', data.idCliente);
+        } else {
+            localStorage.removeItem('sintaxis_idCliente');
+        }
 
-        toggleRegisterModal(false);
+        toggleRegisterModal(false, true);
         actualizarUIAuth();
+        iniciarTemporizadorInactividad();
         alert(`¡Cuenta creada con éxito! Bienvenido, ${data.email}`);
+        reanudarAccionPendiente();
     } catch (err) {
         console.error(err);
         errorMsg.textContent = err.message || 'Error al registrarse.';
@@ -1099,11 +1296,8 @@ async function cargarUsuariosAdmin() {
 
     if (!token) {
         alert('Sesión expirada o no iniciada.');
-        localStorage.removeItem('sintaxis_token');
-        localStorage.removeItem('sintaxis_rol');
-        localStorage.removeItem('sintaxis_email');
+        limpiarSesionLocal();
         toggleAdminModal(false);
-        actualizarUIAuth();
         toggleLoginModal(true);
         return;
     }
@@ -1115,11 +1309,14 @@ async function cargarUsuariosAdmin() {
             headers: { 'Authorization': 'Bearer ' + token }
         });
 
-        if (res.status === 401 || res.status === 403) {
-            localStorage.removeItem('sintaxis_token');
-            localStorage.removeItem('sintaxis_rol');
-            localStorage.removeItem('sintaxis_email');
-            actualizarUIAuth();
+        if (res.status === 401) {
+            // El interceptor global ya limpió la sesión y notificó al usuario.
+            toggleAdminModal(false);
+            return;
+        }
+
+        if (res.status === 403) {
+            limpiarSesionLocal();
             toggleAdminModal(false);
             alert('Su sesión ha expirado o no tiene permisos de Administrador. Por favor, vuelva a iniciar sesión.');
             toggleLoginModal(true);
@@ -1147,7 +1344,15 @@ function renderizarTablaUsuarios(usuarios) {
         return;
     }
 
-    tbody.innerHTML = usuarios.map(u => {
+    // Defensa adicional: garantizar el mismo orden descendente que Ventas y Clientes
+    // incluso si el endpoint devolviera los registros en otro orden.
+    const usuariosOrdenados = [...usuarios].sort((a, b) => {
+        const idA = Number(a.idUsuario ?? a.id ?? 0);
+        const idB = Number(b.idUsuario ?? b.id ?? 0);
+        return idB - idA;
+    });
+
+    tbody.innerHTML = usuariosOrdenados.map(u => {
         let badgeRol = 'badge-normal';
         if (u.rol === 'ROLE_ADMIN' || u.rol === 'ADMIN') badgeRol = 'badge-warning';
         else if (u.rol === 'ROLE_EMPLEADO' || u.rol === 'EMPLEADO') badgeRol = 'badge-active';
@@ -1359,6 +1564,8 @@ async function verificarAccesoAdminServidor(token) {
 
 function limpiarSesionLocal() {
     ['sintaxis_token', 'sintaxis_rol', 'sintaxis_email', 'sintaxis_idCliente'].forEach(k => localStorage.removeItem(k));
+    vaciarCarrito();
+    cancelarAccionPendiente();
     detenerTemporizadorInactividad();
     actualizarUIAuth();
 }
@@ -1375,12 +1582,19 @@ async function toggleAdminModal(abrir) {
 
         const verificacion = await verificarAccesoAdminServidor(token);
         if (!verificacion.autorizado) {
-            if (verificacion.status === 401 || verificacion.status === 403) {
-                limpiarSesionLocal();
-                mostrarToast('Tu sesión expiró o no tenés permisos. Iniciá sesión nuevamente.', 'error');
-            } else {
-                mostrarToast('No se pudo verificar la sesión con el servidor. Intentá nuevamente.', 'error');
+            if (verificacion.status === 401) {
+                // El interceptor global ya limpió la sesión y notificó al usuario.
+                if (localStorage.getItem('sintaxis_token')) {
+                    limpiarSesionLocal();
+                    mostrarToast('Tu sesión expiró o no tenés permisos. Iniciá sesión nuevamente.', 'error');
+                }
+                return;
             }
+            if (verificacion.status === 403) {
+                mostrarToast('No tenés permisos de Administrador o Empleado.', 'error');
+                return;
+            }
+            mostrarToast('No se pudo verificar la sesión con el servidor. Intentá nuevamente.', 'error');
             return;
         }
 
@@ -1534,11 +1748,14 @@ async function cargarClientesAdmin() {
             headers: { 'Authorization': 'Bearer ' + token }
         });
 
-        if (res.status === 401 || res.status === 403) {
-            localStorage.removeItem('sintaxis_token');
-            localStorage.removeItem('sintaxis_rol');
-            localStorage.removeItem('sintaxis_email');
-            actualizarUIAuth();
+        if (res.status === 401) {
+            // El interceptor global ya limpió la sesión y notificó al usuario.
+            toggleAdminModal(false);
+            return;
+        }
+
+        if (res.status === 403) {
+            limpiarSesionLocal();
             toggleAdminModal(false);
             alert('No tiene permisos para ver el listado de clientes.');
             toggleLoginModal(true);
@@ -1567,7 +1784,15 @@ function renderizarTablaClientes(clientes) {
         return;
     }
 
-    tbody.innerHTML = clientes.map(c => {
+    // Defensa adicional: garantizar el mismo orden descendente que Ventas
+    // incluso si el endpoint devolviera los registros en otro orden.
+    const clientesOrdenados = [...clientes].sort((a, b) => {
+        const idA = Number(a.idCliente ?? a.id ?? 0);
+        const idB = Number(b.idCliente ?? b.id ?? 0);
+        return idB - idA;
+    });
+
+    tbody.innerHTML = clientesOrdenados.map(c => {
         const nombreCompleto = `${c.nombre || ''} ${c.apellido || ''}`.trim() || 'Sin Nombre';
         const email = c.email || 'Sin email';
         const telefono = c.telefono || 'Sin tel.';
@@ -1728,22 +1953,24 @@ async function cargarVentasAdmin() {
     tbody.innerHTML = `<tr><td colspan="6" class="loading">Cargando historial de ventas desde /api/ventas...</td></tr>`;
 
     try {
-        console.log('Token enviado a ventas:', token);
         const res = await fetch('/api/ventas', {
             headers: { 'Authorization': 'Bearer ' + token }
         });
 
-        if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) {
+            // El interceptor global ya limpió la sesión y notificó al usuario.
+            toggleAdminModal(false);
+            return;
+        }
+
+        if (res.status === 403) {
             const rolActual = localStorage.getItem('sintaxis_rol');
             if (rolActual === 'ROLE_CLIENTE' || rolActual === 'CLIENTE') {
                 toggleAdminModal(false);
                 alert('La sección de gestión de ventas está reservada para Administradores y Empleados.');
                 return;
             }
-            localStorage.removeItem('sintaxis_token');
-            localStorage.removeItem('sintaxis_rol');
-            localStorage.removeItem('sintaxis_email');
-            actualizarUIAuth();
+            limpiarSesionLocal();
             toggleAdminModal(false);
             alert('No tiene permisos de Administrador o Empleado para ver el reporte de ventas.');
             toggleLoginModal(true);
@@ -1795,6 +2022,7 @@ function renderizarTablaVentas(ventas) {
         let badgeEstado = 'badge-normal';
         if (v.estado === 'Pagada' || v.estado === 'Entregada') badgeEstado = 'badge-active';
         else if (v.estado === 'Pendiente') badgeEstado = 'badge-warning';
+        else if (v.estado === 'Rechazada' || v.estado === 'Reembolsada' || v.estado === 'Contracargo') badgeEstado = 'badge-warning';
         else if (v.estado === 'Cancelada') badgeEstado = 'badge-inactive';
 
         const fechaFormateada = v.fecha ? new Date(v.fecha).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : 'Fecha no disp.';
@@ -1823,6 +2051,9 @@ function renderizarTablaVentas(ventas) {
                         <option value="Pendiente">Pendiente</option>
                         <option value="Pagada">Pagada</option>
                         <option value="Entregada">Entregada</option>
+                        <option value="Rechazada">Rechazada</option>
+                        <option value="Reembolsada">Reembolsada</option>
+                        <option value="Contracargo">Contracargo</option>
                         <option value="Cancelada">Cancelada</option>
                     </select>
                 </td>
@@ -1887,7 +2118,8 @@ function filtrarProductosAdmin() {
             (p.nombre && p.nombre.toLowerCase().includes(query)) ||
             (p.marca && p.marca.toLowerCase().includes(query)) ||
             (p.descripcion && p.descripcion.toLowerCase().includes(query)) ||
-            (p.modelo && p.modelo.toLowerCase().includes(query));
+            (p.modelo && p.modelo.toLowerCase().includes(query)) ||
+            (obtenerNombreSubcategoria(p).toLowerCase().includes(query));
     });
 
     renderizarTablaAdmin(filtrados);
@@ -1904,7 +2136,19 @@ function renderizarTablaAdmin(productos) {
         return;
     }
 
-    tbody.innerHTML = productos.map(p => {
+    // Celulares y accesorios se ordenan por subcategoría ASC + id DESC
+    // (nulos al final), preservando la posición relativa en las vistas mixtas.
+    const accesoriosOrdenados = ordenarAccesorios(productos.filter(p => p._tipo === 'accesorio'));
+    const celularesOrdenados = ordenarCelulares(productos.filter(p => p._tipo === 'celular'));
+    let indiceAccesorio = 0;
+    let indiceCelular = 0;
+    const productosOrdenados = productos.map(p => {
+        if (p._tipo === 'accesorio') return accesoriosOrdenados[indiceAccesorio++];
+        if (p._tipo === 'celular') return celularesOrdenados[indiceCelular++];
+        return p;
+    });
+
+    tbody.innerHTML = productosOrdenados.map(p => {
         const idProd = p.idProducto || p.id;
         const tipo = p._tipo;
         const imagenDefault = p.imagenUrl && p.imagenUrl.trim() !== ''
@@ -1930,7 +2174,7 @@ function renderizarTablaAdmin(productos) {
                     <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.1rem;">${escapeHtml(p.marca || 'Genérica')}</div>
                 </td>
                 <td style="padding: 0.8rem 1rem;">
-                    <span style="font-size: 0.85rem; color: var(--accent-cyan); font-weight: 500;">${tipo === 'accesorio' ? escapeHtml(p.subcategoriaNombre || p.subcategoria || 'N/A') : '-'}</span>
+                    <span style="font-size: 0.85rem; color: var(--accent-cyan); font-weight: 500;">${escapeHtml(obtenerNombreSubcategoria(p) || 'N/A')}</span>
                 </td>
                 <td style="padding: 0.8rem 1rem;">
                     <span class="mono" style="font-weight: 600; color: var(--accent-cyan);">$${Number(p.precio || 0).toLocaleString('es-ES', { minimumFractionDigits: 2 })}</span>
@@ -1987,8 +2231,10 @@ function actualizarCamposTipoForm() {
     }
 }
 
-function abrirModalFormProducto(modo, producto = null) {
-    cargarSubcategorias();
+async function abrirModalFormProducto(modo, producto = null) {
+    // Se espera la carga para que los selects de subcategoría estén poblados
+    // antes de asignar el valor del producto en modo edición.
+    await cargarSubcategorias();
     const form = document.getElementById('productForm');
     if (form) form.reset();
 
@@ -2020,6 +2266,8 @@ function abrirModalFormProducto(modo, producto = null) {
         document.getElementById('formImagenUrl').value = producto.imagenUrl || '';
 
         if (producto._tipo === 'celular') {
+            const selectSubcatCelular = document.getElementById('formSubcategoriaCelular');
+            if (selectSubcatCelular) selectSubcatCelular.value = producto.subcategoriaId || '';
             document.getElementById('formModelo').value = producto.modelo || '';
             document.getElementById('formSistemaOperativo').value = producto.sistemaOperativo || '';
             document.getElementById('formAlmacenamientoGB').value = producto.almacenamientoGB || 128;
@@ -2093,6 +2341,8 @@ async function guardarProductoAdmin(event) {
 
     if (tipo === 'celular') {
         endpoint = esEdicion ? `/api/celulares/${id}` : '/api/celulares';
+        const subcatCelularVal = document.getElementById('formSubcategoriaCelular')?.value;
+        dto.subcategoriaId = subcatCelularVal ? parseInt(subcatCelularVal, 10) : null;
         dto.modelo = document.getElementById('formModelo').value.trim();
         dto.sistemaOperativo = document.getElementById('formSistemaOperativo').value.trim();
         dto.almacenamientoGB = parseInt(document.getElementById('formAlmacenamientoGB').value, 10);
@@ -2196,27 +2446,48 @@ async function cargarSubcategorias() {
     renderizarFiltrosSubcategorias();
 }
 
+function normalizarTipoSubcategoria(tipo) {
+    if (!tipo) return 'ACCESORIO';
+    return String(tipo).trim().toUpperCase();
+}
+
 function poblarSelectSubcategoriasForm() {
-    const select = document.getElementById('formSubcategoriaAccesorio');
-    if (!select) return;
+    const configuracion = [
+        { id: 'formSubcategoriaAccesorio', tipo: 'ACCESORIO', vacio: '(Sin subcategoría de accesorio)' },
+        { id: 'formSubcategoriaCelular', tipo: 'CELULAR', vacio: '(Sin subcategoría de celular)' }
+    ];
 
-    if (subcategoriasGlobal.length === 0) {
-        select.innerHTML = `<option value="">(Sin subcategorías registradas)</option>`;
-        return;
-    }
+    configuracion.forEach(({ id, tipo, vacio }) => {
+        const select = document.getElementById(id);
+        if (!select) return;
 
-    select.innerHTML = subcategoriasGlobal.map(s => {
-        const idSub = s.idSubcategoria || s.id || '';
-        const nombreSub = typeof s === 'string' ? s : (s.nombre || '');
-        return `<option value="${idSub}">${escapeHtml(nombreSub)}</option>`;
-    }).join('');
+        const opciones = (subcategoriasGlobal || [])
+            .filter(s => normalizarTipoSubcategoria(s.tipo) === tipo)
+            .map(s => {
+                const idSub = s.idSubcategoria || s.id || '';
+                const nombreSub = typeof s === 'string' ? s : (s.nombre || '');
+                return `<option value="${idSub}">${escapeHtml(nombreSub)}</option>`;
+            });
+
+        select.innerHTML = `<option value="">${vacio}</option>` + opciones.join('');
+    });
 }
 
 function renderizarFiltrosSubcategorias() {
     const container = document.getElementById('subcategoriaContainer');
     if (!container) return;
 
-    let html = `<span style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-right: 0.5rem; letter-spacing: 0.05em;">Subcategorías Accesorios:</span>`;
+    let tipoFiltro = null;
+    if (categoriaActiva === 'celulares') tipoFiltro = 'CELULAR';
+    else if (categoriaActiva === 'accesorios') tipoFiltro = 'ACCESORIO';
+
+    if (!tipoFiltro) {
+        container.innerHTML = '';
+        return;
+    }
+
+    const etiqueta = tipoFiltro === 'CELULAR' ? 'Subcategorías Celulares:' : 'Subcategorías Accesorios:';
+    let html = `<span style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-right: 0.5rem; letter-spacing: 0.05em;">${etiqueta}</span>`;
 
     const botonSubcategoria = (nombreSub) => {
         const isActive = subcategoriaActiva === nombreSub;
@@ -2227,7 +2498,8 @@ function renderizarFiltrosSubcategorias() {
 
     subcategoriasGlobal.forEach(s => {
         const nombreSub = typeof s === 'string' ? s : (s.nombre || '');
-        if (!nombreSub || nombreSub.toLowerCase() === 'celulares' || nombreSub.toLowerCase() === 'celular') return;
+        const tipoSub = normalizarTipoSubcategoria(typeof s === 'string' ? null : s.tipo);
+        if (!nombreSub || tipoSub !== tipoFiltro) return;
         html += botonSubcategoria(nombreSub);
     });
 
@@ -2248,21 +2520,33 @@ function renderizarFiltrosSubcategorias() {
 
 // --- Panel de Administración: Editar / Eliminar Subcategorías ---
 
-function contarAccesoriosDeSubcategoria(idSubcategoria) {
+function contarProductosDeSubcategoria(productos, idSubcategoria) {
     const idNum = Number(idSubcategoria);
-    return (accesoriosGlobal || []).filter(a => {
-        const idAcc = a.subcategoriaId != null
-            ? Number(a.subcategoriaId)
-            : (a.subcategoria ? Number(a.subcategoria.idSubcategoria) : NaN);
-        return idAcc === idNum;
+    return (productos || []).filter(p => {
+        const idSub = p.subcategoriaId != null
+            ? Number(p.subcategoriaId)
+            : (p.subcategoria ? Number(p.subcategoria.idSubcategoria) : NaN);
+        return idSub === idNum;
     }).length;
+}
+
+function contarAccesoriosDeSubcategoria(idSubcategoria) {
+    return contarProductosDeSubcategoria(accesoriosGlobal, idSubcategoria);
+}
+
+function contarCelularesDeSubcategoria(idSubcategoria) {
+    return contarProductosDeSubcategoria(celularesGlobal, idSubcategoria);
+}
+
+function contarTotalDeSubcategoria(idSubcategoria) {
+    return contarAccesoriosDeSubcategoria(idSubcategoria) + contarCelularesDeSubcategoria(idSubcategoria);
 }
 
 async function cargarSubcategoriasAdmin() {
     const tbody = document.getElementById('adminSubcategoriaTableBody');
     if (!tbody) return;
 
-    tbody.innerHTML = `<tr><td colspan="4" class="loading">Cargando subcategorías...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="loading">Cargando subcategorías...</td></tr>`;
 
     try {
         // Endpoint público: no se envía el token para que el listado siga funcionando
@@ -2278,7 +2562,7 @@ async function cargarSubcategoriasAdmin() {
         renderizarFiltrosSubcategorias();
     } catch (err) {
         console.error(err);
-        tbody.innerHTML = `<tr><td colspan="4" class="empty-state" style="padding: 2rem 1rem; color: var(--danger-rose);">
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="padding: 2rem 1rem; color: var(--danger-rose);">
             <strong>Error al cargar subcategorías</strong><br><span style="font-size: 0.8rem;">${escapeHtml(err.message || '')}</span>
         </td></tr>`;
     }
@@ -2289,7 +2573,7 @@ function renderizarTablaSubcategoriasAdmin() {
     if (!tbody) return;
 
     if (!subcategoriasGlobal || subcategoriasGlobal.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" class="empty-state" style="padding: 3rem 1rem; text-align: center;">
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="padding: 3rem 1rem; text-align: center;">
             <strong>No hay subcategorías registradas.</strong>
             <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.35rem;">Creá la primera con el botón “+ Nueva Subcategoría”.</p>
         </td></tr>`;
@@ -2300,13 +2584,18 @@ function renderizarTablaSubcategoriasAdmin() {
         const id = Number(s.idSubcategoria || s.id);
         if (!Number.isInteger(id)) return '';
         const nombre = s.nombre || '';
-        const cantidad = contarAccesoriosDeSubcategoria(id);
+        const tipo = normalizarTipoSubcategoria(s.tipo);
+        const cantidad = contarTotalDeSubcategoria(id);
         const badgeColor = cantidad > 0 ? 'rgba(56, 189, 248, 0.15)' : 'rgba(148, 163, 184, 0.12)';
         const badgeText = cantidad > 0 ? 'var(--accent-cyan)' : 'var(--text-secondary)';
+        const tipoBadge = tipo === 'CELULAR'
+            ? `<span class="badge" style="background: rgba(99, 102, 241, 0.15); color: #A5B4FC; border: 1px solid rgba(99, 102, 241, 0.35);">📱 Celular</span>`
+            : `<span class="badge" style="background: rgba(236, 72, 153, 0.15); color: #ec4899; border: 1px solid rgba(236, 72, 153, 0.35);">🎧 Accesorio</span>`;
 
         return `<tr>
             <td style="padding: 0.8rem 1rem; font-family: 'JetBrains Mono', monospace; color: var(--text-secondary);">#${id}</td>
             <td style="padding: 0.8rem 1rem; font-weight: 500; color: var(--text-main);">${escapeHtml(nombre)}</td>
+            <td style="padding: 0.8rem 1rem;">${tipoBadge}</td>
             <td style="padding: 0.8rem 1rem;">
                 <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 999px; background: ${badgeColor}; color: ${badgeText};">${cantidad}</span>
             </td>
@@ -2349,6 +2638,11 @@ function abrirModalNuevaSubcategoria() {
     const submitBtn = document.getElementById('subcatSubmitBtn');
     if (submitBtn) submitBtn.textContent = 'Crear Subcategoría';
 
+    const tipoSelect = document.getElementById('subcatTipoInput');
+    if (tipoSelect) {
+        tipoSelect.value = categoriaActiva === 'celulares' ? 'CELULAR' : 'ACCESORIO';
+    }
+
     toggleSubcategoriaModal(true);
     setTimeout(() => document.getElementById('subcatNombreInput')?.focus(), 50);
 }
@@ -2365,16 +2659,26 @@ function abrirModalEditarSubcategoria(id) {
 
     document.getElementById('subcatId').value = sub.idSubcategoria || sub.id;
     document.getElementById('subcatNombreInput').value = sub.nombre || '';
+    const tipoSelect = document.getElementById('subcatTipoInput');
+    if (tipoSelect) tipoSelect.value = normalizarTipoSubcategoria(sub.tipo);
 
     const title = document.getElementById('subcatModalTitle');
     if (title) title.innerHTML = '✏️ Editar Subcategoría';
 
-    const cantidad = contarAccesoriosDeSubcategoria(sub.idSubcategoria || sub.id);
+    const idSubcategoria = sub.idSubcategoria || sub.id;
+    const cantidadCelulares = contarCelularesDeSubcategoria(idSubcategoria);
+    const cantidadAccesorios = contarAccesoriosDeSubcategoria(idSubcategoria);
+    const cantidad = cantidadCelulares + cantidadAccesorios;
     const hint = document.getElementById('subcatModalHint');
     if (hint) {
-        hint.textContent = cantidad > 0
-            ? `Esta subcategoría tiene ${cantidad} accesorio(s) asociado(s). Al renombrarla se actualizará la etiqueta de esos productos.`
-            : 'Esta subcategoría todavía no tiene accesorios asociados.';
+        if (cantidad > 0) {
+            const detalle = [];
+            if (cantidadCelulares > 0) detalle.push(`${cantidadCelulares} celular(es)`);
+            if (cantidadAccesorios > 0) detalle.push(`${cantidadAccesorios} accesorio(s)`);
+            hint.textContent = `Esta subcategoría tiene ${detalle.join(' y ')} asociado(s). Al renombrarla se actualizará la etiqueta de esos productos.`;
+        } else {
+            hint.textContent = 'Esta subcategoría todavía no tiene productos asociados.';
+        }
         hint.style.display = 'block';
     }
 
@@ -2399,6 +2703,7 @@ async function guardarSubcategoriaAdmin(event) {
 
     const id = document.getElementById('subcatId')?.value;
     const nombre = (document.getElementById('subcatNombreInput')?.value || '').trim();
+    const tipo = normalizarTipoSubcategoria(document.getElementById('subcatTipoInput')?.value);
     if (!nombre) {
         if (errorMsg) {
             errorMsg.textContent = 'El nombre de la subcategoría es obligatorio.';
@@ -2420,7 +2725,7 @@ async function guardarSubcategoriaAdmin(event) {
                 'Content-Type': 'application/json',
                 'Authorization': 'Bearer ' + token
             },
-            body: JSON.stringify({ nombre })
+            body: JSON.stringify({ nombre, tipo })
         });
 
         if (!res.ok) {
@@ -2486,7 +2791,9 @@ function eliminarSubcategoriaAdmin(id) {
 
     const sub = (subcategoriasGlobal || []).find(s => Number(s.idSubcategoria || s.id) === idNum);
     const nombre = sub ? sub.nombre : `#${idNum}`;
-    const cantidad = contarAccesoriosDeSubcategoria(idNum);
+    const cantidadCelulares = contarCelularesDeSubcategoria(idNum);
+    const cantidadAccesorios = contarAccesoriosDeSubcategoria(idNum);
+    const cantidad = cantidadCelulares + cantidadAccesorios;
 
     subcategoriaPendienteEliminar = { id: idNum, nombre, cantidad };
 
@@ -2495,7 +2802,10 @@ function eliminarSubcategoriaAdmin(id) {
     const warning = document.getElementById('subcatDeleteWarning');
     if (warning) {
         if (cantidad > 0) {
-            warning.textContent = `⚠️ ${cantidad} accesorio(s) asociado(s) quedarán sin subcategoría asignada. No se eliminarán del inventario ni del historial de ventas.`;
+            const detalle = [];
+            if (cantidadCelulares > 0) detalle.push(`${cantidadCelulares} celular(es)`);
+            if (cantidadAccesorios > 0) detalle.push(`${cantidadAccesorios} accesorio(s)`);
+            warning.textContent = `⚠️ ${detalle.join(' y ')} asociado(s) quedarán sin subcategoría asignada. No se eliminarán del inventario ni del historial de ventas.`;
             warning.style.display = 'block';
         } else {
             warning.style.display = 'none';
@@ -2816,8 +3126,13 @@ async function ejecutarResetPassword(event) {
     }
 }
 
-actualizarContadorCarrito();
-renderizarCarrito();
+if (esClienteAutenticado()) {
+    actualizarContadorCarrito();
+    renderizarCarrito();
+} else {
+    // Sin sesión de cliente no debe quedar ningún carrito utilizable (ni restos del flujo antiguo).
+    vaciarCarrito();
+}
 
 // Carga inicial
 actualizarUIAuth();
@@ -2825,6 +3140,7 @@ actualizarUIAuth();
 document.addEventListener('DOMContentLoaded', () => {
     cargarProductos();
     mostrarLandingPage(true);
+    procesarRetornoPagoMercadoPago();
 });
 cargarSubcategorias();
 
@@ -2832,8 +3148,11 @@ cargarSubcategorias();
 let inactivityTimer = null;
 let countdownInterval = null;
 let remainingSeconds = 30;
-const IDLE_TIME_MS = 4 * 60 * 1000 + 30 * 1000; // 4 minutos 30 segundos antes de mostrar advertencia
+let ultimaActividad = Date.now();
+const IDLE_TIME_MS = 4 * 60 * 1000 + 30 * 1000; // 4:30 antes de mostrar la advertencia
 const COUNTDOWN_TIME_S = 30; // 30 segundos de cuenta regresiva en el modal
+const TOTAL_IDLE_TIME_MS = IDLE_TIME_MS + COUNTDOWN_TIME_S * 1000; // 5 minutos exactos
+const INACTIVITY_EVENTS = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart', 'input'];
 
 function iniciarTemporizadorInactividad() {
     if (!localStorage.getItem('sintaxis_token')) {
@@ -2842,11 +3161,15 @@ function iniciarTemporizadorInactividad() {
     }
     reiniciarTemporizadorInactividad();
 
-    const eventos = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart', 'input'];
-    eventos.forEach(evento => {
+    INACTIVITY_EVENTS.forEach(evento => {
         window.removeEventListener(evento, registrarActividadUsuario);
         window.addEventListener(evento, registrarActividadUsuario, { passive: true });
     });
+
+    document.removeEventListener('visibilitychange', verificarInactividadAlVolver);
+    document.addEventListener('visibilitychange', verificarInactividadAlVolver);
+    window.removeEventListener('focus', verificarInactividadAlVolver);
+    window.addEventListener('focus', verificarInactividadAlVolver);
 }
 
 function registrarActividadUsuario() {
@@ -2854,7 +3177,23 @@ function registrarActividadUsuario() {
     if (modal && modal.style.display === 'flex') {
         return;
     }
+
+    // Si el navegador estuvo suspendido o el timer se retrasó, no renovar:
+    // ya se superaron los 5 minutos reales de inactividad.
+    if (Date.now() - ultimaActividad >= TOTAL_IDLE_TIME_MS) {
+        cerrarSesionPorInactividad();
+        return;
+    }
+
     reiniciarTemporizadorInactividad();
+}
+
+function verificarInactividadAlVolver() {
+    if (document.hidden) return;
+    if (!localStorage.getItem('sintaxis_token')) return;
+    if (Date.now() - ultimaActividad >= TOTAL_IDLE_TIME_MS) {
+        cerrarSesionPorInactividad();
+    }
 }
 
 function reiniciarTemporizadorInactividad() {
@@ -2862,6 +3201,7 @@ function reiniciarTemporizadorInactividad() {
 
     clearTimeout(inactivityTimer);
     clearInterval(countdownInterval);
+    ultimaActividad = Date.now();
 
     const modal = document.getElementById('inactivityModal');
     if (modal) modal.style.display = 'none';
@@ -2874,11 +3214,17 @@ function reiniciarTemporizadorInactividad() {
 function mostrarModalInactividad() {
     if (!localStorage.getItem('sintaxis_token')) return;
 
+    const inactivoMs = Date.now() - ultimaActividad;
+    if (inactivoMs >= TOTAL_IDLE_TIME_MS) {
+        cerrarSesionPorInactividad();
+        return;
+    }
+
     const modal = document.getElementById('inactivityModal');
     const countdownEl = document.getElementById('inactivityCountdown');
     if (!modal) return;
 
-    remainingSeconds = COUNTDOWN_TIME_S;
+    remainingSeconds = Math.max(1, Math.ceil((TOTAL_IDLE_TIME_MS - inactivoMs) / 1000));
     if (countdownEl) countdownEl.textContent = remainingSeconds;
     modal.style.display = 'flex';
 
@@ -2902,61 +3248,235 @@ function resetInactivityTimer() {
     mostrarToast('Sesión extendida por actividad.', 'info');
 }
 
-function cerrarSesionPorInactividad() {
-    clearTimeout(inactivityTimer);
-    clearInterval(countdownInterval);
-
-    const modal = document.getElementById('inactivityModal');
-    if (modal) modal.style.display = 'none';
+async function cerrarSesionPorInactividad() {
+    const token = localStorage.getItem('sintaxis_token');
+    detenerTemporizadorInactividad();
+    if (!token) return;
 
     localStorage.removeItem('sintaxis_token');
     localStorage.removeItem('sintaxis_rol');
     localStorage.removeItem('sintaxis_email');
     localStorage.removeItem('sintaxis_idCliente');
-    
+    vaciarCarrito();
+    cancelarAccionPendiente();
     actualizarUIAuth();
-    
+
     const adminModal = document.getElementById('adminModal');
     if (adminModal) adminModal.style.display = 'none';
     const perfilModal = document.getElementById('miPerfilModal');
     if (perfilModal) perfilModal.style.display = 'none';
 
     mostrarToast('⚠️ Sesión cerrada automáticamente por 5 minutos de inactividad.', 'error');
+
+    // Revocar el token en el backend (blacklist) para que no pueda reutilizarse.
+    try {
+        await fetch('/api/auth/logout', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token },
+            keepalive: true
+        });
+    } catch (e) {
+        console.error('No se pudo invalidar el token en el servidor', e);
+    }
 }
 
 function detenerTemporizadorInactividad() {
     clearTimeout(inactivityTimer);
+    inactivityTimer = null;
     clearInterval(countdownInterval);
+    countdownInterval = null;
+
+    INACTIVITY_EVENTS.forEach(evento => window.removeEventListener(evento, registrarActividadUsuario));
+    document.removeEventListener('visibilitychange', verificarInactividadAlVolver);
+    window.removeEventListener('focus', verificarInactividadAlVolver);
+
     const modal = document.getElementById('inactivityModal');
     if (modal) modal.style.display = 'none';
 }
+// ==================== FIN GESTIÓN DE INACTIVIDAD ====================
+
+// ==================== MANEJO GLOBAL DE TOKEN EXPIRADO (401) ====================
+let sesionExpiradaNotificada = false;
+
+function manejarSesionExpirada() {
+    if (sesionExpiradaNotificada) return;
+    if (!localStorage.getItem('sintaxis_token')) return;
+
+    sesionExpiradaNotificada = true;
+    limpiarSesionLocal();
+    mostrarToast('⚠️ Tu sesión expiró. Iniciá sesión nuevamente.', 'error');
+    setTimeout(() => { sesionExpiradaNotificada = false; }, 2000);
+}
+
+(function instalarInterceptor401() {
+    if (typeof window.fetch !== 'function') return;
+
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = async function(input, init) {
+        const response = await fetchOriginal(input, init);
+        if (response.status === 401) {
+            const url = typeof input === 'string' ? input : (input && input.url) || '';
+            const esEndpointAuth = /\/api\/auth\/(login|register|forgot-password|reset-password|logout)(\?|$)/.test(url);
+            if (!esEndpointAuth) {
+                manejarSesionExpirada();
+            }
+        }
+        return response;
+    };
+})();
+// ==================== FIN MANEJO GLOBAL 401 ====================
 
 // Si ya hay una sesión activa al cargar la página, iniciamos el control de inactividad
 if (localStorage.getItem('sintaxis_token')) {
     iniciarTemporizadorInactividad();
 }
 // --- Punto 2: Detalle Rápido / Vista Modal del Producto ---
+// La vista de detalle es pública: cualquier visitante puede abrirla.
+// La regla de negocio login-before-cart se aplica únicamente al agregar al carrito.
+const IMAGEN_PRODUCTO_FALLBACK = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80';
+let detalleGaleriaActual = { imagenes: [], indice: 0, zoomFijado: false };
+
+function normalizarUrlImagenProducto(url) {
+    if (!url) return '';
+    let valor = String(url).trim();
+    if (!valor) return '';
+    // Compatibilidad con URLs antiguas que apuntaban al endpoint de productos.
+    valor = valor.replace('/api/productos/', '/api/imagenes/');
+    return valor;
+}
+
+/**
+ * Obtiene todas las imágenes disponibles de un producto.
+ * El backend actual expone `imagenUrl`; si en el futuro devuelve arreglos
+ * (`imagenes`, `imagenesUrls`, `galeria`), la galería los aprovecha sin cambios.
+ */
+function obtenerImagenesProducto(p) {
+    const candidatas = [];
+    const agregar = (valor) => {
+        if (!valor) return;
+        if (Array.isArray(valor)) {
+            valor.forEach(agregar);
+            return;
+        }
+        if (typeof valor === 'object') {
+            agregar(valor.url || valor.imagenUrl || valor.src || valor.path);
+            return;
+        }
+        String(valor).split(',').forEach(parte => {
+            const url = normalizarUrlImagenProducto(parte);
+            if (url) candidatas.push(url);
+        });
+    };
+
+    agregar(p.imagenUrl);
+    ['imagenes', 'imagenesUrl', 'imagenesUrls', 'galeria', 'galeriaImagenes', 'imagenesProducto'].forEach(campo => {
+        agregar(p[campo]);
+    });
+
+    const unicas = [...new Set(candidatas)];
+    return unicas.length > 0 ? unicas : [IMAGEN_PRODUCTO_FALLBACK];
+}
+
+function esEntornoTactil() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches;
+}
+
+function calcularOrigenZoom(frame, clientX, clientY) {
+    const rect = frame.getBoundingClientRect();
+    if (!rect.width || !rect.height) return '50% 50%';
+    const x = Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(100, Math.max(0, ((clientY - rect.top) / rect.height) * 100));
+    return `${x}% ${y}%`;
+}
+
+function activarZoomDetalle(event) {
+    if (esEntornoTactil() || detalleGaleriaActual.zoomFijado) return;
+    event.currentTarget.classList.add('zoomed');
+}
+
+function moverZoomDetalle(event) {
+    if (esEntornoTactil() || detalleGaleriaActual.zoomFijado) return;
+    const frame = event.currentTarget;
+    const img = frame.querySelector('.detail-main-image');
+    if (!img) return;
+    frame.classList.add('zoomed');
+    img.style.transformOrigin = calcularOrigenZoom(frame, event.clientX, event.clientY);
+}
+
+function desactivarZoomDetalle(event) {
+    if (esEntornoTactil() || detalleGaleriaActual.zoomFijado) return;
+    const frame = event.currentTarget;
+    const img = frame.querySelector('.detail-main-image');
+    frame.classList.remove('zoomed');
+    if (img) img.style.transformOrigin = 'center center';
+}
+
+// Tap-to-zoom para móviles/táctiles.
+function alternarZoomDetalle(event) {
+    if (!esEntornoTactil()) return;
+    const frame = event.currentTarget;
+    const img = frame.querySelector('.detail-main-image');
+    if (!img) return;
+
+    if (detalleGaleriaActual.zoomFijado) {
+        detalleGaleriaActual.zoomFijado = false;
+        frame.classList.remove('zoomed');
+        img.style.transformOrigin = 'center center';
+    } else {
+        detalleGaleriaActual.zoomFijado = true;
+        img.style.transformOrigin = calcularOrigenZoom(
+            frame,
+            event.clientX || (frame.getBoundingClientRect().left + frame.getBoundingClientRect().width / 2),
+            event.clientY || (frame.getBoundingClientRect().top + frame.getBoundingClientRect().height / 2)
+        );
+        frame.classList.add('zoomed');
+    }
+}
+
+function seleccionarImagenDetalle(indice) {
+    const galeria = detalleGaleriaActual;
+    if (!galeria.imagenes[indice]) return;
+
+    galeria.indice = indice;
+    galeria.zoomFijado = false;
+
+    const frame = document.getElementById('detailZoomFrame');
+    const img = document.getElementById('detailMainImage');
+    if (img) {
+        img.src = galeria.imagenes[indice];
+        img.style.transformOrigin = 'center center';
+    }
+    if (frame) frame.classList.remove('zoomed');
+
+    const botones = document.querySelectorAll('.detail-thumb');
+    botones.forEach((boton, i) => boton.classList.toggle('active', i === indice));
+
+    const contador = document.getElementById('detailImageCounter');
+    if (contador) contador.textContent = `${indice + 1} / ${galeria.imagenes.length}`;
+}
+
 function abrirModalDetalleProducto(p) {
     const modal = document.getElementById('productDetailModal');
     const content = document.getElementById('detailModalContent');
     const titleEl = document.getElementById('detailModalTitle');
-    if (!modal || !content) return;
-
-    titleEl.innerHTML = `🔍 Detalle Rápido: ${escapeHtml(p.nombre)}`;
+    if (!modal || !content || !p) return;
 
     const stockActual = p.stock !== undefined ? p.stock : 0;
     const esAgotado = stockActual <= 0;
     const esStockBajo = !esAgotado && (stockActual <= p.stockMinimo);
 
-    const imagenDefault = p.imagenUrl && p.imagenUrl.trim() !== '' 
-        ? (p.imagenUrl.startsWith('http://localhost:8080/api/productos/') 
-            ? p.imagenUrl.replace('/api/productos/', '/api/imagenes/') 
-            : p.imagenUrl)
-        : 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80';
+    const imagenes = obtenerImagenesProducto(p);
+    detalleGaleriaActual = { imagenes, indice: 0, zoomFijado: false };
+
+    titleEl.textContent = `🔍 ${p.nombre || 'Detalle del Producto'}`;
 
     let badgeHtml = '';
     if (p._tipo === 'celular') {
         badgeHtml = `<span class="badge" style="background: rgba(56, 189, 248, 0.15); color: var(--accent-cyan); border-color: rgba(56,189,248,0.3);">Celular</span>`;
+        const subCelular = obtenerNombreSubcategoria(p);
+        if (subCelular) {
+            badgeHtml += ` <span class="badge" style="background: rgba(99, 102, 241, 0.15); color: #A5B4FC; border-color: rgba(99, 102, 241, 0.35);">${escapeHtml(subCelular)}</span>`;
+        }
     } else {
         const sub = p.subcategoriaNombre || p.subcategoria || 'Accesorio';
         badgeHtml = `<span class="badge" style="background: rgba(236, 72, 153, 0.15); color: #ec4899; border-color: rgba(236,72,153,0.3);">${escapeHtml(sub)}</span>`;
@@ -2970,11 +3490,17 @@ function abrirModalDetalleProducto(p) {
         badgeHtml += ` <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--success-emerald); border-color: rgba(16,185,129,0.3); margin-left: 0.25rem;">Stock Disponible (${stockActual})</span>`;
     }
 
+    const stockEstadoHtml = esAgotado
+        ? `<div class="detail-stock agotado"><span>🚫</span><span>Sin stock por el momento</span></div>`
+        : esStockBajo
+            ? `<div class="detail-stock bajo"><span>⚠️</span><span>¡Últimas ${stockActual} unidades disponibles!</span></div>`
+            : `<div class="detail-stock disponible"><span>✅</span><span>${stockActual} unidades disponibles</span></div>`;
+
     // Construir tabla de especificaciones técnicas según sea celular o accesorio
     let specsHtml = '';
     if (p._tipo === 'celular') {
         specsHtml = `
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1rem; background: var(--bg-canvas); padding: 1rem; border-radius: var(--radius); border: 1px solid var(--border-color); font-size: 0.85rem;">
+            <div class="detail-specs">
                 <div>📱 <strong>Modelo:</strong> ${escapeHtml(p.modelo || 'N/D')}</div>
                 <div>🏷️ <strong>Marca:</strong> ${escapeHtml(p.marca || 'N/D')}</div>
                 <div>⚙️ <strong>OS:</strong> ${escapeHtml(p.sistemaOperativo || 'Android / iOS')}</div>
@@ -2990,7 +3516,7 @@ function abrirModalDetalleProducto(p) {
     } else {
         const sub = p.subcategoriaNombre || p.subcategoria || 'Accesorio';
         specsHtml = `
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1rem; background: var(--bg-canvas); padding: 1rem; border-radius: var(--radius); border: 1px solid var(--border-color); font-size: 0.85rem;">
+            <div class="detail-specs">
                 <div>📁 <strong>Subcategoría:</strong> ${escapeHtml(sub)}</div>
                 <div>🏷️ <strong>Marca:</strong> ${escapeHtml(p.marca || 'Genérica')}</div>
                 <div>🎨 <strong>Color:</strong> ${escapeHtml(p.color || 'Universal')}</div>
@@ -3000,31 +3526,53 @@ function abrirModalDetalleProducto(p) {
         `;
     }
 
-    content.innerHTML = `
-        <div style="display: flex; flex-direction: column; gap: 1rem; align-items: center;">
-            <div style="width: 100%; max-height: 340px; border-radius: var(--radius); overflow: hidden; background: var(--bg-canvas); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; padding: 1rem;">
-                <img src="${imagenDefault}" alt="${escapeHtml(p.nombre)}" style="max-height: 300px; max-width: 100%; object-fit: contain;" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80';">
-            </div>
-            <div style="font-size: 0.75rem; color: var(--text-secondary); text-align: center;">ID Producto: #${p.idProducto || p.id}</div>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 1rem;">
-            <div>
-                <div style="margin-bottom: 0.5rem;">${badgeHtml}</div>
-                <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--text-main); line-height: 1.3; margin-bottom: 0.5rem;">${escapeHtml(p.nombre)}</h2>
-                <div style="font-size: 0.875rem; color: var(--text-secondary); line-height: 1.5;">${escapeHtml(p.descripcion || 'Sin descripción detallada disponible.')}</div>
-            </div>
+    const thumbnailsHtml = imagenes.length > 1
+        ? `<div class="detail-thumbnails" role="tablist" aria-label="Imágenes del producto">
+                ${imagenes.map((src, i) => `
+                    <button type="button" class="detail-thumb ${i === 0 ? 'active' : ''}" role="tab" aria-selected="${i === 0}" aria-label="Ver imagen ${i + 1}" onclick="seleccionarImagenDetalle(${i})">
+                        <img src="${escapeHtml(src)}" alt="${escapeHtml(p.nombre)} - imagen ${i + 1}" onerror="this.onerror=null; this.src='${IMAGEN_PRODUCTO_FALLBACK}';">
+                    </button>
+                `).join('')}
+            </div>`
+        : '';
 
+    const contadorHtml = imagenes.length > 1
+        ? `<div id="detailImageCounter" class="detail-image-counter">1 / ${imagenes.length}</div>`
+        : '';
+
+    content.innerHTML = `
+        <div class="detail-gallery">
+            <div id="detailZoomFrame" class="detail-zoom-frame"
+                 onmouseenter="activarZoomDetalle(event)"
+                 onmousemove="moverZoomDetalle(event)"
+                 onmouseleave="desactivarZoomDetalle(event)"
+                 onclick="alternarZoomDetalle(event)"
+                 role="button" tabindex="0"
+                 aria-label="Imagen de ${escapeHtml(p.nombre)}. Pasá el mouse o tocá para ampliar.">
+                <img id="detailMainImage" class="detail-main-image" src="${escapeHtml(imagenes[0])}" alt="${escapeHtml(p.nombre)}" draggable="false" onerror="this.onerror=null; this.src='${IMAGEN_PRODUCTO_FALLBACK}';">
+                ${contadorHtml}
+                <div class="detail-zoom-hint">🔍 Pasá el mouse para ampliar${esEntornoTactil() ? ' · Tocá para zoom' : ''}</div>
+            </div>
+            ${thumbnailsHtml}
+            <div class="detail-product-id" style="margin-top: 0.75rem; text-align: center;">ID Producto: #${p.idProducto || p.id}</div>
+        </div>
+        <div class="detail-info">
+            <div class="detail-brand">${escapeHtml(p.marca || 'Genérica')}</div>
+            <div class="detail-badges">${badgeHtml}</div>
+            <h2 class="detail-name">${escapeHtml(p.nombre || 'Producto')}</h2>
+            <p class="detail-description">${escapeHtml(p.descripcion || 'Sin descripción detallada disponible.')}</p>
+            ${stockEstadoHtml}
             ${specsHtml}
 
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 0.5rem; background: #0E1017; padding: 0.5rem 0.75rem; border-radius: var(--radius); border: 1px solid var(--border-color);">
-                <div style="min-width: 0; margin-right: 0.5rem;">
-                    <div style="font-size: 0.55rem; text-transform: uppercase; color: var(--text-secondary); font-weight: 600;">Precio Final</div>
-                    <div style="font-size: 1rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">$${Number(p.precio || 0).toLocaleString('es-ES', { minimumFractionDigits: 2 })}</div>
+            <div class="detail-purchase">
+                <div>
+                    <div class="detail-price-label">Precio Final</div>
+                    <div class="detail-price">$${Number(p.precio || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 </div>
-                <div style="display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                    ${esAgotado 
-                        ? `<button class="btn btn-secondary" style="padding: 0.3rem 0.5rem; font-size: 0.65rem; opacity: 0.5; cursor: not-allowed; white-space: nowrap; line-height: 1.1;" disabled>🚫 Agotado</button>`
-                        : `<button class="btn btn-primary" style="padding: 0.3rem 0.5rem; font-size: 0.65rem; white-space: nowrap; line-height: 1.1;" onclick='agregarAlCarritoDesdeDetalle(${JSON.stringify(p).replace(/'/g, "&#39;")})'>🛒 Agregar al Carrito</button>`
+                <div>
+                    ${esAgotado
+                        ? `<button class="btn btn-secondary detail-add-btn" style="opacity: 0.5; cursor: not-allowed;" disabled>🚫 Agotado</button>`
+                        : `<button class="btn btn-primary detail-add-btn" onclick='agregarAlCarritoDesdeDetalle(${JSON.stringify(p).replace(/'/g, "&#39;")})'>🛒 Agregar al carrito</button>`
                     }
                 </div>
             </div>
@@ -3032,15 +3580,21 @@ function abrirModalDetalleProducto(p) {
     `;
 
     modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
 }
 
 function cerrarModalDetalleProducto() {
     const modal = document.getElementById('productDetailModal');
     if (modal) modal.style.display = 'none';
+    const frame = document.getElementById('detailZoomFrame');
+    if (frame) frame.classList.remove('zoomed');
+    detalleGaleriaActual.zoomFijado = false;
+    document.body.style.overflow = '';
 }
 
 function agregarAlCarritoDesdeDetalle(p) {
     agregarAlCarrito(p);
+    // Cerrar el detalle deja visible el modal de login o el carrito.
     cerrarModalDetalleProducto();
 }
 

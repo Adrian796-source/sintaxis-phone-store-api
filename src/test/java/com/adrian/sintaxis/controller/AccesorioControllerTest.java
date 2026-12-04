@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.controller;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.dto.AccesorioRequestDTO;
 import com.adrian.sintaxis.dto.AccesorioResponseDTO;
 import com.adrian.sintaxis.security.JwtService;
@@ -39,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(AccesorioController.class)
 @Import({ProductoExceptionHandler.class, AuthExceptionHandler.class, ClienteExceptionHandler.class, VentaExceptionHandler.class})
 @AutoConfigureMockMvc(addFilters = false)
+@ActiveProfiles("test")
 class AccesorioControllerTest {
 
     @Autowired

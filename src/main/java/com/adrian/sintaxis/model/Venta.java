@@ -26,6 +26,19 @@ public class Venta {
     private Double descuento;
     private Double total;
     private boolean activo;
+
+    // ===== Mercado Pago (Checkout Pro) =====
+    private String mpPreferenceId;
+    @Column(columnDefinition = "TEXT")
+    private String mpInitPoint;
+    @Column(columnDefinition = "TEXT")
+    private String mpSandboxInitPoint;
+    private Long mpPaymentId;
+    private String mpStatus;
+    private String mpStatusDetail;
+    private boolean puntosOtorgados;
+    private boolean stockRestaurado;
+
     @ManyToOne
     @JoinColumn(name = "cliente_id_cliente")
     private Cliente cliente;

@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.config;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @TestPropertySource(locations = "classpath:application-test.properties")
+@ActiveProfiles("test")
 class JacksonConfigTest {
 
     @Autowired

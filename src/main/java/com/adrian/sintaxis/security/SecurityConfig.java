@@ -109,8 +109,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/subcategorias/**").permitAll()
                         // Endpoints públicos de Auth e Imágenes
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/forgot-password", "/api/auth/reset-password", "/api/imagenes/**").permitAll()
+                        // Webhook server-to-server: público, pero protegido por validación de firma x-signature.
+                        .requestMatchers(HttpMethod.POST, "/api/webhooks/mercadopago").permitAll()
                         .requestMatchers("/api/auth/perfil").authenticated()
                         .requestMatchers("/api/auth/usuarios").hasAuthority(ROLE_ADMIN)
+
+                        // Pagos online: el cliente inicia su propio checkout; el backoffice también puede asistir.
+                        .requestMatchers("/api/pagos/**").hasAnyAuthority(ROLE_CLIENTE, ROLE_ADMIN, ROLE_EMPLEADO)
 
                         // Productos - GET público, modificaciones solo ADMIN y EMPLEADO
                         .requestMatchers(HttpMethod.GET, CELULARES_PATH).permitAll()
@@ -124,14 +129,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, ACCESORIOS_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.DELETE, ACCESORIOS_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
 
-                        // Clientes - acceso a mi-perfil para CLIENTE y resto para ADMIN
+                        // Clientes - mi-perfil para CLIENTE; gestión de clientes reservada a ADMIN
                         .requestMatchers("/api/clientes/mi-perfil").hasAnyAuthority(ROLE_CLIENTE, ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers("/api/clientes/**").hasAuthority(ROLE_ADMIN)
 
-                        // Ventas - ADMIN y EMPLEADO, mis-ventas y creación público (para invitados) o autenticado
+                        // Ventas - la tienda exige ROLE_CLIENTE; el backoffice permite ADMIN/EMPLEADO
+                        // registrar ventas para un cliente existente. No existe checkout de invitados.
                         .requestMatchers("/api/ventas/mis-ventas").hasAnyAuthority(ROLE_CLIENTE, ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers("/api/ventas/reportes/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
-                        .requestMatchers(HttpMethod.POST, "/api/ventas").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/ventas").hasAnyAuthority(ROLE_CLIENTE, ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.GET, "/api/ventas/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.PUT, "/api/ventas/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.DELETE, "/api/ventas/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)

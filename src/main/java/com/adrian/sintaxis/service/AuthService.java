@@ -22,6 +22,7 @@ import com.adrian.sintaxis.exception.*;
 import java.time.ZoneId;
 import java.time.LocalDateTime;  // 🔴 IMPORT NUEVO
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -56,11 +57,10 @@ public class AuthService {
 
     @Transactional
     public AuthResponseDTO register(@Valid RegisterRequestDTO dto) {
-        if (usuarioRepository.existsByEmail(dto.getEmail())) {
-            throw new EmailYaExistenteException("Ya existe un usuario con ese email");
-        }
+        // Normalizamos siempre el email antes de comparar o persistir.
+        String email = normalizarEmail(dto.getEmail());
 
-        // 2. VALIDAR QUE EL ROL SEA VÁLIDO (Acepta con o sin prefijo ROLE_)
+        // 1. VALIDAR QUE EL ROL SEA VÁLIDO (Acepta con o sin prefijo ROLE_)
         Rol rol;
         try {
             String rolStr = dto.getRol().toUpperCase();
@@ -68,13 +68,22 @@ public class AuthService {
                 rolStr = rolStr.substring(5);
             }
             rol = Rol.valueOf(rolStr);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | NullPointerException e) {
             throw new RolInvalidoException("Rol inválido. Los valores permitidos son: ADMIN, EMPLEADO, CLIENTE");
+        }
+
+        // 2. Evitar emails duplicados (normalizados y sin distinguir mayúsculas).
+        // Si se asocia un cliente ya existente mediante idCliente, ese cliente
+        // se reutiliza intencionalmente y no debe bloquear el registro.
+        boolean asociarClienteExistente = rol == Rol.CLIENTE && dto.getIdCliente() != null;
+        if (usuarioRepository.existsByEmail(email)
+                || (!asociarClienteExistente && clienteRepository.existsByEmailIgnoreCase(email))) {
+            throw new EmailYaExistenteException("El email ya está registrado");
         }
 
         Usuario usuario = new Usuario();
         usuario.setNombre(dto.getNombre());
-        usuario.setEmail(dto.getEmail());
+        usuario.setEmail(email);
         usuario.setPassword(passwordEncoder.encode(dto.getPassword()));
         usuario.setRol(rol);
         usuario.setActivo(true);
@@ -95,7 +104,7 @@ public class AuthService {
                 Cliente nuevoCliente = new Cliente();
                 nuevoCliente.setNombre(dto.getNombre());
                 nuevoCliente.setApellido(dto.getApellido() != null ? dto.getApellido() : "");
-                nuevoCliente.setEmail(dto.getEmail());
+                nuevoCliente.setEmail(email);
                 nuevoCliente.setTelefono(dto.getTelefono() != null ? dto.getTelefono() : "");
                 nuevoCliente.setDireccion(dto.getDireccion() != null ? dto.getDireccion() : "");
                 nuevoCliente.setFechaRegistro(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
@@ -110,11 +119,19 @@ public class AuthService {
 
         usuarioRepository.save(usuario);
 
-        UserDetails userDetails = userDetailsService.loadUserByUsername(dto.getEmail());
+        UserDetails userDetails = userDetailsService.loadUserByUsername(email);
         String token = jwtService.generarToken(userDetails);
 
         //  Devolver respuesta con datos del cliente
         return buildAuthResponse(token, usuario);
+    }
+
+    /**
+     * Normaliza un email para comparaciones y persistencia:
+     * elimina espacios accidentales y unifica mayúsculas/minúsculas.
+     */
+    private String normalizarEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
     public void cambiarPassword(String email, CambiarPasswordDTO dto) {
@@ -226,7 +243,8 @@ public class AuthService {
     }
 
     public List<UsuarioResponseDTO> listarUsuarios() {
-        return usuarioRepository.findAll().stream()
+        // Más recientes primero: mismo criterio descendente que Ventas y Clientes.
+        return usuarioRepository.findAllByOrderByIdUsuarioDesc().stream()
                 .map(u -> new UsuarioResponseDTO(
                         u.getIdUsuario(),
                         u.getNombre(),

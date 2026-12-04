@@ -34,6 +34,12 @@ public class CelularResponseDTO {
     @Schema(description = "Marca del celular", example = "Samsung")
     private String marca;
 
+    @Schema(description = "ID de la subcategoría (marca) del celular", example = "1")
+    private Long subcategoriaId;
+
+    @Schema(description = "Nombre de la subcategoría (marca) del celular", example = "Samsung")
+    private String subcategoriaNombre;
+
     @Schema(description = "Categoría del producto", example = "Celulares")
     private String categoria;
 

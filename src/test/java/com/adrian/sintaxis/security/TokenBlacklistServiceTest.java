@@ -1,5 +1,7 @@
 package com.adrian.sintaxis.security;
 
+import org.springframework.test.context.ActiveProfiles;
+
 import com.adrian.sintaxis.config.ConfiguracionJwt;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -21,6 +23,7 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@ActiveProfiles("test")
 class TokenBlacklistServiceTest {
 
     @Mock

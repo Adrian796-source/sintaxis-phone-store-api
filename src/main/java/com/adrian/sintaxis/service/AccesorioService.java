@@ -10,7 +10,9 @@ import com.adrian.sintaxis.model.Subcategoria;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -69,11 +71,7 @@ public class AccesorioService implements IAccesorioService {
         accesorio.setStockMinimo(dto.getStockMinimo());
         accesorio.setMarca(dto.getMarca());
         accesorio.setCategoria("Accesorio");
-        if (dto.getSubcategoriaId() != null) {
-            Subcategoria sub = subcategoriaRepository.findById(dto.getSubcategoriaId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Subcategoría no encontrada con id: " + dto.getSubcategoriaId()));
-            accesorio.setSubcategoria(sub);
-        }
+        accesorio.setSubcategoria(resolverSubcategoria(dto.getSubcategoriaId()));
         accesorio.setTipoAccesorio(dto.getTipoAccesorio());
         accesorio.setColor(dto.getColor());
         accesorio.setMaterial(dto.getMaterial());
@@ -152,7 +150,12 @@ public class AccesorioService implements IAccesorioService {
 
     @Override
     public Page<AccesorioResponseDTO> listarTodos(Pageable pageable) {
-        return accesorioRepository.findAll(pageable).map(this::toDTO);
+        // Se descarta el orden recibido (por defecto "nombre") para imponer el
+        // orden compuesto: subcategoría ASC + id DESC, con nulos al final.
+        Pageable ordenado = pageable.isUnpaged()
+                ? Pageable.unpaged()
+                : PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        return accesorioRepository.findAllOrderedBySubcategoriaNombre(ordenado).map(this::toDTO);
     }
 
     @Override
@@ -169,13 +172,7 @@ public class AccesorioService implements IAccesorioService {
         existente.setPrecio(dto.getPrecio());
         existente.setStock(dto.getStock());
         existente.setStockMinimo(dto.getStockMinimo());
-        if (dto.getSubcategoriaId() != null) {
-            Subcategoria sub = subcategoriaRepository.findById(dto.getSubcategoriaId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Subcategoría no encontrada con id: " + dto.getSubcategoriaId()));
-            existente.setSubcategoria(sub);
-        } else {
-            existente.setSubcategoria(null);
-        }
+        existente.setSubcategoria(resolverSubcategoria(dto.getSubcategoriaId()));
         existente.setTipoAccesorio(dto.getTipoAccesorio());
         existente.setColor(dto.getColor());
         existente.setMaterial(dto.getMaterial());
@@ -195,6 +192,26 @@ public class AccesorioService implements IAccesorioService {
         accesorioRepository.save(accesorio);
     }
 
+    /**
+     * Resuelve la subcategoría de un accesorio. Se aceptan subcategorías
+     * históricas sin tipo; si la subcategoría tiene tipo, debe ser ACCESORIO.
+     */
+    private Subcategoria resolverSubcategoria(Long subcategoriaId) {
+        if (subcategoriaId == null) {
+            return null;
+        }
+        Subcategoria subcategoria = subcategoriaRepository.findById(subcategoriaId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Subcategoría no encontrada con id: " + subcategoriaId));
+        String tipo = subcategoria.getTipo();
+        if (tipo != null && !tipo.trim().isEmpty()
+                && !Subcategoria.TIPO_ACCESORIO.equalsIgnoreCase(tipo.trim())) {
+            throw new ValoresInvalidosException(
+                    "La subcategoría \"" + subcategoria.getNombre() + "\" no pertenece a Accesorios");
+        }
+        return subcategoria;
+    }
+
     @Override
     public Page<AccesorioResponseDTO> buscarConFiltros(String marca, String tipoAccesorio, Double precioMin, Double precioMax, Boolean esOriginal, Pageable pageable) {
         Specification<Accesorio> spec = (root, query, cb) -> {
@@ -206,7 +223,13 @@ public class AccesorioService implements IAccesorioService {
             if (esOriginal != null) predicates.add(cb.equal(root.get("esOriginal"), esOriginal));
             return cb.and(predicates.toArray(new Predicate[0]));
         };
-        return accesorioRepository.findAll(spec, pageable).map(this::toDTO);
+        Sort orden = Sort.by(
+                Sort.Order.asc("subcategoria.nombre"),
+                Sort.Order.desc("idProducto"));
+        Pageable ordenado = pageable.isUnpaged()
+                ? Pageable.unpaged()
+                : PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), orden);
+        return accesorioRepository.findAll(spec, ordenado).map(this::toDTO);
     }
 
     @Override

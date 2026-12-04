@@ -14,4 +14,15 @@ public class SubcategoriaDTO {
     private Long idSubcategoria;
     @NotBlank(message = "El nombre de la subcategoría es obligatorio")
     private String nombre;
+
+    /**
+     * CELULAR o ACCESORIO. Si no se informa, se asume ACCESORIO por
+     * compatibilidad con el flujo histórico de accesorios.
+     */
+    private String tipo;
+
+    public SubcategoriaDTO(Long idSubcategoria, String nombre) {
+        this.idSubcategoria = idSubcategoria;
+        this.nombre = nombre;
+    }
 }

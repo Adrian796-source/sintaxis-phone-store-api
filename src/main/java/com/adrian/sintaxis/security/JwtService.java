@@ -1,6 +1,7 @@
 package com.adrian.sintaxis.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,7 +37,12 @@ public class JwtService {
     }
 
     public boolean esTokenValido(String token, UserDetails userDetails) {
-        return extraerEmail(token).equals(userDetails.getUsername()) && !esTokenExpirado(token);
+        try {
+            return extraerEmail(token).equals(userDetails.getUsername()) && !esTokenExpirado(token);
+        } catch (JwtException | IllegalArgumentException ex) {
+            // Un token expirado, malformado o con firma inválida no es válido.
+            return false;
+        }
     }
 
     private boolean esTokenExpirado(String token) {

@@ -52,7 +52,7 @@ public class CelularController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @Operation(summary = "Listar todos los celulares", description = "Devuelve todos los celulares paginados, ordenados por nombre. Usar page y size para navegar.")
+    @Operation(summary = "Listar todos los celulares", description = "Devuelve todos los celulares paginados, ordenados por subcategoría (marca) ASC y luego por ID DESC, con los que no tienen subcategoría al final. Usar page y size para navegar.")
     @GetMapping
     public ResponseEntity<Page<CelularResponseDTO>> listarTodos(
             @PageableDefault(size = 10, sort = "nombre") Pageable pageable) {
@@ -72,16 +72,17 @@ public class CelularController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Buscar celulares con filtros", description = "Filtra celulares por marca, sistema operativo, rango de precio y si es libre. Todos los parámetros son opcionales y combinables.")
+    @Operation(summary = "Buscar celulares con filtros", description = "Filtra celulares por marca, sistema operativo, subcategoría, rango de precio y si es libre. Todos los parámetros son opcionales y combinables.")
     @GetMapping("/buscar")
     public ResponseEntity<Page<CelularResponseDTO>> buscarConFiltros(
             @RequestParam(required = false) String marca,
             @RequestParam(required = false) String sistemaOperativo,
+            @RequestParam(required = false) Long subcategoriaId,
             @RequestParam(required = false) Double precioMin,
             @RequestParam(required = false) Double precioMax,
             @RequestParam(required = false) Boolean esLibre,
             @PageableDefault(size = 10, sort = "nombre") Pageable pageable) {
-        return ResponseEntity.ok(celularService.buscarConFiltros(marca, sistemaOperativo, precioMin, precioMax, esLibre, pageable));
+        return ResponseEntity.ok(celularService.buscarConFiltros(marca, sistemaOperativo, subcategoriaId, precioMin, precioMax, esLibre, pageable));
     }
 
     @Operation(summary = "Reponer stock", description = "Suma la cantidad indicada al stock actual del celular. Requiere rol ADMIN o EMPLEADO.")

@@ -15,6 +15,9 @@ import lombok.Setter;
 @AllArgsConstructor
 public class Subcategoria {
 
+    public static final String TIPO_CELULAR = "CELULAR";
+    public static final String TIPO_ACCESORIO = "ACCESORIO";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long idSubcategoria;
@@ -22,4 +25,12 @@ public class Subcategoria {
     @NotBlank(message = "El nombre de la subcategoría es obligatorio")
     @Column(unique = true, nullable = false)
     private String nombre;
+
+    /**
+     * Tipo de producto al que pertenece la subcategoría: CELULAR o ACCESORIO.
+     * Se mantiene nullable para no invalidar subcategorías históricas, que se
+     * interpretan como ACCESORIO por compatibilidad.
+     */
+    @Column(length = 20)
+    private String tipo;
 }
