@@ -4,6 +4,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import com.adrian.sintaxis.dto.*;
 import com.adrian.sintaxis.exception.ClienteNoEncontradoException;
+import com.adrian.sintaxis.exception.EstadoInvalidoException;
 import com.adrian.sintaxis.exception.ResourceNotFoundException;
 import com.adrian.sintaxis.exception.UsuarioSinClienteException;
 import com.adrian.sintaxis.exception.VentaCanceladaException;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -31,6 +33,7 @@ import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -114,12 +117,14 @@ class VentaServiceTest {
         detalle1.setProducto(producto1);
         detalle1.setCantidad(2);
         detalle1.setPrecioUnitario(1199.99);
+        detalle1.setSubtotal(2399.98);
 
         detalle2 = new DetalleVenta();
         detalle2.setIdDetalleVenta(2L);
         detalle2.setProducto(producto2);
         detalle2.setCantidad(1);
         detalle2.setPrecioUnitario(29.99);
+        detalle2.setSubtotal(29.99);
 
         // Configurar venta
         venta = new Venta();
@@ -158,6 +163,8 @@ class VentaServiceTest {
     void guardar_ShouldCreateVenta_WhenValidRequest() {
         autenticarComoStaff("ROLE_EMPLEADO");
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(productoRepository.reducirStockAtomico(1L, 2)).thenReturn(1);
+        when(productoRepository.reducirStockAtomico(2L, 1)).thenReturn(1);
         when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
         when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
         when(ventaRepository.save(any(Venta.class))).thenReturn(venta);
@@ -173,11 +180,57 @@ class VentaServiceTest {
         assertThat(result.getDetalles()).hasSize(2);
 
         verify(clienteRepository).findById(1L);
-        // 🔥 CORREGIDO: El servicio llama a findById 4 veces (2 para validación + 2 para crear detalles)
-        verify(productoRepository, times(4)).findById(anyLong());
+        // Un findById por producto único, después del decremento atómico.
+        verify(productoRepository, times(2)).findById(anyLong());
+        verify(productoRepository).reducirStockAtomico(1L, 2);
+        verify(productoRepository).reducirStockAtomico(2L, 1);
         verify(ventaRepository).save(any(Venta.class));
         verify(clienteService).agregarPuntos(eq(1L), anyInt());
     }
+
+    @Test
+    void guardar_ShouldPersistDetalleConPrecioServidorYSubtotal() {
+        autenticarComoStaff("ROLE_EMPLEADO");
+        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(productoRepository.reducirStockAtomico(1L, 2)).thenReturn(1);
+        when(productoRepository.reducirStockAtomico(2L, 1)).thenReturn(1);
+        when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
+        when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
+        when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(clienteService.calcularPuntosPorMonto(anyDouble())).thenReturn(20);
+        when(clienteService.agregarPuntos(anyLong(), anyInt())).thenReturn(null);
+
+        VentaResponseDTO result = ventaService.guardar(ventaRequestDTO);
+
+        ArgumentCaptor<Venta> captor = ArgumentCaptor.forClass(Venta.class);
+        verify(ventaRepository).save(captor.capture());
+        Venta guardada = captor.getValue();
+
+        assertThat(guardada.getDetalles()).hasSize(2);
+        DetalleVenta detalleCelular = guardada.getDetalles().stream()
+                .filter(d -> d.getProducto().getIdProducto().equals(1L))
+                .findFirst().orElseThrow();
+        DetalleVenta detalleAccesorio = guardada.getDetalles().stream()
+                .filter(d -> d.getProducto().getIdProducto().equals(2L))
+                .findFirst().orElseThrow();
+
+        assertThat(detalleCelular.getCantidad()).isEqualTo(2);
+        assertThat(detalleCelular.getPrecioUnitario()).isEqualTo(1199.99);
+        assertThat(detalleCelular.getSubtotal()).isEqualTo(2399.98);
+        assertThat(detalleAccesorio.getCantidad()).isEqualTo(1);
+        assertThat(detalleAccesorio.getPrecioUnitario()).isEqualTo(29.99);
+        assertThat(detalleAccesorio.getSubtotal()).isEqualTo(29.99);
+
+        assertThat(result.getDetalles()).hasSize(2);
+        DetalleVentaResponseDTO respuestaCelular = result.getDetalles().stream()
+                .filter(d -> d.getIdProducto().equals(1L))
+                .findFirst().orElseThrow();
+        assertThat(respuestaCelular.getProductoNombre()).isEqualTo("iPhone 15 Pro");
+        assertThat(respuestaCelular.getPrecioUnitario()).isEqualTo(1199.99);
+        assertThat(respuestaCelular.getSubtotalDetalle()).isEqualTo(2399.98);
+        assertThat(respuestaCelular.getSubtotal()).isEqualTo(2399.98);
+    }
+
     @Test
     void guardar_ShouldThrowException_WhenStaffClienteNotFound() {
         autenticarComoStaff("ROLE_EMPLEADO");
@@ -240,6 +293,8 @@ class VentaServiceTest {
 
         autenticarComoCliente("juan@test.com");
         when(usuarioRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(usuario));
+        when(productoRepository.reducirStockAtomico(1L, 2)).thenReturn(1);
+        when(productoRepository.reducirStockAtomico(2L, 1)).thenReturn(1);
         when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
         when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
         when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -247,6 +302,7 @@ class VentaServiceTest {
         VentaResponseDTO result = ventaService.guardar(ventaRequestDTO);
 
         assertThat(result.getIdCliente()).isEqualTo(2L);
+        assertThat(result.getEstado()).isEqualTo("Pendiente");
         verify(clienteRepository, never()).findById(1L);
     }
 
@@ -268,6 +324,8 @@ class VentaServiceTest {
     void guardar_ShouldThrowException_WhenProductoNotFound() {
         autenticarComoStaff("ROLE_EMPLEADO");
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(productoRepository.reducirStockAtomico(1L, 2)).thenReturn(1);
+        when(productoRepository.reducirStockAtomico(2L, 1)).thenReturn(1);
         when(productoRepository.findById(1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> ventaService.guardar(ventaRequestDTO))
@@ -290,11 +348,15 @@ class VentaServiceTest {
         producto1.setStock(1); // Stock insuficiente para 2 unidades
 
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        // El decremento atómico no actualiza filas cuando stock < cantidad.
+        when(productoRepository.reducirStockAtomico(1L, 2)).thenReturn(0);
         when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
 
         assertThatThrownBy(() -> ventaService.guardar(ventaRequestDTO))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("Stock insuficiente");
+
+        verify(ventaRepository, never()).save(any(Venta.class));
     }
 
     @Test
@@ -313,6 +375,8 @@ class VentaServiceTest {
         cliente.setPuntosAcumulados(200);
 
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(productoRepository.reducirStockAtomico(1L, 2)).thenReturn(1);
+        when(productoRepository.reducirStockAtomico(2L, 1)).thenReturn(1);
         when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
         when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
         when(ventaRepository.save(any(Venta.class))).thenReturn(venta);
@@ -334,6 +398,7 @@ class VentaServiceTest {
         producto2.setStock(100);
 
         when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(productoRepository.reducirStockAtomico(anyLong(), anyInt())).thenReturn(1);
         when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
         when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
         when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -368,6 +433,8 @@ class VentaServiceTest {
         usuario.setCliente(cliente);
 
         when(usuarioRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(usuario));
+        when(productoRepository.reducirStockAtomico(1L, 2)).thenReturn(1);
+        when(productoRepository.reducirStockAtomico(2L, 1)).thenReturn(1);
         when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
         when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
         when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -377,7 +444,9 @@ class VentaServiceTest {
         assertThat(result).isNotNull();
         assertThat(result.getMetodoPago()).isEqualTo("MERCADO_PAGO_QR");
         assertThat(result.getIdCliente()).isEqualTo(cliente.getIdCliente());
-        assertThat(result.getEstado()).isEqualTo("Pagada");
+        // El estado enviado por el cliente se ignora: la tienda crea Pendiente.
+        assertThat(result.getEstado()).isEqualTo("Pendiente");
+        verify(clienteService, never()).agregarPuntos(anyLong(), anyInt());
         verify(ventaRepository).save(any(Venta.class));
     }
 
@@ -393,6 +462,7 @@ class VentaServiceTest {
         usuario.setCliente(cliente);
 
         when(usuarioRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(usuario));
+        when(productoRepository.reducirStockAtomico(anyLong(), anyInt())).thenReturn(1);
         when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
         when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
         when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -434,6 +504,101 @@ class VentaServiceTest {
         assertThat(result.get(0).getIdVenta()).isEqualTo(99L);
         assertThat(result.get(0).getMetodoPago()).isEqualTo("MERCADO_PAGO_QR");
         assertThat(result.get(0).getIdCliente()).isEqualTo(1L);
+    }
+
+    // ==================== TESTS DE SEGURIDAD E INTEGRIDAD ====================
+
+    @Test
+    void guardar_ShouldForcePendingAndIgnoreForgedPayload_WhenRoleCliente() {
+        autenticarComoCliente("juan@test.com");
+        ventaRequestDTO.setEstado("Pagada");
+        ventaRequestDTO.setDescuento(9999.0);
+
+        Usuario usuario = new Usuario();
+        usuario.setEmail("juan@test.com");
+        usuario.setCliente(cliente);
+
+        when(usuarioRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(usuario));
+        when(productoRepository.reducirStockAtomico(1L, 2)).thenReturn(1);
+        when(productoRepository.reducirStockAtomico(2L, 1)).thenReturn(1);
+        when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
+        when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
+        when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        VentaResponseDTO result = ventaService.guardar(ventaRequestDTO);
+
+        assertThat(result.getEstado()).isEqualTo("Pendiente");
+        assertThat(result.getDescuento()).isZero();
+        assertThat(result.getTotal()).isEqualTo(2429.97);
+        verify(clienteService, never()).agregarPuntos(anyLong(), anyInt());
+    }
+
+    @Test
+    void guardar_ShouldApplyVipDiscountServerSide_WhenClienteIsVip() {
+        autenticarComoCliente("juan@test.com");
+        cliente.setEsVip(true);
+        ventaRequestDTO.setEstado("Pagada");
+        ventaRequestDTO.setDescuento(9999.0);
+
+        Usuario usuario = new Usuario();
+        usuario.setEmail("juan@test.com");
+        usuario.setCliente(cliente);
+
+        when(usuarioRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(usuario));
+        when(productoRepository.reducirStockAtomico(1L, 2)).thenReturn(1);
+        when(productoRepository.reducirStockAtomico(2L, 1)).thenReturn(1);
+        when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
+        when(productoRepository.findById(2L)).thenReturn(Optional.of(producto2));
+        when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        VentaResponseDTO result = ventaService.guardar(ventaRequestDTO);
+
+        assertThat(result.getEstado()).isEqualTo("Pendiente");
+        // 10% VIP sobre 2429.97; el descuento del navegador se ignora.
+        assertThat(result.getDescuento()).isCloseTo(242.997, within(0.001));
+        assertThat(result.getTotal()).isCloseTo(2186.973, within(0.001));
+    }
+
+    @Test
+    void guardar_ShouldAggregateDuplicateLineItems_BeforeStockValidation() {
+        autenticarComoStaff("ROLE_EMPLEADO");
+        ventaRequestDTO.setEstado("Pendiente");
+        ventaRequestDTO.setDescuento(0.0);
+
+        DetalleVentaRequestDTO lineaA = new DetalleVentaRequestDTO();
+        lineaA.setIdProducto(1L);
+        lineaA.setCantidad(1);
+        DetalleVentaRequestDTO lineaB = new DetalleVentaRequestDTO();
+        lineaB.setIdProducto(1L);
+        lineaB.setCantidad(3);
+        ventaRequestDTO.setDetalles(Arrays.asList(lineaA, lineaB));
+
+        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(productoRepository.reducirStockAtomico(1L, 4)).thenReturn(1);
+        when(productoRepository.findById(1L)).thenReturn(Optional.of(producto1));
+        when(ventaRepository.save(any(Venta.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        VentaResponseDTO result = ventaService.guardar(ventaRequestDTO);
+
+        assertThat(result.getDetalles()).hasSize(1);
+        assertThat(result.getDetalles().get(0).getCantidad()).isEqualTo(4);
+        verify(productoRepository).reducirStockAtomico(1L, 4);
+        verify(productoRepository, times(1)).findById(1L);
+    }
+
+    @Test
+    void aplicarTransicionEstado_ShouldNotThrow_WhenLegacySaleHasNoCliente() {
+        venta.setCliente(null);
+        venta.setEstado("Pendiente");
+        venta.setMetodoPago("EFECTIVO");
+        when(ventaRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(venta));
+        when(ventaRepository.save(any(Venta.class))).thenReturn(venta);
+
+        VentaResponseDTO result = ventaService.cambiarEstado(1L, "Pagada");
+
+        assertThat(result.getEstado()).isEqualTo("Pagada");
+        verify(clienteService, never()).agregarPuntos(anyLong(), anyInt());
+        verify(clienteService, never()).restarPuntos(anyLong(), anyInt());
     }
 
     // ==================== TESTS BUSCAR POR ID ====================
@@ -485,6 +650,7 @@ class VentaServiceTest {
 
     @Test
     void actualizar_ShouldUpdateVenta_WhenValid() {
+        venta.setEstado("Pendiente");
         VentaRequestDTO updateDTO = new VentaRequestDTO();
         updateDTO.setMetodoPago("EFECTIVO");
         updateDTO.setDescuento(15.0);
@@ -497,6 +663,21 @@ class VentaServiceTest {
         assertThat(result).isNotNull();
         assertThat(result.getIdVenta()).isEqualTo(1L);
         verify(ventaRepository).save(any(Venta.class));
+    }
+
+    @Test
+    void actualizar_ShouldThrowException_WhenVentaPagada() {
+        venta.setEstado("Pagada");
+        when(ventaRepository.findById(1L)).thenReturn(Optional.of(venta));
+
+        VentaRequestDTO dto = new VentaRequestDTO();
+        dto.setMetodoPago("EFECTIVO");
+
+        assertThatThrownBy(() -> ventaService.actualizar(1L, dto))
+                .isInstanceOf(EstadoInvalidoException.class)
+                .hasMessageContaining("Solo se pueden modificar ventas Pendientes");
+
+        verify(ventaRepository, never()).save(any(Venta.class));
     }
 
     @Test
@@ -609,7 +790,7 @@ class VentaServiceTest {
 
     @Test
     void cambiarEstado_ShouldUpdateEstado_WhenValid() {
-        when(ventaRepository.findById(1L)).thenReturn(Optional.of(venta));
+        when(ventaRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(venta));
         when(ventaRepository.save(any(Venta.class))).thenReturn(venta);
 
         VentaResponseDTO result = ventaService.cambiarEstado(1L, "Entregada");
@@ -628,7 +809,7 @@ class VentaServiceTest {
 
     @Test
     void cambiarEstado_ShouldThrowException_WhenVentaNotFound() {
-        when(ventaRepository.findById(99L)).thenReturn(Optional.empty());
+        when(ventaRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> ventaService.cambiarEstado(99L, "Pagada"))
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -638,7 +819,7 @@ class VentaServiceTest {
     @Test
     void cambiarEstado_ShouldThrowException_WhenVentaCancelada() {
         venta.setEstado("Cancelada");
-        when(ventaRepository.findById(1L)).thenReturn(Optional.of(venta));
+        when(ventaRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(venta));
 
         assertThatThrownBy(() -> ventaService.cambiarEstado(1L, "Pagada"))
                 .isInstanceOf(RuntimeException.class)
@@ -648,7 +829,7 @@ class VentaServiceTest {
     @Test
     void cambiarEstado_ShouldReturnStock_WhenEstadoIsCancelada() {
         venta.setEstado("Pagada");
-        when(ventaRepository.findById(1L)).thenReturn(Optional.of(venta));
+        when(ventaRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(venta));
         when(ventaRepository.save(any(Venta.class))).thenReturn(venta);
         when(clienteService.calcularPuntosPorMonto(anyDouble())).thenReturn(20);
         when(clienteService.restarPuntos(anyLong(), anyInt())).thenReturn(null);

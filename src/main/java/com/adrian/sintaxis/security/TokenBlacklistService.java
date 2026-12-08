@@ -4,6 +4,7 @@ import com.adrian.sintaxis.config.ConfiguracionJwt;
 import com.adrian.sintaxis.exception.TokenInvalidoException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -12,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import io.jsonwebtoken.JwtException;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -37,9 +39,14 @@ public class TokenBlacklistService {
             return;
         }
         try {
-            // Extraer fecha de expiración del token
+            // Misma derivación de clave que JwtService: bytes UTF-8 crudos.
+            // setSigningKey(String) aplicaba Base64 y rompía la validación.
+            String secret = configuracionJwt.getSecret();
+            if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+                throw new TokenInvalidoException("Configuración JWT inválida");
+            }
             Claims claims = Jwts.parser()
-                    .setSigningKey(configuracionJwt.getSecret())
+                    .verifyWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)))
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
@@ -55,7 +62,7 @@ public class TokenBlacklistService {
             log.info("🔴 Token agregado a blacklist. Expira: {}", expiration);
             log.info("📊 Blacklist size: {}", blacklist.size());
 
-        } catch (JwtException e) {
+        } catch (JwtException | IllegalArgumentException e) {
             throw new TokenInvalidoException("Token inválido: " + e.getMessage());
         }
     }

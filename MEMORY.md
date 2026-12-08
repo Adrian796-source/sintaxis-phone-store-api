@@ -1,6 +1,130 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Integración Real de Mercado Pago Checkout Pro + Webhook Firmado
+## Última Actualización: Fix del Checkout Simulado Local (Perfil dev y Errores Transparentes)
+
+- [x] **Causa raíz:** `SPRING_PROFILES_ACTIVE=dev` dentro de `.env` no activa perfiles al ejecutar localmente con `spring-dotenv` (se carga como property source, no como variable de entorno). El controlador `@Profile("dev")` no se registraba y `/api/pagos/simulado/**` devolvía 404, mostrando el fallback genérico.
+- [x] **Perfil local por defecto:** `application.properties` define `spring.profiles.default=dev`; en producción `SPRING_PROFILES_ACTIVE=prod` (variable de entorno) tiene prioridad y `ProductionSafetyValidator` sigue bloqueando `MP_SIMULATION_ENABLED=true`.
+- [x] **Diagnóstico del backend:** nuevo `SimulatedMercadoPagoUnavailableController` (`@Profile("!dev")`) responde 503 con un mensaje explícito cuando la simulación no está disponible, en lugar de un 404 opaco. `MercadoPagoService.simularPago` separó los mensajes de “simulación deshabilitada” y “prohibida en prod”.
+- [x] **Frontend transparente:** `simulated-checkout.html` lee `res.text()` + JSON, muestra el `error`/`message` real del backend y da pistas específicas para 401, 403, 404 y 503. El preflight de `app.js` ahora menciona el perfil `dev`.
+- [x] **Tests:** nuevos `SimulatedPaymentFlowIntegrationTest` (aprobado, rechazado, doble simulación con mensaje real) y `SimulatedPaymentUnavailableIntegrationTest` (perfil no-dev → 503). Suite: **513 tests Maven** (`0 failures, 0 errors`) y **23 tests Node** pasando.
+
+## Actualización Anterior: Endurecimiento P0/P1 de Seguridad (Auth, Pagos, Stock y Uploads)
+
+- [x] **JWT / logout real:** `TokenBlacklistService` ahora deriva la clave igual que `JwtService` (bytes UTF-8 crudos con `Keys.hmacShaKeyFor`), por lo que el logout revoca de verdad. `AuthService.logout` ya no devuelve HTTP 200 si la revocación falla.
+- [x] **Revocación por contraseña:** el JWT incluye la huella `tv` (SHA-256 del secreto + hash BCrypt). Cambiar o resetear la contraseña invalida inmediatamente todos los tokens previos sin agregar estado extra.
+- [x] **Usuarios inactivos:** `UserDetailsServiceImpl` marca `enabled=false` según `Usuario.activo`; el login responde 403 (`DisabledException`) y los tokens existentes dejan de servir. El `JwtAuthFilter` ya no reutiliza un `Authentication` residual del hilo: el token es la única fuente de verdad.
+- [x] **Recuperación de contraseña:** OTP generado con `SecureRandom`, guardado hasheado (SHA-256), con email obligatorio en `ResetPasswordDTO`, máximo 5 intentos, expiración de 10 minutos, cooldown de 60 s por cuenta, sin loguear el código por defecto (`app.security.reset-code-logging=false`) y con revocación de sesiones al completar.
+- [x] **Mercado Pago:** `crearPreferencia` exige venta `Pendiente`; la simulación requiere propiedad habilitada + perfil `dev` y no existe con perfil `prod` (`ProductionSafetyValidator` falla el arranque si `MP_SIMULATION_ENABLED=true`). Un pago aprobado sobre una venta terminal se marca `APPROVED_ON_TERMINAL_SALE_REFUND_REQUIRED` y se alerta para reembolso manual.
+- [x] **Ventas y stock:** `actualizar` solo permite ventas `Pendiente`; el decremento atómico exige `p.activo = true`; nuevo job `VentaPendienteExpiryJob` cancela ventas Pendientes abandonadas y libera stock (configurable por `VENTAS_PENDIENTES_*`).
+- [x] **Uploads:** nuevo `ImagenStorageService` valida magic bytes (JPG/PNG/GIF/WEBP), genera nombre/extensión en el servidor, confina rutas al directorio de uploads y sirve con `X-Content-Type-Options: nosniff`. Se eliminó `file:uploads/` de `static-locations` para impedir acceso estático directo.
+- [x] **Frontend:** se eliminaron los campos de número de tarjeta, vencimiento, CVV y titular del modal; el formulario de reset ahora envía email; se quitaron CBU/alias hardcodeados.
+- [x] **Config/Docker:** `.dockerignore` evita enviar `.env` al daemon; Compose fija `SPRING_PROFILES_ACTIVE=dev` por defecto (producción debe usar `prod` y simulación apagada).
+- **Tests:** 509 tests Maven (`0 failures`, `0 errors`) con H2; nuevos tests reales sin mocks de clave: `AuthSecurityIntegrationTest`, `VentaPendienteExpiryIntegrationTest`, `ImagenStorageServiceTest`.
+- **Pendiente operativo:** el contenedor sigue necesitando `ADMIN_EMAIL` y `ADMIN_PASSWORD` en su entorno; no se agregaron credenciales al repo.
+
+## Auditoría Técnica y Propuesta 005 (Sin cambios de código)
+
+- [x] **Auditoría completa:** revisión de backend, frontend, Docker, configuración y tests; suite verificada con **493 tests Maven** (`0 failures`, `0 errors`) y **23 tests Node**.
+- [x] **Hallazgos P0:** arranque Docker incompleto (faltan `ADMIN_EMAIL`/`ADMIN_PASSWORD`, `sslmode=require` contra PostgreSQL local y puerto 8081 vs URLs 8080), login de usuarios inactivos, OTP con `java.util.Random` y en logs, uploads sin validación, simulación de Mercado Pago activa en `.env`, borrado de venta sin reponer stock y puntos no atómicos.
+- [x] **Entregable:** `specs/005-produccion-docker/{spec,plan,tasks}.md` con el alcance propuesto de endurecimiento P0 + Dockerización de producción.
+- **Pendiente:** aprobación del spec para implementar. No se modificó código de aplicación.
+
+## Última Actualización: Renombre del Botón de Catálogo
+
+- [x] **UI:** el botón visible para ADMIN/EMPLEADO pasó de “⚡ Sincronizar API” a “⚡ Actualizar catálogo” en `app.js`; se actualizó el comentario correspondiente en `index.html`.
+- [x] **Sin cambios funcionales:** conserva el icono y sigue ejecutando `cargarProductos()` exactamente igual.
+- **Verificación:** 23 tests Node pasando y `node --check` OK.
+
+## Actualización Anterior: Formulario Simulado de Tarjeta en Crédito y Débito
+
+- [x] **Crédito y débito:** ambos métodos muestran el mismo formulario de simulación local con número de tarjeta de 16 dígitos, vencimiento MM/AA, CVV/CVC, titular, franquicia y cuotas (solo crédito).
+- [x] **Aviso claro:** se agregó el banner “Simulación manual local” indicando que los datos no se envían a Mercado Pago, no se almacenan y no deben ser reales.
+- [x] **Formato/validación:** se restauraron `formatearNumeroTarjeta` (bloques de 4, máximo 16 dígitos) y `formatearVencimientoTarjeta` (MM/AA automático), con campos requeridos.
+- [x] **Sin regresiones:** `confirmarPagoConDatos` sigue delegando en `procesarCompraConMetodo`, y los controles/banners de simulación (`aprobar` / `rechazar`) permanecen intactos.
+- **Suite Verificada:** 23 tests Node pasando, `node --check` OK en `modal_pago.js` y verificación en navegador de las pestañas Crédito/Débito a 375px sin errores de consola.
+
+## Actualización Anterior: DetalleVenta Persistido y Visible para Cliente y Admin
+
+- [x] **Persistencia:** `DetalleVenta` ahora guarda `subtotal`; `VentaService.guardar` persiste producto, cantidad, precio unitario verificado en base de datos y subtotal por línea, manteniendo la reducción atómica de stock.
+- [x] **DTOs limpios:** `DetalleVentaResponseDTO` expone `nombreProducto` + alias `productoNombre`, cantidad, precio unitario y subtotal; `VentaResponseDTO` agrega `emailCliente`; perfil, mis-ventas y endpoints admin serializan detalles sin entidades JPA.
+- [x] **Cliente:** el historial de Mi Perfil muestra un bloque expandible “Ver detalle” con productos, cantidades, precio unitario, subtotal, descuento VIP y total; el recibo y la confirmación post-compra renderizan la misma tabla itemizada.
+- [x] **Admin/Empleado:** la tabla de Ventas agrega “🔍 Ver detalle”, que abre el comprobante itemizado con cliente, email, estado, método de pago, totales e impresión/descarga.
+- [x] **Tests:** nuevos casos de persistencia en `VentaServiceTest` / `DetalleVentaTest` y pruebas de integración H2 para perfil del cliente y endpoints admin (`GET /api/ventas`, `GET /api/ventas/{id}`).
+- **Suite Verificada:** 493 tests Maven (`0 failures, 0 errors`), 19 tests Node pasando, `node --check` OK y verificación en navegador 375px/1440px con detalles cliente/admin, recibos y cero errores de consola.
+
+## Actualización Anterior: Constitución de Seguridad y Guardrails para IA
+
+- [x] **`docs/constitution.md`:** se agregó la sección innegociable “Security & Data Integrity Constitution” con Zero Trust de payloads, RBAC obligatorio, concurrencia/idempotencia y prohibición de secretos hardcodeados.
+- [x] **`AGENTS.md`:** se agregó el “Active Security Guardrail Protocol” que obliga a aplicar seguridad y tests en cada cambio, corregir vulnerabilidades detectadas y detenerse con `⚠️ SECURITY ALERT` ante pedidos que debiliten autenticación, precios/roles, endpoints o locks.
+- **Verificación:** cambios exclusivamente documentales; no se modificó código de aplicación ni se ejecutaron tests.
+
+## Actualización Anterior: Producto, UX y Pulido Visual (Sintaxis Tech Store)
+
+- [x] **Marca unificada:** `<title>`, landing, header, modales de login/registro, textos visibles, footer y recibos usan **Sintaxis**; se eliminó el texto visible “Terra HSA” y se mantuvo el logo oficial.
+- [x] **Catálogo:** nuevo helper puro `aplicarFiltrosCatalogo` (búsqueda, estado, stock, orden), toggle “Solo con stock”, filtros de categoría existentes, orden por precio y estados vacíos con CTA para limpiar filtros.
+- [x] **Carrito y VIP:** resumen con subtotal, descuento VIP del 10% y total estimado; animación del badge; apertura del detalle de producto; sincronización del estado VIP desde `/api/clientes/mi-perfil`; feedback con toasts y CTA en carrito vacío.
+- [x] **Mi Perfil y recibos:** barra de progreso hacia el siguiente nivel VIP usando `puntosParaVip` real; botón “Recibo” en el historial para ver, imprimir y descargar un comprobante HTML branded Sintaxis con detalle, subtotal, descuento y total.
+- [x] **Backend mínimo:** `PerfilConHistorialDTO` y `ClienteService.obtenerPerfilConHistorial` exponen `puntosParaVip` y `pesosPorPunto`; tests de servicio y controlador actualizados.
+- [x] **Responsive:** CSS mobile-first para 375px (sin overflow horizontal), carrito a `100vw`, toolbar/admin con scroll y rejillas de una columna; verificación en navegador 375px y 1440px sin overflow ni errores de consola.
+- **Suite Verificada:** 490 tests Maven (`0 failures, 0 errors`) sobre H2/test, 17 tests Node pasando, `node --check` OK en `app.js` y `modal_pago.js`.
+
+## Actualización Anterior: Endurecimiento de Seguridad y Concurrencia (Registro, Checkout, Stock e Idempotencia)
+
+- [x] **Registro público bloqueado a CLIENTE:** `AuthService.register` ignora cualquier `rol` enviado por el navegador y siempre crea `Rol.CLIENTE`. También ignora `idCliente`, por lo que nadie puede apropiarse de un perfil existente desde el registro público. `RegisterRequestDTO.rol` pasó a ser opcional y `idCliente` quedó documentado como legado.
+- [x] **Creación de staff solo por ADMIN:** nuevo `POST /api/auth/usuarios` (`@PreAuthorize("hasRole('ADMIN')")`) que llama a `AuthService.crearUsuarioAdmin` y valida el rol solicitado. El panel admin ya no usa `/api/auth/register` para crear usuarios; usa el nuevo endpoint.
+- [x] **Checkout server-side:** para `ROLE_CLIENTE`, `VentaService.guardar` fuerza `estado = "Pendiente"`, ignora el `descuento` del navegador y solo aplica el 10% VIP calculado desde el perfil real. Para `ADMIN/EMPLEADO` el descuento se acota entre 0 y el subtotal. Los puntos solo se otorgan si el estado inicial es `Pagada` (backoffice).
+- [x] **Endpoints protegidos:** `PATCH /api/auth/usuarios/{id}/asociar-cliente` y `GET /api/auth/clientes-sin-usuario` exigen `ROLE_ADMIN`; `SecurityConfig` ahora cubre `/api/auth/usuarios`, `/api/auth/usuarios/**` y `/api/auth/clientes-sin-usuario`.
+- [x] **Stock sin sobreventa:** `ProductoRepository.reducirStockAtomico` decrementa con condición `stock >= cantidad` en la base de datos (sin cambios de esquema). `VentaService` consolida líneas duplicadas por producto antes de validar/decrementar; si no hay filas actualizadas lanza `StockInsuficienteException` y la transacción revierte.
+- [x] **Idempotencia y NPE:** `VentaRepository.findByIdForUpdate` usa bloqueo pesimista en webhooks y cambios de estado, evitando duplicar puntos/stock. `aplicarTransicionEstado` ya no desreferencia `venta.getCliente()` sin null-check (ventas huérfanas). `ClienteService.calcularPuntosPorMonto` devuelve 0 si `pesosPorPunto <= 0` o es NaN/infinito.
+- [x] **Tests:** nuevo `SecurityDataIntegrityIntegrationTest` (H2, `@ActiveProfiles("test")`) cubre escalada de rol en registro, intento de apropiación vía `idCliente`, endpoints ADMIN (403/201), checkout forjado (`Pagada`/descuento ignorados) y sobreventa por líneas duplicadas + atomicidad del stock. Se actualizaron `AuthServiceTest`, `AuthControllerTest`, `VentaServiceTest`, `VentaServiceMercadoPagoTest` y `ClienteServiceTest`.
+- **Suite Verificada:** 490 tests Maven pasando (`0 failures, 0 errors`) sobre `jdbc:h2:mem:testdb`, 12 tests Node pasando y `node --check` OK en `app.js` y `modal_pago.js`.
+
+## Actualización Anterior: Fix “Ver mi pedido (Mi Perfil)” tras Mercado Pago + Regla de Respuesta Concisa
+
+- [x] **Causa del bug:** al volver de Mercado Pago, la landing seguía visible (`z-index: 5000`) y el modal de Mi Perfil (`z-index: 3000`) quedaba detrás; parecía que el botón llevaba a Home. En efectivo/transferencia la landing ya estaba oculta, por eso funcionaba.
+- [x] **Fix:** la acción “Ver mi pedido (Mi Perfil)” ahora ejecuta `mostrarLandingPage(false)` antes de `abrirModalMiPerfil()`. Además, `abrirModalMiPerfil()` oculta la landing por sí misma, cubriendo cualquier punto de entrada.
+- [x] **Cobertura:** nuevo test Node que verifica que la confirmación post-compra y `abrirModalMiPerfil` fuerzan la vista de perfil por encima de la landing.
+- [x] **AGENTS.md:** se agregó la regla de respuesta concisa en inglés, máximo 5–6 viñetas, sin omitir análisis profundo ni ejecución de tests. `constitution.md` no se modificó.
+- **Suite Verificada:** 472 tests Maven pasando (`0 failures, 0 errors`), 12 tests Node pasando y `node --check` OK.
+
+## Actualización Anterior: Restauración del Logo Original + Confirmación Post-Compra
+
+- [x] **Logo original restaurado:** se revirtió `src/main/resources/static/images/logosintaxis.png` al PNG original del repositorio y se eliminó el SVG generado. `index.html` volvió a usar el PNG en todas las variantes y favicon, con `object-fit: contain`, `border-radius: 50%` y glow sutil existente.
+- [x] **Confirmación post-compra:** nuevo modal reutilizable `mostrarConfirmacionCompra` con las acciones “Ver mi pedido (Mi Perfil)”, “Seguir comprando” y “Cerrar sesión”. Se muestra tras compras en efectivo, transferencia y retorno de Mercado Pago; no se cierra la sesión automáticamente.
+- [x] **Flujo Mercado Pago:** al volver del checkout, se consulta el estado real y se abre el modal con el resultado (`Pagada`, pendiente o fallida), en lugar de un `alert` genérico o quedar en la home.
+- [x] **Tests frontend:** `checkout-flow.test.js` ahora verifica que la compra offline abre la confirmación post-compra con el ID de venta correcto.
+- **Suite Verificada:** 472 tests Maven pasando (`0 failures, 0 errors`), 11 tests Node pasando y `node --check` OK.
+
+## Actualización Anterior: Fix 403 del Checkout Simulado + Logo Vectorial Plano
+
+- [x] **403 corregido:** `SecurityConfig` ahora permite públicamente `/simulated-checkout.html`. El JWT vive en `localStorage`, por lo que una navegación directa a un HTML no envía `Authorization`; sin esta excepción, Spring Security respondía `403` antes de cargar la pantalla de simulación. La API `/api/pagos/simulado/**` sigue exigiendo JWT y la simulación sigue deshabilitada por defecto.
+- [x] **Test de regresión:** `SecurityConfigTest.shouldAllowPublicAccessToSimulatedCheckoutPage` verifica que la página estática de simulación responda `200` sin autenticación.
+- [x] **Logo vectorial:** se creó `src/main/resources/static/images/logosintaxis.svg` como ilustración plana, sin reflejos ni textura fotográfica. Mantiene el diseño circular, texto curvo `TERRA HSA` / `CELULARES - ACCESORIOS` y mapamundi simplificado.
+- [x] **PNG derivado:** se regeneró `logosintaxis.png` a 1024×1024 RGBA con fondo transparente, renderizado desde el SVG. Se actualizaron todas las referencias de `index.html` al SVG y se agregó como favicon.
+- **Suite Verificada:** 472 tests Maven pasando (`0 failures, 0 errors`) sobre `jdbc:h2:mem:testdb`, 11 tests Node pasando y `node --check` OK.
+
+## Actualización Anterior: Modo Simulación Local de Mercado Pago + Compensación de Ventas
+
+- [x] **Modo local seguro y explícito:** nueva propiedad `mercadopago.simulation.enabled` / `MP_SIMULATION_ENABLED` (default `false`). Con `true`, `SdkMercadoPagoGateway` devuelve una preferencia simulada `SIM-PREF-{id}` que redirige a `simulated-checkout.html`; con `false`, el flujo real de Checkout Pro queda intacto.
+- [x] **Checkout simulado:** nueva pantalla `static/simulated-checkout.html` con acciones “Simular pago aprobado” y “Simular pago rechazado”. Usa `/api/pagos/simulado/{idVenta}/aprobar|rechazar`, disponibles solo si la simulación está habilitada.
+- [x] **Misma máquina de estados:** la simulación llama a `VentaService.aplicarResultadoPago`, por lo que aprobado suma puntos, rechazado devuelve stock y se respetan las reglas de idempotencia/webhooks. No se inventan estados locales.
+- [x] **Preflight y compensación:** nuevo `GET /api/pagos/estado` indica `configurado`/`simulacion`. El frontend lo consulta antes de crear una venta online. Si la preferencia falla después de crear la venta, `MercadoPagoController` cancela automáticamente la venta para liberar stock.
+- [x] **Configuración local:** `.env` local quedó con `MP_SIMULATION_ENABLED=true` y URLs locales; las credenciales reales (`TEST-...` / `APP_USR-...`) siguen comentadas y nunca se hardcodean.
+- [x] **Tests nuevos/actualizados:** pruebas de simulación habilitada/deshabilitada, simulación usando la máquina de estados, compensación de venta pendiente, estado de configuración y checkout local del gateway. Los tests mantienen `MP_SIMULATION_ENABLED=false` y el gateway mockeado.
+- **Suite Verificada:** 471 tests Maven pasando (`0 failures, 0 errors`) sobre `jdbc:h2:mem:testdb`, 11 tests Node pasando y `node --check` OK en `app.js`, `modal_pago.js` y `simulated-checkout.html`.
+
+## Actualización Anterior: Corrección de Regresiones del Checkout (POST /api/ventas) y Migración Segura de `puntos_otorgados`
+
+- [x] **Auditoría del flujo real de compra:** se revisaron `app.js` (`procesarCompraConMetodo`), `modal_pago.js`, `SecurityConfig`, `VentaController`, `VentaService` y el historial de los últimos cambios. El frontend envía `metodoPago`, `estado` y `detalles` con `Authorization: Bearer <token>`; no existe ningún `confirmPassword` en el código actual, por lo que no había un campo obligatorio omitido. `SecurityConfig` ya permitía `POST /api/ventas` a `ROLE_CLIENTE`, `ROLE_ADMIN` y `ROLE_EMPLEADO`, y `VentaService` resuelve el cliente desde el JWT para `ROLE_CLIENTE`.
+- [x] **Compatibilidad con payloads legacy de step-up:** `VentaRequestDTO` ahora ignora propiedades desconocidas (`@JsonIgnoreProperties(ignoreUnknown = true)`), de modo que un frontend cacheado que todavía envíe `confirmPassword` no rompe el checkout con un error de deserialización.
+- [x] **CORS/preflight:** `SecurityConfig` permite `OPTIONS` a nivel global y lo declara en `allowedMethods`, evitando que un preflight CORS con `Authorization` derive en `403 Forbidden`.
+- [x] **Ruta POST de ventas:** el matcher de seguridad autoriza explícitamente `/api/ventas` y `/api/ventas/` para los roles de tienda y backoffice.
+- [x] **Migración segura en PostgreSQL:** `Venta.puntosOtorgados` y `Venta.stockRestaurado` ahora usan `@Column(nullable = false, columnDefinition = "boolean default false")` y se inicializan en `false` en Java. Con `ddl-auto=update`, PostgreSQL agrega las columnas con `DEFAULT false`, completando las filas históricas sin el error `column "puntos_otorgados" contains null values`.
+- [x] **Tests de regresión backend:** nuevo `VentaCheckoutFlowIntegrationTest` (H2, perfil `test`, JWT real) reproduce registro/login de `ROLE_CLIENTE` → payload exacto de `procesarCompraConMetodo` → `POST /api/ventas` para Efectivo y Mercado Pago, verifica la vinculación al cliente autenticado, bloquea compras anónimas con 403 y tolera un `confirmPassword` legacy. `VentaTest` valida los defaults seguros y el `columnDefinition` de ambas columnas.
+- [x] **Test de regresión frontend:** nuevo `src/test/js/checkout-flow.test.js` ejecuta la función real `procesarCompraConMetodo` de `app.js` y verifica el `POST /api/ventas` con `Authorization: Bearer`, payload canónico (sin `idCliente` ni `confirmPassword`), vaciado del carrito y derivación online a Mercado Pago.
+- **Suite Verificada:** 464 tests Maven pasando (`0 failures, 0 errors`) sobre `jdbc:h2:mem:testdb`, 11 tests Node pasando y `node --check` OK en `app.js` y `modal_pago.js`.
+
+## Actualización Anterior: Integración Real de Mercado Pago Checkout Pro + Webhook Firmado
 
 - [x] **SDK oficial y configuración:** se agregó `com.mercadopago:sdk-java:3.7.0`. `application.properties` ahora define `mercadopago.access.token`, `public.key`, `webhook.secret`, `notification.url`, `frontend.base-url`, `statement.descriptor` y `currency`, todos por variables de entorno (`MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`, `MP_NOTIFICATION_URL`, `FRONTEND_BASE_URL`, `MP_STATEMENT_DESCRIPTOR`, `MP_CURRENCY`). Sandbox usa `TEST-...`; producción `APP_USR-...`.
 - [x] **Gateway mockeable:** nuevo `MercadoPagoGateway` + `SdkMercadoPagoGateway` (`PreferenceClient` / `PaymentClient`). `MercadoPagoSignatureValidator` + `SdkMercadoPagoSignatureValidator` envuelven `WebhookSignatureValidator`. Los tests mockean ambos y nunca abren conexiones reales.
@@ -228,3 +352,8 @@
 - [x] **Flujo Unificado y Sin Fricción para Transferencia Bancaria y Pago con QR (`modal_pago.js`):**
      - Actualización en `src/main/resources/static/modal_pago.js` para eliminar los campos obligatorios de CBU/CVU de origen y número de comprobante/referencia en la sección de Transferencia Bancaria (`MERCADO_PAGO_TRANSFERENCIA`), volviéndolos opcionales exactamente igual que en el flujo de Tarjeta de Débito y Crédito. Esto elimina los bloqueos de validación HTML5 que impedían que apareciera el formulario de registro post-compra o provocaban reintentos y duplicidad de ventas en el panel de administración.
      - **Suite Verificada:** 391 tests pasando exitosamente (`BUILD SUCCESS`).
+- [x] **Endurecimiento de Autorización en Endpoints de Reposición de Stock (`PATCH .../stock`):**
+     - Se añadieron matchers `PATCH` para `/api/celulares/**` y `/api/accesorios/**` en `SecurityConfig` exigiendo `ROLE_ADMIN` o `ROLE_EMPLEADO`, cubriendo el bypass previo por el que un `ROLE_CLIENTE` autenticado podía inflar el inventario.
+     - Defensa en profundidad: se agregó `@PreAuthorize("hasAnyRole('ADMIN','EMPLEADO')")` en `CelularController.reponerStock` y `AccesorioController.reponerStock`.
+     - Tests de integración reales en `SecurityDataIntegrityIntegrationTest` con H2: CLIENTE recibe 403 (celulares y accesorios), ADMIN y EMPLEADO reponen stock correctamente, verificando que el stock no se modifica en los intentos denegados.
+     - **Suite Verificada:** 517 tests pasando exitosamente (`mvn test`, perfil `test`, H2), 0 fallos y 0 errores.

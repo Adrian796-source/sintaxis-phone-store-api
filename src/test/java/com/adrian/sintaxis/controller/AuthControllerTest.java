@@ -5,6 +5,7 @@ import org.springframework.test.context.ActiveProfiles;
 import com.adrian.sintaxis.dto.AuthResponseDTO;
 import com.adrian.sintaxis.dto.LoginRequestDTO;
 import com.adrian.sintaxis.dto.RegisterRequestDTO;
+import com.adrian.sintaxis.dto.UsuarioResponseDTO;
 import com.adrian.sintaxis.exception.EmailYaExistenteException;
 import com.adrian.sintaxis.exception.RolInvalidoException;
 import com.adrian.sintaxis.security.JwtService;
@@ -137,22 +138,32 @@ class AuthControllerTest {
     // ==================== TESTS DE VALIDACIÓN DE ROL ====================
 
     @Test
-    void register_ShouldReturnBadRequest_WhenRolIsInvalid() throws Exception {
-        RegisterRequestDTO invalidRequest = new RegisterRequestDTO();
-        invalidRequest.setNombre("Test User");
-        invalidRequest.setApellido("Apellido Test");
-        invalidRequest.setEmail("test@test.com");
-        invalidRequest.setPassword("password123");
-        invalidRequest.setRol("INVALIDO");  // Rol no válido
+    void register_ShouldIgnoreClientSuppliedInvalidRole() throws Exception {
+        RegisterRequestDTO request = new RegisterRequestDTO();
+        request.setNombre("Test User");
+        request.setApellido("Apellido Test");
+        request.setEmail("test@test.com");
+        request.setPassword("password123");
+        request.setRol("ADMIN");  // El registro público lo ignora.
 
-        // 🔥 SI EL CONTROLADOR NO VALIDA EL ROL, EL SERVICE DEBE LANZAR EXCEPCIÓN
-        when(authService.register(any(RegisterRequestDTO.class)))
-                .thenThrow(new RolInvalidoException("Rol inválido: INVALIDO"));
+        when(authService.register(any(RegisterRequestDTO.class))).thenReturn(authResponse);
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(invalidRequest)))
-                .andExpect(status().isBadRequest());
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void crearUsuarioAdmin_ShouldReturnCreated() throws Exception {
+        when(authService.crearUsuarioAdmin(any(RegisterRequestDTO.class)))
+                .thenReturn(new UsuarioResponseDTO(9L, "Staff", "staff@test.com", "ADMIN", true));
+
+        mockMvc.perform(post("/api/auth/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(registerRequest)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rol").value("ADMIN"));
     }
 
     @ParameterizedTest
@@ -173,21 +184,19 @@ class AuthControllerTest {
 
 
     @Test
-    void register_ShouldReturnBadRequest_WhenRolIsNull() throws Exception {
-        RegisterRequestDTO invalidRequest = new RegisterRequestDTO();
-        invalidRequest.setNombre("Test User");
-        invalidRequest.setApellido("Apellido Test");
-        invalidRequest.setEmail("test@test.com");
-        invalidRequest.setPassword("password123");
-        invalidRequest.setRol(null);  // Rol null
+    void register_ShouldAcceptMissingRoleBecauseItIsIgnored() throws Exception {
+        RegisterRequestDTO request = new RegisterRequestDTO();
+        request.setNombre("Test User");
+        request.setApellido("Apellido Test");
+        request.setEmail("test@test.com");
+        request.setPassword("password123");
+        request.setRol(null);
 
-        // 🔥 SI EL CONTROLADOR NO VALIDA EL ROL, EL SERVICE DEBE LANZAR EXCEPCIÓN
-        when(authService.register(any(RegisterRequestDTO.class)))
-                .thenThrow(new RolInvalidoException("El rol es obligatorio"));
+        when(authService.register(any(RegisterRequestDTO.class))).thenReturn(authResponse);
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(invalidRequest)))
-                .andExpect(status().isBadRequest());
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated());
     }
 }

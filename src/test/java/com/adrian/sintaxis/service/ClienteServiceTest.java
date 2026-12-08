@@ -598,12 +598,24 @@ class ClienteServiceTest {
         assertThat(puntos).isEqualTo(puntosEsperados);
     }
 
+    @ParameterizedTest
+    @CsvSource({"0.0", "-10.0"})
+    void calcularPuntosPorMonto_ShouldReturnZero_WhenPesosPorPuntoIsInvalid(double pesosPorPunto) {
+        configuracionPuntos.setPesosPorPunto(pesosPorPunto);
+        when(configuracionPuntosRepository.findById(1L)).thenReturn(Optional.of(configuracionPuntos));
+
+        int puntos = clienteService.calcularPuntosPorMonto(1000.0);
+
+        assertThat(puntos).isZero();
+    }
+
     // ==================== TESTS OBTENER PERFIL CON HISTORIAL ====================
 
     @Test
     void obtenerPerfilConHistorial_ShouldReturnProfile_WhenClienteExists() {
         when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
         when(ventaRepository.findByClienteIdCliente(1L)).thenReturn(Arrays.asList(venta));
+        when(configuracionPuntosRepository.findById(1L)).thenReturn(Optional.of(configuracionPuntos));
 
         PerfilConHistorialDTO result = clienteService.obtenerPerfilConHistorial("juan@test.com");
 
@@ -616,6 +628,8 @@ class ClienteServiceTest {
         assertThat(result.getDireccion()).isEqualTo("Calle Falsa 123");
         assertThat(result.isEsVip()).isFalse();
         assertThat(result.getPuntosAcumulados()).isZero();
+        assertThat(result.getPuntosParaVip()).isEqualTo(100);
+        assertThat(result.getPesosPorPunto()).isEqualTo(10.0);
         assertThat(result.getHistorialCompras()).hasSize(1);
         assertThat(result.getHistorialCompras().get(0).getIdVenta()).isEqualTo(1L);
 
@@ -627,6 +641,7 @@ class ClienteServiceTest {
     void obtenerPerfilConHistorial_ShouldReturnEmptyHistory_WhenNoVentas() {
         when(clienteRepository.findFirstByEmail("juan@test.com")).thenReturn(Optional.of(cliente));
         when(ventaRepository.findByClienteIdCliente(1L)).thenReturn(List.of());
+        when(configuracionPuntosRepository.findById(1L)).thenReturn(Optional.of(configuracionPuntos));
 
         PerfilConHistorialDTO result = clienteService.obtenerPerfilConHistorial("juan@test.com");
 

@@ -2,6 +2,7 @@ package com.adrian.sintaxis.service;
 
 import com.adrian.sintaxis.dto.MercadoPagoPreferenceRequestDTO;
 import com.adrian.sintaxis.dto.MercadoPagoPreferenceResponseDTO;
+import com.adrian.sintaxis.dto.VentaResponseDTO;
 import com.adrian.sintaxis.exception.EstadoInvalidoException;
 import com.adrian.sintaxis.exception.MercadoPagoIntegrationException;
 import com.adrian.sintaxis.exception.VentaNoEncontradaException;
@@ -14,7 +15,10 @@ import com.adrian.sintaxis.repository.UsuarioRepository;
 import com.adrian.sintaxis.repository.VentaRepository;
 import com.adrian.sintaxis.service.mercadopago.MercadoPagoGateway;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -29,6 +33,7 @@ import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class MercadoPagoService {
 
     private static final Set<String> METODOS_ONLINE = Set.of(
@@ -40,9 +45,14 @@ public class MercadoPagoService {
     private final UsuarioRepository usuarioRepository;
     private final ClienteRepository clienteRepository;
     private final MercadoPagoGateway mercadoPagoGateway;
+    private final IVentaService ventaService;
+    private final Environment environment;
 
     @Value("${mercadopago.access.token:}")
     private String accessToken;
+
+    @Value("${mercadopago.simulation.enabled:false}")
+    private boolean simulationEnabled;
 
     @Value("${mercadopago.notification.url:}")
     private String notificationUrl;
@@ -66,10 +76,17 @@ public class MercadoPagoService {
         validarMetodoOnline(venta);
         validarPropietario(venta);
 
+        // Solo una venta Pendiente puede generar un checkout. Una venta ya
+        // pagada, cancelada o rechazada no debe volver a cobrarse.
+        if (!"Pendiente".equals(venta.getEstado())) {
+            throw new EstadoInvalidoException(
+                    "Solo se puede generar un pago para una venta Pendiente. Estado actual: "
+                            + venta.getEstado());
+        }
+
         // Idempotencia básica: mientras la venta siga pendiente reutilizamos la
         // preferencia ya creada para no duplicar cobros ni preferencias.
-        if ("Pendiente".equals(venta.getEstado())
-                && StringUtils.hasText(venta.getMpPreferenceId())
+        if (StringUtils.hasText(venta.getMpPreferenceId())
                 && StringUtils.hasText(venta.getMpInitPoint())) {
             return construirRespuesta(venta);
         }
@@ -105,6 +122,71 @@ public class MercadoPagoService {
         ventaRepository.save(venta);
 
         return construirRespuesta(venta);
+    }
+
+    public boolean estaConfigurado() {
+        return simulationEnabled || StringUtils.hasText(accessToken);
+    }
+
+    public boolean esSimulacion() {
+        return simulationEnabled;
+    }
+
+    /**
+     * Simula la confirmación server-side de Mercado Pago SOLO en desarrollo local.
+     * Reutiliza exactamente la misma máquina de estados que usa el webhook real.
+     */
+    @Transactional
+    public VentaResponseDTO simularPago(Long idVenta, boolean aprobado) {
+        if (!simulationEnabled) {
+            throw new EstadoInvalidoException(
+                    "La simulación de Mercado Pago está deshabilitada. "
+                            + "Configurá MP_SIMULATION_ENABLED=true y reiniciá el backend.");
+        }
+        if (environment.acceptsProfiles(Profiles.of("prod"))) {
+            throw new EstadoInvalidoException(
+                    "La simulación de Mercado Pago no está permitida con el perfil 'prod'. "
+                            + "Usá Checkout Pro real.");
+        }
+
+        Venta venta = ventaRepository.findById(idVenta)
+                .filter(Venta::isActivo)
+                .orElseThrow(() -> new VentaNoEncontradaException(
+                        "Venta no encontrada con id: " + idVenta));
+
+        validarMetodoOnline(venta);
+        validarPropietario(venta);
+
+        if (!"Pendiente".equals(venta.getEstado())) {
+            throw new EstadoInvalidoException(
+                    "Solo se puede simular el pago de una venta Pendiente");
+        }
+
+        Long paymentIdSimulado = 900000000L + idVenta;
+        BigDecimal monto = BigDecimal.valueOf(venta.getTotal() != null ? venta.getTotal() : 0.0);
+        return ventaService.aplicarResultadoPago(
+                idVenta,
+                paymentIdSimulado,
+                aprobado ? "approved" : "rejected",
+                aprobado ? "simulated_approved" : "simulated_rejected",
+                monto);
+    }
+
+    /**
+     * Compensación: si la creación de la preferencia falla después de crear la
+     * venta, se cancela para devolver el stock reservado.
+     */
+    public void cancelarVentaPorFalloPago(Long idVenta) {
+        try {
+            ventaRepository.findById(idVenta).ifPresent(venta -> {
+                if ("Pendiente".equals(venta.getEstado())) {
+                    ventaService.cambiarEstado(idVenta, "Cancelada");
+                }
+            });
+        } catch (RuntimeException ex) {
+            log.warn("No se pudo compensar la venta {} tras fallar Mercado Pago: {}",
+                    idVenta, ex.getMessage());
+        }
     }
 
     public static String externalReference(Long idVenta) {

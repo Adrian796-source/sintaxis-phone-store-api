@@ -18,6 +18,9 @@ public class DetalleVentaResponseDTO {
     @Schema(description = "Nombre del producto vendido", example = "Samsung Galaxy S24 Ultra")
     private String nombreProducto;
 
+    @Schema(description = "Nombre del producto vendido (alias limpio para consumidores nuevos)", example = "Samsung Galaxy S24 Ultra")
+    private String productoNombre;
+
     @Schema(description = "Cantidad vendida", example = "2")
     private int cantidad;
 
@@ -28,4 +31,8 @@ public class DetalleVentaResponseDTO {
     @Schema(description = "Subtotal del detalle (cantidad * precioUnitario)",
             example = "2999.98")
     private Double subtotalDetalle;
+
+    @Schema(description = "Subtotal del detalle (alias limpio para consumidores nuevos)",
+            example = "2999.98")
+    private Double subtotal;
 }

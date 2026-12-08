@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sintaxis — Simulación local de Mercado Pago</title>
+    <style>
+        :root {
+            --bg: #090A0F;
+            --surface: #12141C;
+            --border: #1F2430;
+            --text: #F3F4F6;
+            --muted: #9CA3AF;
+            --cyan: #38BDF8;
+            --green: #10B981;
+            --rose: #F43F5E;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 1.5rem;
+            background: radial-gradient(circle at top, #111827 0%, var(--bg) 55%);
+            color: var(--text);
+            font-family: Inter, system-ui, sans-serif;
+        }
+        .card {
+            width: 100%;
+            max-width: 520px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 2rem;
+            box-shadow: 0 20px 60px rgba(0,0,0,.45);
+        }
+        .badge {
+            display: inline-block;
+            padding: .25rem .6rem;
+            border-radius: 999px;
+            background: rgba(56,189,248,.12);
+            border: 1px solid rgba(56,189,248,.35);
+            color: var(--cyan);
+            font-size: .72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+        }
+        h1 { font-size: 1.4rem; margin: 1rem 0 .5rem; }
+        p { color: var(--muted); font-size: .9rem; line-height: 1.55; }
+        .sale {
+            margin: 1.25rem 0;
+            padding: 1rem;
+            border-radius: 10px;
+            background: var(--bg);
+            border: 1px dashed var(--border);
+            font-family: "JetBrains Mono", monospace;
+        }
+        .actions { display: grid; gap: .75rem; margin-top: 1.5rem; }
+        button {
+            border: 0;
+            border-radius: 9px;
+            padding: .85rem 1rem;
+            font-size: .92rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        button:disabled { opacity: .5; cursor: wait; }
+        .approve { background: var(--green); color: #06110d; }
+        .reject { background: rgba(244,63,94,.12); color: var(--rose); border: 1px solid rgba(244,63,94,.4); }
+        .link { display: block; margin-top: 1.2rem; color: var(--muted); font-size: .8rem; text-align: center; }
+        .error { color: var(--rose); font-size: .85rem; min-height: 1.2rem; margin-top: .75rem; }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <span class="badge">Entorno local · simulación</span>
+        <h1>Checkout simulado de Mercado Pago</h1>
+        <p>
+            Esta pantalla reemplaza al checkout real solo cuando
+            <code>MP_SIMULATION_ENABLED=true</code>. Usa la misma máquina de estados
+            que el webhook firmado para probar aprobados y rechazos sin credenciales.
+        </p>
+        <div class="sale">Venta <strong id="saleId">—</strong></div>
+        <div class="actions">
+            <button class="approve" id="approveBtn">✅ Simular pago aprobado</button>
+            <button class="reject" id="rejectBtn">❌ Simular pago rechazado</button>
+        </div>
+        <div class="error" id="errorMsg"></div>
+        <a class="link" href="/">← Volver a la tienda</a>
+    </main>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const idVenta = params.get('venta');
+        const token = localStorage.getItem('sintaxis_token');
+        const saleIdEl = document.getElementById('saleId');
+        const errorMsg = document.getElementById('errorMsg');
+        const approveBtn = document.getElementById('approveBtn');
+        const rejectBtn = document.getElementById('rejectBtn');
+
+        saleIdEl.textContent = idVenta ? '#' + idVenta : 'no informada';
+
+        async function leerMensajeError(res) {
+            const texto = await res.text().catch(() => '');
+            let data = {};
+            try {
+                data = texto ? JSON.parse(texto) : {};
+            } catch (_) {
+                // La respuesta no es JSON (por ejemplo, un 403 sin cuerpo).
+            }
+            const backend = data.error || data.message || (texto && texto.length < 300 ? texto : '');
+
+            if (res.status === 401) {
+                return 'Sesión inválida o expirada. Iniciá sesión nuevamente. ' + (backend || '');
+            }
+            if (res.status === 403) {
+                return backend || 'No tenés permiso para simular esta venta. Verificá que la venta pertenezca a tu cuenta.';
+            }
+            if (res.status === 404) {
+                return 'La simulación no está disponible (HTTP 404). Verificá que el backend arranque con el perfil \'dev\' y MP_SIMULATION_ENABLED=true.';
+            }
+            if (res.status === 503) {
+                return backend || 'La simulación está deshabilitada en este entorno.';
+            }
+            if (backend) {
+                return backend;
+            }
+            return `La simulación falló en el servidor (HTTP ${res.status}).`;
+        }
+
+        async function simular(accion) {
+            errorMsg.textContent = '';
+            if (!idVenta) {
+                errorMsg.textContent = 'No se recibió el ID de venta.';
+                return;
+            }
+            if (!token) {
+                errorMsg.textContent = 'No hay sesión de cliente. Iniciá sesión y volvé a intentar.';
+                return;
+            }
+
+            approveBtn.disabled = true;
+            rejectBtn.disabled = true;
+            try {
+                const res = await fetch(`/api/pagos/simulado/${encodeURIComponent(idVenta)}/${accion}`, {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                if (!res.ok) {
+                    throw new Error(await leerMensajeError(res));
+                }
+                const estado = accion === 'aprobar' ? 'success' : 'failure';
+                window.location.assign(`/?pago=mercadopago&estado=${estado}&venta=${encodeURIComponent(idVenta)}`);
+            } catch (err) {
+                errorMsg.textContent = err.message || 'No se pudo simular el pago.';
+                approveBtn.disabled = false;
+                rejectBtn.disabled = false;
+            }
+        }
+
+        approveBtn.addEventListener('click', () => simular('aprobar'));
+        rejectBtn.addEventListener('click', () => simular('rechazar'));
+    </script>
+</body>
+</html>

@@ -36,4 +36,11 @@ public class Usuario {
 
     private String resetToken;
     private LocalDateTime resetTokenExpiry;
+
+    /**
+     * Intentos fallidos de verificación del código de recuperación. Se reinicia
+     * al emitir un código nuevo y al completar un reset exitoso.
+     */
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int resetTokenAttempts = 0;
 }

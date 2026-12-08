@@ -76,3 +76,11 @@ Política de "No tocar": Si una funcionalidad existente (como el login, la creac
 - **Sin clientes invitados:** El backend no debe crear clientes temporales, invitados ni registros con emails sintéticos durante el proceso de compra (no existe `crearClienteInvitado` ni lógica equivalente).
 - **Backoffice preservado:** `ADMIN` y `EMPLEADO` conservan la capacidad de gestionar clientes y registrar ventas para un `idCliente` existente y activo desde el panel de administración. Esa venta no es un checkout de invitado y debe rechazarse si el cliente no existe o está inactivo.
 - **Carrito aislado por sesión:** El carrito debe vaciarse obligatoriamente al cerrar sesión, por logout manual o por inactividad, para impedir la mezcla de compras entre usuarios distintos.
+
+## Security & Data Integrity Constitution (Non-Negotiable)
+
+1. **Zero Trust on Client Payloads:** The backend MUST NEVER trust client-supplied prices, discounts, order statuses (`Pagada`), VIP points, or user roles (`ROLE_ADMIN`, `ROLE_EMPLEADO`) on public endpoints. All financial calculations and role assignments must be resolved server-side.
+2. **Strict Role-Based Access Control (RBAC):** Every new endpoint must explicitly declare access rules (`@PreAuthorize` or `SecurityConfig`). Public registration (`POST /api/auth/register`) is strictly locked to `ROLE_CLIENTE`.
+3. **Concurrency & Idempotency:** Stock deductions and payment webhooks must use atomic database operations or pessimistic locking (`FOR UPDATE`) to prevent overselling and duplicate point/order processing.
+4. **No Hardcoded Secrets:** Credentials, JWT secrets, database URLs, and Mercado Pago tokens must exclusively come from environment variables.
+*

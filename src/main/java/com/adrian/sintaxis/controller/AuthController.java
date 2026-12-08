@@ -24,10 +24,19 @@ public class AuthController {
 
     private final AuthService authService;
 
-    @Operation(summary = "Registrar usuario", description = "Crea un nuevo usuario. El rol puede ser ADMIN, EMPLEADO o CLIENTE. Si es CLIENTE se puede vincular con un idCliente existente.")
+    @Operation(summary = "Registrar cliente", description = "Registro público. Siempre crea un usuario con rol CLIENTE y un cliente nuevo; "
+            + "cualquier rol o idCliente enviado por el navegador se ignora.")
     @PostMapping("/register")
     public ResponseEntity<AuthResponseDTO> register(@Valid @RequestBody RegisterRequestDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(dto));
+    }
+
+    @Operation(summary = "Crear usuario (ADMIN)", description = "Crea un usuario de backoffice con el rol indicado (ADMIN, EMPLEADO o CLIENTE). "
+            + "Requiere rol ADMIN. Es el único camino permitido para crear staff.")
+    @PostMapping("/usuarios")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UsuarioResponseDTO> crearUsuarioAdmin(@Valid @RequestBody RegisterRequestDTO dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.crearUsuarioAdmin(dto));
     }
 
     @Operation(summary = "Listar usuarios", description = "Lista todos los usuarios del sistema. Requiere rol ADMIN.")
@@ -98,6 +107,7 @@ public class AuthController {
     @Operation(summary = "Asociar cliente a usuario",
             description = "Asigna un cliente existente a un usuario. Requiere rol ADMIN.")
     @PatchMapping("/usuarios/{idUsuario}/asociar-cliente")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> asociarCliente(
             @PathVariable Long idUsuario,
             @RequestBody AsociarClienteDTO dto) {
@@ -107,8 +117,9 @@ public class AuthController {
     }
 
     @Operation(summary = "Ver clientes sin usuario",
-            description = "Lista todos los clientes que no tienen un usuario asociado.")
+            description = "Lista todos los clientes que no tienen un usuario asociado. Requiere rol ADMIN.")
     @GetMapping("/clientes-sin-usuario")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<ClienteResponseDTO>> clientesSinUsuario() {
         return ResponseEntity.ok(authService.clientesSinUsuario());
     }

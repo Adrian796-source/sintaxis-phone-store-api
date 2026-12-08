@@ -47,6 +47,8 @@
 - **Estados:** `approved`/`processed` → `Pagada`; `pending`/`in_process`/`processing`/`authorized` → `Pendiente`; `rejected`/`failed` → `Rechazada`; `cancelled`/`canceled` → `Cancelada`; `refunded` → `Reembolsada`; `charged_back` → `Contracargo`. Los webhooks duplicados o fuera de orden no deben duplicar puntos, stock ni cobros.
 - **Efectivo y transferencia:** `EFECTIVO` y `TRANSFERENCIA` conservan su flujo offline: crean una venta `Pendiente` que Admin/Empleado confirma manualmente.
 - **Secretos:** `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`, `MP_NOTIFICATION_URL` y `FRONTEND_BASE_URL` se resuelven por variables de entorno. Sandbox usa `TEST-...`; producción usa `APP_USR-...`.
+- **Modo simulación local:** `MP_SIMULATION_ENABLED=true` permite probar tarjeta/QR en desarrollo sin credenciales, mediante `simulated-checkout.html` y los endpoints `/api/pagos/simulado/**`. La página estática es pública porque el JWT viaja en `localStorage` y no en cookies; los endpoints de simulación siguen exigiendo JWT. Este modo reutiliza la misma máquina de estados que el webhook real, pero **nunca debe habilitarse en producción**. En producción debe ser `false` y usar Checkout Pro real.
+- **Compensación ante fallos:** si falla la creación de una preferencia después de crear la venta, el backend la cancela automáticamente para devolver el stock reservado. El frontend además consulta `/api/pagos/estado` antes de crear la venta.
 - **Tests:** todas las llamadas a Mercado Pago deben mockearse (`MercadoPagoGateway`, `MercadoPagoSignatureValidator`). La suite se ejecuta en H2 con `@ActiveProfiles("test")` y jamás abre conexiones reales a Mercado Pago.
 
 ## Reglas de Seguridad para Testing y Verificación con IA (Innegociables)
@@ -66,3 +68,24 @@
 - Actualización de Memoria: Cada vez que completes una tarea o implementes una nueva funcionalidad de forma exitosa, DEBES actualizar el archivo MEMORY.md marcando la tarea como completada y agregando un resumen de lo que hiciste. No se considera una tarea terminada hasta que el MEMORY.md esté actualizado.
 - **Enfoque y Estándar Profesional (E-commerce / App de Escritorio):** Todas las características, flujos de usuario (como compras de invitados, manejo de carritos, modales, validaciones y gestión de inventario) y componentes deben implementarse bajo los estándares más altos de la industria para e-commerce y aplicaciones de escritorio profesionales (robustez, manejo elegante de excepciones, retroalimentación visual clara para el usuario, transacciones seguras y flujos sin fricción).
 - **Protección contra Regresiones y Acoplamiento Crítico (Cero Rupturas Indirectas):** Está estrictamente prohibido introducir código, refactorizaciones o cambios en clases fuertemente acopladas o relacionadas bidireccionalmente (como `Usuario`, `Cliente`, `Venta`) que puedan romper indirectamente funcionalidades ya logradas. Antes de modificar métodos de eliminación o persistencia en cascada, se deben auditar todas las referencias cruzadas y optar preferiblemente por un diseño seguro (como borrado lógico o desvinculación explícita de referencias) para garantizar la integridad referencial y el historial del sistema.
+
+## Regla de Respuesta Concisa (Ahorro de Tokens)
+- El asistente debe responder siempre en **inglés**, usando viñetas cortas (máximo 5–6) que resuman archivos modificados, cambios clave y resultado de los tests.
+- Esta regla aplica a la respuesta final al usuario, no al trabajo interno: está prohibido omitir análisis profundo, auditoría de código, verificación de regresiones ni ejecución de tests.
+
+## Active Security Guardrail Protocol
+
+When planning, writing, or refactoring code, you MUST act as an active security auditor following these two rules:
+
+1. **Auto-Enforce & Fix (Act Immediately):**
+   - Whenever you create or modify endpoints, authentication, checkout flows, or database writes, automatically apply the rules in `constitution.md` (server-side validation, `@PreAuthorize`, atomic updates) and write corresponding security tests before finishing the task.
+   - If you spot an existing vulnerability while working on an unrelated feature, fix it immediately and report it in your final summary under a `Security Fix` bullet.
+
+2. **Warn & Halt on Intentional Weakening (Alert the User):**
+   - If a user prompt asks to bypass authentication, trust frontend prices/roles, expose sensitive endpoints publicly, or remove concurrency locks, **DO NOT execute the insecure change immediately**.
+   - Stop, display a clear `⚠️ SECURITY ALERT` explaining the exact exploit risk (e.g., privilege escalation, price tampering, race condition), and propose a secure alternative before proceeding.
+
+## Reglas de Seguridad y No-Regresión (Obligatorio)
+1. **Análisis de Impacto (Blast Radius):** Antes de modificar cualquier método de autenticación, pagos, stock o permisos, busca en todo el proyecto todas las clases que consumen o dependen de esa lógica para mantener coherencia total (ej. firmar y validar JWT con el mismo formato de clave).
+2. **Prohibido usar mocks para pruebas críticas de seguridad:** Toda corrección de seguridad debe incluir un test de integración real (sin mockear la clave ni el flujo principal) que demuestre que el ataque falla y el flujo normal funciona.
+3. **Congelamiento tras verificación (Stop-Loss):** Una vez corregidos los hallazgos P0/P1 y verificados con tests reales, no reabrir auditorías exploratorias infinitas a menos que se agregue una funcionalidad nueva.

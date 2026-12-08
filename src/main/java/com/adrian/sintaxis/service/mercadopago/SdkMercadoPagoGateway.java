@@ -24,8 +24,22 @@ public class SdkMercadoPagoGateway implements MercadoPagoGateway {
     @Value("${mercadopago.access.token:}")
     private String accessToken;
 
+    @Value("${mercadopago.simulation.enabled:false}")
+    private boolean simulationEnabled;
+
+    @Value("${mercadopago.frontend.base-url:http://localhost:8080}")
+    private String frontendBaseUrl;
+
     @Override
     public PreferenceResult crearPreferencia(PreferenceCommand command) {
+        if (simulationEnabled) {
+            String baseUrl = frontendBaseUrl.endsWith("/")
+                    ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1)
+                    : frontendBaseUrl;
+            String url = baseUrl + "/simulated-checkout.html?venta=" + command.idVenta();
+            return new PreferenceResult("SIM-PREF-" + command.idVenta(), url, url);
+        }
+
         configurarSdk();
 
         try {

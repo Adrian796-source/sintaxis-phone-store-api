@@ -36,8 +36,14 @@ public class Venta {
     private Long mpPaymentId;
     private String mpStatus;
     private String mpStatusDetail;
-    private boolean puntosOtorgados;
-    private boolean stockRestaurado;
+    // Las columnas se agregaron con ddl-auto=update sobre una tabla ya poblada.
+    // El default a nivel de base de datos permite que PostgreSQL complete las
+    // filas históricas sin violar el NOT NULL; la inicialización Java cubre las
+    // ventas nuevas y las entidades creadas antes de persistir.
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean puntosOtorgados = false;
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean stockRestaurado = false;
 
     @ManyToOne
     @JoinColumn(name = "cliente_id_cliente")

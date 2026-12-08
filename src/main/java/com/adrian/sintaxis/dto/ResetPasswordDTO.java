@@ -11,6 +11,11 @@ import lombok.Setter;
 @Schema(description = "DTO para restablecer la contraseña mediante token")
 public class ResetPasswordDTO {
 
+    @NotBlank(message = "El email es obligatorio")
+    @jakarta.validation.constraints.Email(message = "Debe proporcionar un email válido")
+    @Schema(description = "Email de la cuenta a recuperar", example = "cliente@sintaxis.com", requiredMode = Schema.RequiredMode.REQUIRED)
+    private String email;
+
     @NotBlank(message = "El código de verificación es obligatorio")
     @Size(min = 6, max = 6, message = "El código de recuperación debe tener exactamente 6 dígitos")
     @Schema(description = "Código OTP de 6 dígitos recibido", example = "482910", requiredMode = Schema.RequiredMode.REQUIRED)

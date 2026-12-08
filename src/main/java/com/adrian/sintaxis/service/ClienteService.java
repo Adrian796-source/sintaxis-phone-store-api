@@ -98,7 +98,8 @@ public class ClienteService implements IClienteService {
                 .map(this::convertirVentaADTO)
                 .toList();
 
-        // 4. Construir respuesta
+        // 4. Construir respuesta (incluye la meta VIP vigente para la barra de progreso)
+        ConfiguracionPuntos config = getConfig();
         PerfilConHistorialDTO perfil = new PerfilConHistorialDTO();
         perfil.setIdCliente(cliente.getIdCliente());
         perfil.setNombre(cliente.getNombre());
@@ -108,6 +109,8 @@ public class ClienteService implements IClienteService {
         perfil.setDireccion(cliente.getDireccion());
         perfil.setEsVip(cliente.isEsVip());
         perfil.setPuntosAcumulados(cliente.getPuntosAcumulados());
+        perfil.setPuntosParaVip(config.getPuntosParaVip());
+        perfil.setPesosPorPunto(config.getPesosPorPunto());
         perfil.setFechaRegistro(cliente.getFechaRegistro());
         perfil.setHistorialCompras(historial);
 
@@ -129,12 +132,17 @@ public class ClienteService implements IClienteService {
             dto.setIdCliente(venta.getCliente().getIdCliente());
             dto.setNombreCliente(venta.getCliente().getNombre());
             dto.setApellidoCliente(venta.getCliente().getApellido());
+            dto.setEmailCliente(venta.getCliente().getEmail());
         }
 
         if (venta.getDetalles() != null) {
             dto.setDetalles(venta.getDetalles().stream()
+                    .filter(detalle -> detalle != null)
                     .map(this::convertirDetalleADTO)
+                    .filter(detalle -> detalle != null)
                     .toList());
+        } else {
+            dto.setDetalles(List.of());
         }
 
         return dto;
@@ -142,13 +150,24 @@ public class ClienteService implements IClienteService {
 
     // ✅ Método auxiliar para convertir DetalleVenta a DetalleVentaResponseDTO
     private DetalleVentaResponseDTO convertirDetalleADTO(DetalleVenta detalle) {
+        if (detalle == null) {
+            return null;
+        }
         DetalleVentaResponseDTO dto = new DetalleVentaResponseDTO();
         dto.setIdDetalleVenta(detalle.getIdDetalleVenta());
-        dto.setIdProducto(detalle.getProducto().getIdProducto());
-        dto.setNombreProducto(detalle.getProducto().getNombre());
+        if (detalle.getProducto() != null) {
+            dto.setIdProducto(detalle.getProducto().getIdProducto());
+            dto.setNombreProducto(detalle.getProducto().getNombre());
+            dto.setProductoNombre(detalle.getProducto().getNombre());
+        }
         dto.setCantidad(detalle.getCantidad());
-        dto.setPrecioUnitario(detalle.getPrecioUnitario());
-        dto.setSubtotalDetalle(detalle.getPrecioUnitario() * detalle.getCantidad());
+        double precioUnitario = detalle.getPrecioUnitario() != null ? detalle.getPrecioUnitario() : 0.0;
+        double subtotalDetalle = detalle.getSubtotal() != null
+                ? detalle.getSubtotal()
+                : precioUnitario * detalle.getCantidad();
+        dto.setPrecioUnitario(precioUnitario);
+        dto.setSubtotalDetalle(subtotalDetalle);
+        dto.setSubtotal(subtotalDetalle);
         return dto;
     }
 
@@ -165,7 +184,13 @@ public class ClienteService implements IClienteService {
     }
 
     public int calcularPuntosPorMonto(double total) {
-        return (int) (total / getConfig().getPesosPorPunto());
+        double pesosPorPunto = getConfig().getPesosPorPunto();
+        // Configuración inválida (0 o negativa): evita división por cero y
+        // puntos negativos/infinitos. Sin configuración válida no se otorgan puntos.
+        if (pesosPorPunto <= 0 || Double.isNaN(pesosPorPunto) || Double.isInfinite(pesosPorPunto)) {
+            return 0;
+        }
+        return (int) (total / pesosPorPunto);
     }
 
     @Override

@@ -162,4 +162,21 @@ class ProductoRepositoryTest {
         assertThat(result.get(0).getIdProducto()).isEqualTo(celular2.getIdProducto());
         assertThat(result.get(0).getStock()).isLessThanOrEqualTo(5);
     }
+
+    @Test
+    void reducirStockAtomico_ShouldDiscountOnlyActiveProducts() {
+        int actualizadosActivo = productoRepository.reducirStockAtomico(celular1.getIdProducto(), 3);
+        assertThat(actualizadosActivo).isEqualTo(1);
+
+        int actualizadosInactivo = productoRepository.reducirStockAtomico(celular3.getIdProducto(), 1);
+        assertThat(actualizadosInactivo).isZero();
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(productoRepository.findById(celular1.getIdProducto()).orElseThrow().getStock())
+                .isEqualTo(47);
+        assertThat(productoRepository.findById(celular3.getIdProducto()).orElseThrow().getStock())
+                .isEqualTo(10);
+    }
 }

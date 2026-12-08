@@ -61,7 +61,8 @@ public class SecurityConfig {
                 "POST",
                 "PUT",
                 "DELETE",
-                "PATCH"
+                "PATCH",
+                "OPTIONS"
         ));
 
         // 🔴 SOLO HEADERS NECESARIOS
@@ -101,7 +102,11 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/index.html", "/*.css", "/*.js", "/static/**", "/css/**", "/js/**", "/images/**", "/assets/**").permitAll()
+                        // Preflight CORS: no expone datos y debe resolverse antes de exigir JWT.
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/", "/index.html", "/simulated-checkout.html",
+                                "/*.css", "/*.js", "/static/**", "/css/**", "/js/**",
+                                "/images/**", "/assets/**").permitAll()
 
                         // Endpoints públicos de Swagger/OpenAPI
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs", "/v3/api-docs/**", 
@@ -111,8 +116,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/forgot-password", "/api/auth/reset-password", "/api/imagenes/**").permitAll()
                         // Webhook server-to-server: público, pero protegido por validación de firma x-signature.
                         .requestMatchers(HttpMethod.POST, "/api/webhooks/mercadopago").permitAll()
-                        .requestMatchers("/api/auth/perfil").authenticated()
-                        .requestMatchers("/api/auth/usuarios").hasAuthority(ROLE_ADMIN)
+                        .requestMatchers("/api/auth/perfil", "/api/auth/cambiar-password").authenticated()
+                        // Gestión de usuarios y asociación de clientes: solo ADMIN.
+                        .requestMatchers("/api/auth/usuarios", "/api/auth/usuarios/**",
+                                "/api/auth/clientes-sin-usuario").hasAuthority(ROLE_ADMIN)
 
                         // Pagos online: el cliente inicia su propio checkout; el backoffice también puede asistir.
                         .requestMatchers("/api/pagos/**").hasAnyAuthority(ROLE_CLIENTE, ROLE_ADMIN, ROLE_EMPLEADO)
@@ -123,10 +130,12 @@ public class SecurityConfig {
 
                         .requestMatchers(HttpMethod.POST, CELULARES_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.PUT, CELULARES_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
+                        .requestMatchers(HttpMethod.PATCH, CELULARES_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.DELETE, CELULARES_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
 
                         .requestMatchers(HttpMethod.POST, ACCESORIOS_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.PUT, ACCESORIOS_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
+                        .requestMatchers(HttpMethod.PATCH, ACCESORIOS_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.DELETE, ACCESORIOS_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
 
                         // Clientes - mi-perfil para CLIENTE; gestión de clientes reservada a ADMIN
@@ -137,7 +146,7 @@ public class SecurityConfig {
                         // registrar ventas para un cliente existente. No existe checkout de invitados.
                         .requestMatchers("/api/ventas/mis-ventas").hasAnyAuthority(ROLE_CLIENTE, ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers("/api/ventas/reportes/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
-                        .requestMatchers(HttpMethod.POST, "/api/ventas").hasAnyAuthority(ROLE_CLIENTE, ROLE_ADMIN, ROLE_EMPLEADO)
+                        .requestMatchers(HttpMethod.POST, "/api/ventas", "/api/ventas/").hasAnyAuthority(ROLE_CLIENTE, ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.GET, "/api/ventas/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.PUT, "/api/ventas/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.DELETE, "/api/ventas/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)

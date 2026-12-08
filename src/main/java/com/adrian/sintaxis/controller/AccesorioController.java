@@ -13,6 +13,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -84,6 +85,7 @@ public class AccesorioController {
     }
 
     @Operation(summary = "Reponer stock", description = "Suma la cantidad indicada al stock actual del accesorio. Requiere rol ADMIN o EMPLEADO.")
+    @PreAuthorize("hasAnyRole('ADMIN', 'EMPLEADO')")
     @PatchMapping("/{id}/stock")
     public ResponseEntity<AccesorioResponseDTO> reponerStock(@PathVariable Long id, @RequestParam int cantidad) {
         return ResponseEntity.ok(accesorioService.reponerStock(id, cantidad));

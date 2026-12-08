@@ -50,6 +50,12 @@ class SecurityConfigTest {
     }
 
     @Test
+    void shouldAllowPublicAccessToSimulatedCheckoutPage() throws Exception {
+        mockMvc.perform(get("/simulated-checkout.html"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void shouldAllowPublicAccessToProductosGet() throws Exception {
         mockMvc.perform(get("/api/celulares"))
                 .andExpect(status().isOk());

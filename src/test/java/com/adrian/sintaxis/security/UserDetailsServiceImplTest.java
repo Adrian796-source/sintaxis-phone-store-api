@@ -52,8 +52,19 @@ class UserDetailsServiceImplTest {
         assertThat(result).isNotNull();
         assertThat(result.getUsername()).isEqualTo("juan@test.com");
         assertThat(result.getPassword()).isEqualTo("encodedPassword");
+        assertThat(result.isEnabled()).isTrue();
         assertThat(result.getAuthorities()).hasSize(1);
         assertThat(result.getAuthorities().iterator().next().getAuthority()).isEqualTo("ROLE_CLIENTE");
+    }
+
+    @Test
+    void loadUserByUsername_ShouldMarkUserDisabled_WhenActivoIsFalse() {
+        usuario.setActivo(false);
+        when(usuarioRepository.findByEmail("juan@test.com")).thenReturn(Optional.of(usuario));
+
+        UserDetails result = userDetailsService.loadUserByUsername("juan@test.com");
+
+        assertThat(result.isEnabled()).isFalse();
     }
 
     @Test

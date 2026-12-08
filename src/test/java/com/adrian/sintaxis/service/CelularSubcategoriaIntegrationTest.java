@@ -44,7 +44,8 @@ class CelularSubcategoriaIntegrationTest {
     void setUp() {
         subcategoriaService = new SubcategoriaService(
                 subcategoriaRepository, accesorioRepository, celularRepository);
-        celularService = new CelularService(celularRepository, subcategoriaRepository);
+        celularService = new CelularService(
+                celularRepository, subcategoriaRepository, new ImagenStorageService());
     }
 
     @Test

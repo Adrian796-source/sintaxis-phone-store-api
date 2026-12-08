@@ -10,11 +10,22 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 import java.util.Date;
 import java.util.function.Function;
 
 @Service
 public class JwtService {
+
+    /**
+     * Huella del hash de contraseña embebida en el token. Permite revocar de
+     * forma inmediata todos los JWT de un usuario cuando su contraseña cambia,
+     * sin necesidad de enumerar tokens ni agregar estado extra en la base.
+     */
+    private static final String CLAIM_TOKEN_FINGERPRINT = "tv";
+    private static final String CLAIM_ROL = "rol";
 
     @Value("${jwt.secret}")
     private String secretKey;
@@ -25,7 +36,8 @@ public class JwtService {
     public String generarToken(UserDetails userDetails) {
         return Jwts.builder()
                 .subject(userDetails.getUsername())
-                .claim("rol", userDetails.getAuthorities().iterator().next().getAuthority())
+                .claim(CLAIM_ROL, userDetails.getAuthorities().iterator().next().getAuthority())
+                .claim(CLAIM_TOKEN_FINGERPRINT, huellaPassword(userDetails.getPassword()))
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(getSecretKey())
@@ -38,9 +50,24 @@ public class JwtService {
 
     public boolean esTokenValido(String token, UserDetails userDetails) {
         try {
-            return extraerEmail(token).equals(userDetails.getUsername()) && !esTokenExpirado(token);
+            if (userDetails == null || !userDetails.isEnabled()) {
+                return false;
+            }
+            if (!extraerEmail(token).equals(userDetails.getUsername())) {
+                return false;
+            }
+            if (esTokenExpirado(token)) {
+                return false;
+            }
+            String recibida = extraerClaim(token,
+                    claims -> claims.get(CLAIM_TOKEN_FINGERPRINT, String.class));
+            String esperada = huellaPassword(userDetails.getPassword());
+            return recibida != null
+                    && MessageDigest.isEqual(
+                            esperada.getBytes(StandardCharsets.UTF_8),
+                            recibida.getBytes(StandardCharsets.UTF_8));
         } catch (JwtException | IllegalArgumentException ex) {
-            // Un token expirado, malformado o con firma inválida no es válido.
+            // Un token expirado, malformado, sin huella o con firma inválida no es válido.
             return false;
         }
     }
@@ -60,5 +87,20 @@ public class JwtService {
 
     private SecretKey getSecretKey() {
         return Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Deriva una huella no reversible a partir del hash BCrypt y el secreto del
+     * servidor. Nunca se expone el hash de la contraseña en el token.
+     */
+    private String huellaPassword(String passwordHash) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            String material = secretKey + ":" + (passwordHash == null ? "" : passwordHash);
+            byte[] hash = digest.digest(material.getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 no disponible en la JVM", e);
+        }
     }
 }

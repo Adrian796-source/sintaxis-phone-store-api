@@ -28,6 +28,7 @@ class DetalleVentaTest {
         detalle.setIdDetalleVenta(1L);
         detalle.setCantidad(2);
         detalle.setPrecioUnitario(1199.99);
+        detalle.setSubtotal(2399.98);
         detalle.setProducto(producto);
         detalle.setVenta(venta);
     }
@@ -38,6 +39,7 @@ class DetalleVentaTest {
         assertThat(detalle.getIdDetalleVenta()).isEqualTo(1L);
         assertThat(detalle.getCantidad()).isEqualTo(2);
         assertThat(detalle.getPrecioUnitario()).isEqualTo(1199.99);
+        assertThat(detalle.getSubtotal()).isEqualTo(2399.98);
         assertThat(detalle.getProducto()).isNotNull();
         assertThat(detalle.getProducto().getNombre()).isEqualTo("iPhone 15 Pro");
         assertThat(detalle.getVenta()).isNotNull();

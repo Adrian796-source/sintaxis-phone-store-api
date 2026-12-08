@@ -17,6 +17,8 @@ public class DetalleVenta {
 
     private int cantidad;
     private Double precioUnitario;
+    // Subtotal persistido al momento de la compra: cantidad * precioUnitario.
+    private Double subtotal;
 
     @ManyToOne
     @JoinColumn(name = "venta_id_venta")

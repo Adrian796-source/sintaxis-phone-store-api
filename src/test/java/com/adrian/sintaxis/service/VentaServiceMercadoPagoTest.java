@@ -81,7 +81,7 @@ class VentaServiceMercadoPagoTest {
         venta.setDetalles(List.of(detalle));
         venta.setActivo(true);
 
-        lenient().when(ventaRepository.findById(4L)).thenReturn(Optional.of(venta));
+        lenient().when(ventaRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(venta));
         lenient().when(ventaRepository.save(any(Venta.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(clienteService.calcularPuntosPorMonto(anyDouble())).thenReturn(20);
     }
@@ -109,6 +109,18 @@ class VentaServiceMercadoPagoTest {
 
         assertThat(result.getEstado()).isEqualTo("Pagada");
         verify(clienteService, never()).agregarPuntos(anyLong(), anyInt());
+    }
+
+    @Test
+    void repeatedApprovedWebhook_ShouldBeIdempotentAndAwardPointsOnce() {
+        ventaService.aplicarResultadoPago(
+                4L, 777L, "approved", "accredited", new BigDecimal("2000.00"));
+        ventaService.aplicarResultadoPago(
+                4L, 777L, "approved", "accredited", new BigDecimal("2000.00"));
+
+        assertThat(venta.getEstado()).isEqualTo("Pagada");
+        assertThat(venta.isPuntosOtorgados()).isTrue();
+        verify(clienteService, times(1)).agregarPuntos(3L, 20);
     }
 
     @Test

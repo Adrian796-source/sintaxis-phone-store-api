@@ -1,0 +1,10 @@
+# Contexto de build mínimo: secretos y artefactos no viajan al daemon de Docker.
+.git
+.gitignore
+.env
+.env.*
+target/
+uploads/
+specs/
+docs/
+*.log

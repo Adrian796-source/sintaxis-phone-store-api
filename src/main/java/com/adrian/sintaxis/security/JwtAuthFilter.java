@@ -70,13 +70,21 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         try {
             String email = jwtService.extraerEmail(token);
 
-            if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+            if (email != null) {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(email);
                 if (jwtService.esTokenValido(token, userDetails)) {
                     UsernamePasswordAuthenticationToken authToken =
                             new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    // El token es la única fuente de verdad: sobrescribe cualquier
+                    // Authentication residual del hilo del servidor.
                     SecurityContextHolder.getContext().setAuthentication(authToken);
+                } else {
+                    // Token válido criptográficamente pero revocado, vencido o de
+                    // un usuario desactivado: no debe continuar como anónimo.
+                    SecurityContextHolder.clearContext();
+                    writeUnauthorized(response, "Token inválido o expirado. Por favor, inicie sesión nuevamente.");
+                    return;
                 }
             }
         } catch (JwtException | IllegalArgumentException ex) {

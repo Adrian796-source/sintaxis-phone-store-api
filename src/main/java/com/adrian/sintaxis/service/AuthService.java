@@ -11,6 +11,9 @@ import com.adrian.sintaxis.security.TokenBlacklistService;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -19,17 +22,28 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.adrian.sintaxis.exception.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.ZoneId;
-import java.time.LocalDateTime;  // 🔴 IMPORT NUEVO
+import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
 public class AuthService {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+
     // Constante para el mensaje de error de usuario no encontrado
     private static final String USUARIO_NO_ENCONTRADO = "Usuario no encontrado";
+    private static final int MAX_RESET_ATTEMPTS = 5;
+    private static final long RESET_REQUEST_COOLDOWN_MS = 60_000L;
+
     private final UsuarioRepository usuarioRepository;
     private final ClienteRepository clienteRepository;
     private final PasswordEncoder passwordEncoder;
@@ -37,6 +51,16 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserDetailsService userDetailsService;
     private final TokenBlacklistService tokenBlacklistService;
+
+    private final SecureRandom secureRandom = new SecureRandom();
+    private final ConcurrentHashMap<String, Long> resetRequestTimestamps = new ConcurrentHashMap<>();
+
+    /**
+     * Solo para desarrollo local, donde no hay proveedor de email configurado.
+     * En producción debe permanecer en false para no filtrar códigos por logs.
+     */
+    @Value("${app.security.reset-code-logging:false}")
+    private boolean resetCodeLoggingEnabled;
 
 
     public LogoutResponseDTO logout(String authHeader) {
@@ -46,38 +70,60 @@ public class AuthService {
 
         String token = authHeader.substring(7);
 
-        try {
-            // Agregar token a la blacklist
-            tokenBlacklistService.addToBlacklist(token);
-            return new LogoutResponseDTO("Sesión cerrada exitosamente", true);
-        } catch (Exception e) {
-            return new LogoutResponseDTO("Error al cerrar sesión: " + e.getMessage(), false);
-        }
+        // Si la revocación falla, el logout NO debe responder 200: el token
+        // seguiría siendo válido y el usuario creería que cerró sesión.
+        tokenBlacklistService.addToBlacklist(token);
+        return new LogoutResponseDTO("Sesión cerrada exitosamente", true);
     }
 
     @Transactional
     public AuthResponseDTO register(@Valid RegisterRequestDTO dto) {
-        // Normalizamos siempre el email antes de comparar o persistir.
-        String email = normalizarEmail(dto.getEmail());
+        // El registro público SIEMPRE crea un CLIENTE. Cualquier rol enviado por
+        // el navegador se ignora para impedir escaladas de privilegios.
+        Usuario usuario = crearUsuarioInterno(dto, Rol.CLIENTE);
 
-        // 1. VALIDAR QUE EL ROL SEA VÁLIDO (Acepta con o sin prefijo ROLE_)
-        Rol rol;
+        UserDetails userDetails = userDetailsService.loadUserByUsername(usuario.getEmail());
+        String token = jwtService.generarToken(userDetails);
+
+        //  Devolver respuesta con datos del cliente
+        return buildAuthResponse(token, usuario);
+    }
+
+    /**
+     * Creación de usuarios de backoffice (ADMIN / EMPLEADO / CLIENTE).
+     * Solo debe invocarse desde un endpoint protegido con ROLE_ADMIN.
+     */
+    @Transactional
+    public UsuarioResponseDTO crearUsuarioAdmin(@Valid RegisterRequestDTO dto) {
+        Rol rol = parsearRol(dto.getRol());
+        Usuario usuario = crearUsuarioInterno(dto, rol);
+        return new UsuarioResponseDTO(
+                usuario.getIdUsuario(),
+                usuario.getNombre(),
+                usuario.getEmail(),
+                usuario.getRol().name(),
+                usuario.isActivo());
+    }
+
+    private Rol parsearRol(String rolSolicitado) {
         try {
-            String rolStr = dto.getRol().toUpperCase();
+            String rolStr = rolSolicitado.toUpperCase(Locale.ROOT);
             if (rolStr.startsWith("ROLE_")) {
                 rolStr = rolStr.substring(5);
             }
-            rol = Rol.valueOf(rolStr);
+            return Rol.valueOf(rolStr);
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new RolInvalidoException("Rol inválido. Los valores permitidos son: ADMIN, EMPLEADO, CLIENTE");
         }
+    }
 
-        // 2. Evitar emails duplicados (normalizados y sin distinguir mayúsculas).
-        // Si se asocia un cliente ya existente mediante idCliente, ese cliente
-        // se reutiliza intencionalmente y no debe bloquear el registro.
-        boolean asociarClienteExistente = rol == Rol.CLIENTE && dto.getIdCliente() != null;
+    private Usuario crearUsuarioInterno(RegisterRequestDTO dto, Rol rol) {
+        // Normalizamos siempre el email antes de comparar o persistir.
+        String email = normalizarEmail(dto.getEmail());
+
+        // Evitar emails duplicados (normalizados y sin distinguir mayúsculas).
         if (usuarioRepository.existsByEmail(email)
-                || (!asociarClienteExistente && clienteRepository.existsByEmailIgnoreCase(email))) {
+                || clienteRepository.existsByEmailIgnoreCase(email)) {
             throw new EmailYaExistenteException("El email ya está registrado");
         }
 
@@ -88,42 +134,26 @@ public class AuthService {
         usuario.setRol(rol);
         usuario.setActivo(true);
 
-        //  Si NO viene idCliente, CREAR CLIENTE AUTOMÁTICAMENTE SÓLO SI EL ROL ES CLIENTE
+        // Solo los clientes tienen perfil comercial. Siempre se crea uno nuevo:
+        // el idCliente enviado por el navegador nunca se usa para apropiarse de
+        // un perfil existente (esa asociación solo se hace desde el endpoint ADMIN).
         if (rol == Rol.CLIENTE) {
-            if (dto.getIdCliente() != null) {
-                Cliente cliente = clienteRepository.findById(dto.getIdCliente())
-                        .orElseThrow(() -> new ClienteNoEncontradoException("Cliente no encontrado con id: " + dto.getIdCliente()));
-                usuario.setCliente(cliente);
+            Cliente nuevoCliente = new Cliente();
+            nuevoCliente.setNombre(dto.getNombre());
+            nuevoCliente.setApellido(dto.getApellido() != null ? dto.getApellido() : "");
+            nuevoCliente.setEmail(email);
+            nuevoCliente.setTelefono(dto.getTelefono() != null ? dto.getTelefono() : "");
+            nuevoCliente.setDireccion(dto.getDireccion() != null ? dto.getDireccion() : "");
+            nuevoCliente.setFechaRegistro(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
+            nuevoCliente.setEsVip(false);
+            nuevoCliente.setPuntosAcumulados(0);
+            nuevoCliente.setActivo(true);
 
-                // Validar que el cliente no tenga ya un usuario asociado
-                if (cliente.getUsuario() != null) {
-                    throw new ClienteYaAsociadoException("El cliente ya está asociado a un usuario");
-                }
-            } else {
-                // Crear cliente automático con los datos del usuario
-                Cliente nuevoCliente = new Cliente();
-                nuevoCliente.setNombre(dto.getNombre());
-                nuevoCliente.setApellido(dto.getApellido() != null ? dto.getApellido() : "");
-                nuevoCliente.setEmail(email);
-                nuevoCliente.setTelefono(dto.getTelefono() != null ? dto.getTelefono() : "");
-                nuevoCliente.setDireccion(dto.getDireccion() != null ? dto.getDireccion() : "");
-                nuevoCliente.setFechaRegistro(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
-                nuevoCliente.setEsVip(false);
-                nuevoCliente.setPuntosAcumulados(0);
-                nuevoCliente.setActivo(true);
-
-                clienteRepository.save(nuevoCliente);
-                usuario.setCliente(nuevoCliente);
-            }
+            clienteRepository.save(nuevoCliente);
+            usuario.setCliente(nuevoCliente);
         }
 
-        usuarioRepository.save(usuario);
-
-        UserDetails userDetails = userDetailsService.loadUserByUsername(email);
-        String token = jwtService.generarToken(userDetails);
-
-        //  Devolver respuesta con datos del cliente
-        return buildAuthResponse(token, usuario);
+        return usuarioRepository.save(usuario);
     }
 
     /**
@@ -143,40 +173,107 @@ public class AuthService {
         }
 
         usuario.setPassword(passwordEncoder.encode(dto.getPasswordNueva()));
+        // Un cambio de contraseña invalida cualquier código de recuperación
+        // pendiente y, por la huella "tv" del JWT, todos los tokens emitidos.
+        limpiarCodigoRecuperacion(usuario);
         usuarioRepository.save(usuario);
     }
 
     @Transactional
     public void forgotPassword(ForgotPasswordRequestDTO dto) {
-        // Por seguridad, si el usuario no existe no revelamos explícitamente que el correo no existe, 
-        // pero aquí si existe generamos el token de recuperación (ej. válido por 15 minutos).
-        usuarioRepository.findByEmail(dto.getEmail()).ifPresent(usuario -> {
-            String codigoOtp = String.format("%06d", new java.util.Random().nextInt(1000000));
-            usuario.setResetToken(codigoOtp);
-            usuario.setResetTokenExpiry(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")).plusMinutes(10));
+        String email = normalizarEmail(dto.getEmail());
+        if (email == null || email.isBlank()) {
+            return;
+        }
+
+        // Anti-abuso: un nuevo código por cuenta como máximo cada 60 segundos.
+        long now = System.currentTimeMillis();
+        Long ultimaSolicitud = resetRequestTimestamps.put(email, now);
+        if (ultimaSolicitud != null && now - ultimaSolicitud < RESET_REQUEST_COOLDOWN_MS) {
+            return;
+        }
+
+        // No revelamos si el email existe: la respuesta HTTP es idéntica.
+        usuarioRepository.findByEmail(email).ifPresent(usuario -> {
+            String codigoOtp = String.format("%06d", secureRandom.nextInt(1_000_000));
+            usuario.setResetToken(hashResetToken(codigoOtp));
+            usuario.setResetTokenAttempts(0);
+            usuario.setResetTokenExpiry(
+                    LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")).plusMinutes(10));
             usuarioRepository.save(usuario);
 
-            // Log en consola para simular el envío del código OTP de 6 dígitos por email
-            org.slf4j.LoggerFactory.getLogger(AuthService.class).warn(
-                    "🔑 [RECUPERACIÓN DE CONTRASEÑA] Código OTP de 6 dígitos generado para {}: {} (Válido por 10 minutos)",
-                    usuario.getEmail(), codigoOtp
-            );
+            // El código se guarda hasheado. El log solo existe para desarrollo
+            // local y está deshabilitado por defecto en producción.
+            if (resetCodeLoggingEnabled) {
+                log.warn("🔑 [RECUPERACIÓN DE CONTRASEÑA] Código para {}: {} (válido 10 minutos)",
+                        usuario.getEmail(), codigoOtp);
+            }
         });
     }
 
-    @Transactional
+    @Transactional(dontRollbackOn = TokenInvalidoException.class)
     public void resetPassword(ResetPasswordDTO dto) {
-        Usuario usuario = usuarioRepository.findByResetToken(dto.getToken())
-                .orElseThrow(() -> new UsuarioNoEncontradoException("Token de recuperación inválido o inexistente"));
+        String email = normalizarEmail(dto.getEmail());
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new TokenInvalidoException(
+                        "Código de recuperación inválido o expirado"));
 
-        if (usuario.getResetTokenExpiry() == null || usuario.getResetTokenExpiry().isBefore(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")))) {
-            throw new IllegalArgumentException("El token de recuperación ha expirado. Solicite uno nuevo.");
+        LocalDateTime expiracion = usuario.getResetTokenExpiry();
+        if (usuario.getResetToken() == null || expiracion == null) {
+            throw new TokenInvalidoException("Código de recuperación inválido o expirado");
+        }
+
+        if (expiracion.isBefore(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")))) {
+            limpiarCodigoRecuperacion(usuario);
+            usuarioRepository.save(usuario);
+            throw new TokenInvalidoException("El código de recuperación ha expirado. Solicite uno nuevo.");
+        }
+
+        if (usuario.getResetTokenAttempts() >= MAX_RESET_ATTEMPTS) {
+            limpiarCodigoRecuperacion(usuario);
+            usuarioRepository.save(usuario);
+            throw new TokenInvalidoException("El código fue bloqueado por demasiados intentos. Solicite uno nuevo.");
+        }
+
+        String recibido = hashResetToken(dto.getToken());
+        boolean coincide = MessageDigest.isEqual(
+                recibido.getBytes(StandardCharsets.UTF_8),
+                usuario.getResetToken().getBytes(StandardCharsets.UTF_8));
+
+        if (!coincide) {
+            usuario.setResetTokenAttempts(usuario.getResetTokenAttempts() + 1);
+            boolean bloqueado = usuario.getResetTokenAttempts() >= MAX_RESET_ATTEMPTS;
+            if (bloqueado) {
+                limpiarCodigoRecuperacion(usuario);
+            }
+            usuarioRepository.save(usuario);
+            if (bloqueado) {
+                throw new TokenInvalidoException(
+                        "El código fue bloqueado por demasiados intentos. Solicite uno nuevo.");
+            }
+            throw new TokenInvalidoException("Código de recuperación inválido o expirado");
         }
 
         usuario.setPassword(passwordEncoder.encode(dto.getPasswordNueva()));
+        limpiarCodigoRecuperacion(usuario);
+        usuarioRepository.save(usuario);
+        resetRequestTimestamps.remove(email);
+    }
+
+    private void limpiarCodigoRecuperacion(Usuario usuario) {
         usuario.setResetToken(null);
         usuario.setResetTokenExpiry(null);
-        usuarioRepository.save(usuario);
+        usuario.setResetTokenAttempts(0);
+    }
+
+    private String hashResetToken(String codigo) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return Base64.getEncoder().encodeToString(
+                    digest.digest(codigo.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 no disponible en la JVM", e);
+        }
     }
 
     public PerfilResponseDTO perfil(String email) {

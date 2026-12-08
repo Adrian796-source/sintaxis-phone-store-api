@@ -29,16 +29,15 @@ public class RegisterRequestDTO {
             example = "password123", requiredMode = Schema.RequiredMode.REQUIRED)
     private String password;
 
-    @NotBlank(message = "El rol es obligatorio")
-    @Schema(description = "Rol del usuario",
+    @Schema(description = "Rol solicitado. En el registro público se ignora y siempre se crea CLIENTE. "
+            + "Solo se aplica en el endpoint de administración de usuarios.",
             example = "CLIENTE",
             allowableValues = {"ADMIN", "EMPLEADO", "CLIENTE"},
-            requiredMode = Schema.RequiredMode.REQUIRED)
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED)
     private String rol;
 
-    @NotBlank(message = "El apellido es obligatorio")
-    @Size(min = 2, max = 50, message = "El apellido debe tener entre 2 y 50 caracteres")
-    @Schema(description = "Apellido del cliente", example = "Pérez", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Size(max = 50, message = "El apellido debe tener como máximo 50 caracteres")
+    @Schema(description = "Apellido del cliente", example = "Pérez")
     private String apellido;
 
     @Schema(description = "Teléfono del cliente", example = "+54 9 11 1234-5678")
@@ -47,7 +46,8 @@ public class RegisterRequestDTO {
     @Schema(description = "Dirección del cliente", example = "Av. Corrientes 1234, CABA")
     private String direccion;
 
-    @Schema(description = "ID de cliente existente para asociar (opcional). Si se envía, no se crea cliente nuevo",
+    @Schema(description = "Campo legado. El registro público lo ignora y siempre crea un cliente nuevo. "
+            + "La asociación de un cliente existente solo se realiza desde el endpoint ADMIN.",
             example = "1")
     private Long idCliente;
 }

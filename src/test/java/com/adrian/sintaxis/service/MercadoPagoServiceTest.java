@@ -2,6 +2,7 @@ package com.adrian.sintaxis.service;
 
 import com.adrian.sintaxis.dto.MercadoPagoPreferenceRequestDTO;
 import com.adrian.sintaxis.dto.MercadoPagoPreferenceResponseDTO;
+import com.adrian.sintaxis.dto.VentaResponseDTO;
 import com.adrian.sintaxis.exception.EstadoInvalidoException;
 import com.adrian.sintaxis.model.Cliente;
 import com.adrian.sintaxis.model.DetalleVenta;
@@ -50,6 +51,10 @@ class MercadoPagoServiceTest {
     private ClienteRepository clienteRepository;
     @Mock
     private MercadoPagoGateway mercadoPagoGateway;
+    @Mock
+    private IVentaService ventaService;
+    @Mock
+    private org.springframework.core.env.Environment environment;
 
     @InjectMocks
     private MercadoPagoService mercadoPagoService;
@@ -185,6 +190,71 @@ class MercadoPagoServiceTest {
                 .isInstanceOf(EstadoInvalidoException.class);
 
         verify(mercadoPagoGateway, never()).crearPreferencia(any());
+    }
+
+    @Test
+    void crearPreferencia_ShouldRejectNonPendingSale() {
+        venta.setEstado("Cancelada");
+        MercadoPagoPreferenceRequestDTO dto = new MercadoPagoPreferenceRequestDTO();
+        dto.setIdVenta(1L);
+
+        assertThatThrownBy(() -> mercadoPagoService.crearPreferencia(dto))
+                .isInstanceOf(EstadoInvalidoException.class)
+                .hasMessageContaining("Pendiente");
+
+        verify(mercadoPagoGateway, never()).crearPreferencia(any());
+    }
+
+    @Test
+    void simularPago_ShouldFailInProdProfileEvenIfSimulationFlagIsOn() {
+        ReflectionTestUtils.setField(mercadoPagoService, "simulationEnabled", true);
+        when(environment.acceptsProfiles(any(org.springframework.core.env.Profiles.class)))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> mercadoPagoService.simularPago(1L, true))
+                .isInstanceOf(EstadoInvalidoException.class);
+        verifyNoInteractions(ventaService);
+    }
+
+    @Test
+    void estaConfigurado_ShouldBeTrueWhenSimulationIsEnabled() {
+        ReflectionTestUtils.setField(mercadoPagoService, "accessToken", "");
+        ReflectionTestUtils.setField(mercadoPagoService, "simulationEnabled", true);
+
+        assertThat(mercadoPagoService.estaConfigurado()).isTrue();
+        assertThat(mercadoPagoService.esSimulacion()).isTrue();
+    }
+
+    @Test
+    void simularPago_ShouldUseSameStateMachineAsWebhook() {
+        ReflectionTestUtils.setField(mercadoPagoService, "simulationEnabled", true);
+        VentaResponseDTO respuesta = new VentaResponseDTO();
+        respuesta.setEstado("Pagada");
+        when(ventaService.aplicarResultadoPago(
+                eq(1L), eq(900000001L), eq("approved"), eq("simulated_approved"), any()))
+                .thenReturn(respuesta);
+
+        VentaResponseDTO result = mercadoPagoService.simularPago(1L, true);
+
+        assertThat(result.getEstado()).isEqualTo("Pagada");
+        verify(ventaService).aplicarResultadoPago(
+                eq(1L), eq(900000001L), eq("approved"), eq("simulated_approved"), any());
+    }
+
+    @Test
+    void simularPago_ShouldFailWhenSimulationIsDisabled() {
+        ReflectionTestUtils.setField(mercadoPagoService, "simulationEnabled", false);
+
+        assertThatThrownBy(() -> mercadoPagoService.simularPago(1L, true))
+                .isInstanceOf(EstadoInvalidoException.class);
+        verifyNoInteractions(ventaService);
+    }
+
+    @Test
+    void cancelarVentaPorFalloPago_ShouldCancelPendingSale() {
+        mercadoPagoService.cancelarVentaPorFalloPago(1L);
+
+        verify(ventaService).cambiarEstado(1L, "Cancelada");
     }
 
     @Test

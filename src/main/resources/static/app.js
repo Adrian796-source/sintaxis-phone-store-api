@@ -2,6 +2,8 @@ window.celularesGlobal = window.celularesGlobal || [];
 window.accesoriosGlobal = window.accesoriosGlobal || [];
 window.categoriaActiva = window.categoriaActiva || 'todos';
 window.subcategoriaActiva = window.subcategoriaActiva || 'Todas';
+window.ventasClienteCache = window.ventasClienteCache || {};
+window.ventasAdminCache = window.ventasAdminCache || {};
 
 /**
  * Devuelve el nombre de la subcategoría de un accesorio de forma segura.
@@ -167,6 +169,47 @@ function filtrarPorSubcategoriaActiva(productos) {
     });
 }
 
+/**
+ * Aplica búsqueda, estado, disponibilidad y ordenamiento al catálogo.
+ * Es una función pura (no toca el DOM) para poder testearla de forma aislada.
+ */
+function aplicarFiltrosCatalogo(productos, opciones = {}) {
+    const query = String(opciones.query || '').trim().toLowerCase();
+    const estadoFiltro = opciones.estado || 'todos';
+    const sortFiltro = opciones.orden || 'default';
+    const soloDisponibles = opciones.soloDisponibles === true;
+
+    const filtrados = (productos || []).filter(p => {
+        const matchQuery = !query ||
+            (p.nombre && String(p.nombre).toLowerCase().includes(query)) ||
+            (p.marca && String(p.marca).toLowerCase().includes(query)) ||
+            (p.descripcion && String(p.descripcion).toLowerCase().includes(query)) ||
+            (p.modelo && String(p.modelo).toLowerCase().includes(query));
+
+        let matchEstado = true;
+        if (estadoFiltro === 'activos') {
+            matchEstado = p.activo === true;
+        } else if (estadoFiltro === 'stock-bajo') {
+            matchEstado = Number(p.stock || 0) <= Number(p.stockMinimo || 0);
+        }
+
+        const matchDisponibilidad = !soloDisponibles || Number(p.stock || 0) > 0;
+        return matchQuery && matchEstado && matchDisponibilidad;
+    });
+
+    if (sortFiltro === 'precio-asc') {
+        filtrados.sort((a, b) => (a.precio || 0) - (b.precio || 0));
+    } else if (sortFiltro === 'precio-desc') {
+        filtrados.sort((a, b) => (b.precio || 0) - (a.precio || 0));
+    } else if (sortFiltro === 'nombre-az') {
+        filtrados.sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' }));
+    } else if (sortFiltro === 'stock-desc') {
+        filtrados.sort((a, b) => Number(b.stock || 0) - Number(a.stock || 0));
+    }
+
+    return filtrados;
+}
+
 function filtrarProductos() {
     let fuente = [];
     if (categoriaActiva === 'todos') {
@@ -177,39 +220,46 @@ function filtrarProductos() {
         fuente = filtrarPorSubcategoriaActiva(accesoriosGlobal);
     }
 
-    const query = document.getElementById('searchInput').value.trim().toLowerCase();
-    const estadoFiltro = document.getElementById('filterEstado').value;
-    const sortFiltro = document.getElementById('filterSort') ? document.getElementById('filterSort').value : 'default';
-
-    const filtrados = fuente.filter(p => {
-        const matchQuery = !query || 
-            (p.nombre && p.nombre.toLowerCase().includes(query)) ||
-            (p.marca && p.marca.toLowerCase().includes(query)) ||
-            (p.descripcion && p.descripcion.toLowerCase().includes(query)) ||
-            (p.modelo && p.modelo.toLowerCase().includes(query));
-
-        let matchEstado = true;
-        if (estadoFiltro === 'activos') {
-            matchEstado = p.activo === true;
-        } else if (estadoFiltro === 'stock-bajo') {
-            matchEstado = p.stock <= p.stockMinimo;
-        }
-
-        return matchQuery && matchEstado;
+    const filtrados = aplicarFiltrosCatalogo(fuente, {
+        query: document.getElementById('searchInput').value,
+        estado: document.getElementById('filterEstado').value,
+        orden: document.getElementById('filterSort') ? document.getElementById('filterSort').value : 'default',
+        soloDisponibles: Boolean(document.getElementById('filterInStock') && document.getElementById('filterInStock').checked)
     });
 
-    // Aplicar Ordenamiento (Sorting)
-    if (sortFiltro === 'precio-asc') {
-        filtrados.sort((a, b) => (a.precio || 0) - (b.precio || 0));
-    } else if (sortFiltro === 'precio-desc') {
-        filtrados.sort((a, b) => (b.precio || 0) - (a.precio || 0));
-    } else if (sortFiltro === 'nombre-az') {
-        filtrados.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
-    } else if (sortFiltro === 'stock-desc') {
-        filtrados.sort((a, b) => (b.stock || 0) - (a.stock || 0));
-    }
-
     renderizarProductos(filtrados);
+}
+
+function limpiarFiltrosCatalogo() {
+    const search = document.getElementById('searchInput');
+    const estado = document.getElementById('filterEstado');
+    const sort = document.getElementById('filterSort');
+    const inStock = document.getElementById('filterInStock');
+    if (search) search.value = '';
+    if (estado) estado.value = 'todos';
+    if (sort) sort.value = 'default';
+    if (inStock) inStock.checked = false;
+    filtrarProductos();
+}
+
+function irAlCatalogoDesdePerfil() {
+    toggleMisComprasModal(false);
+    toggleMiPerfilModal(false);
+    mostrarLandingPage(false);
+    const toolbar = document.querySelector('.toolbar');
+    if (toolbar && toolbar.scrollIntoView) {
+        toolbar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+function cerrarCarritoYVerCatalogo() {
+    const drawer = document.getElementById('cartDrawer');
+    if (drawer) drawer.classList.remove('open');
+    mostrarLandingPage(false);
+    const toolbar = document.querySelector('.toolbar');
+    if (toolbar && toolbar.scrollIntoView) {
+        toolbar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
 }
 
 function renderizarProductos(productos) {
@@ -242,14 +292,24 @@ function renderizarProductos(productos) {
 
     // Renderizar Celulares Grid
     if (celularesList.length === 0) {
-        gridCelulares.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1; padding: 2rem; text-align: center; color: var(--text-secondary);">No hay celulares disponibles que coincidan con la búsqueda.</div>`;
+        gridCelulares.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1; padding: 2.5rem 1.5rem; text-align: center; color: var(--text-secondary);">
+            <div style="font-size: 2rem; margin-bottom: 0.5rem;">📱</div>
+            <strong style="color: var(--text-main); display: block; margin-bottom: 0.35rem;">No encontramos celulares</strong>
+            <p style="margin-bottom: 1rem;">Probá con otra búsqueda, quitá el filtro de stock o limpiá los filtros.</p>
+            <button class="btn btn-secondary" onclick="limpiarFiltrosCatalogo()">Limpiar filtros</button>
+        </div>`;
     } else {
         gridCelulares.innerHTML = celularesList.map(p => crearTarjetaProducto(p)).join('');
     }
 
     // Renderizar Accesorios agrupados por subcategoría
     if (accesoriosList.length === 0) {
-        containerAccesoriosSubcats.innerHTML = `<div class="empty-state" style="padding: 2rem; text-align: center; color: var(--text-secondary);">No hay accesorios disponibles que coincidan con la búsqueda.</div>`;
+        containerAccesoriosSubcats.innerHTML = `<div class="empty-state" style="padding: 2.5rem 1.5rem; text-align: center; color: var(--text-secondary);">
+            <div style="font-size: 2rem; margin-bottom: 0.5rem;">🎧</div>
+            <strong style="color: var(--text-main); display: block; margin-bottom: 0.35rem;">No encontramos accesorios</strong>
+            <p style="margin-bottom: 1rem;">Probá con otra búsqueda, quitá el filtro de stock o limpiá los filtros.</p>
+            <button class="btn btn-secondary" onclick="limpiarFiltrosCatalogo()">Limpiar filtros</button>
+        </div>`;
     } else {
         // Agrupar accesorios por subcategoría
         const grupos = {};
@@ -409,6 +469,74 @@ function cancelarAccionPendiente() {
     accionPendienteCheckout = null;
 }
 
+// --- Fidelización / VIP ---
+const DESCUENTO_VIP = 0.10;
+
+function esClienteVip() {
+    return localStorage.getItem('sintaxis_esVip') === 'true';
+}
+
+function formatearMoneda(valor) {
+    return '$' + Number(valor || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/**
+ * Calcula el resumen económico del carrito. El backend vuelve a calcular los
+ * precios y el descuento VIP, por lo que esto es solo una previsualización.
+ */
+function calcularResumenCarrito(items, vip, tasaDescuento = DESCUENTO_VIP) {
+    const lista = Array.isArray(items) ? items : [];
+    const subtotal = lista.reduce((sum, item) => sum + (Number(item.precio) || 0) * (Number(item.cantidad) || 0), 0);
+    const descuento = vip ? subtotal * tasaDescuento : 0;
+    const total = Math.max(0, subtotal - descuento);
+    return {
+        subtotal: Number(subtotal.toFixed(2)),
+        descuento: Number(descuento.toFixed(2)),
+        total: Number(total.toFixed(2)),
+        items: lista.reduce((sum, item) => sum + (Number(item.cantidad) || 0), 0)
+    };
+}
+
+function calcularProgresoVip(puntos, objetivo) {
+    const puntosActuales = Math.max(0, Number(puntos) || 0);
+    const meta = Math.max(1, Number(objetivo) || 100);
+    const alcanzado = puntosActuales >= meta;
+    const porcentaje = Math.min(100, Math.round((puntosActuales / meta) * 100));
+    return {
+        puntos: puntosActuales,
+        objetivo: meta,
+        porcentaje,
+        faltan: alcanzado ? 0 : Math.max(0, meta - puntosActuales),
+        alcanzado
+    };
+}
+
+/**
+ * Refresca el estado VIP del cliente desde el backend para que el carrito
+ * muestre el descuento real antes de confirmar la compra.
+ */
+async function sincronizarEstadoVipCliente() {
+    if (!esClienteAutenticado()) return;
+    const token = localStorage.getItem('sintaxis_token');
+    try {
+        const res = await fetch('/api/clientes/mi-perfil', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!res.ok) return;
+        const perfil = await res.json();
+        localStorage.setItem('sintaxis_esVip', perfil.esVip === true ? 'true' : 'false');
+        if (perfil.puntosAcumulados !== undefined && perfil.puntosAcumulados !== null) {
+            localStorage.setItem('sintaxis_puntos', String(perfil.puntosAcumulados));
+        }
+        if (perfil.puntosParaVip !== undefined && perfil.puntosParaVip !== null) {
+            localStorage.setItem('sintaxis_puntosParaVip', String(perfil.puntosParaVip));
+        }
+        renderizarCarrito();
+    } catch (error) {
+        console.warn('No se pudo actualizar el estado VIP del cliente:', error);
+    }
+}
+
 // --- Carrito de Compras ---
 let carrito = JSON.parse(localStorage.getItem('sintaxis_carrito')) || [];
 
@@ -426,6 +554,7 @@ function toggleCartDrawer() {
         return;
     }
     drawer.classList.add('open');
+    sincronizarEstadoVipCliente();
 }
 
 function vaciarCarrito() {
@@ -446,7 +575,13 @@ function guardarCarrito() {
 
 function actualizarContadorCarrito() {
     const totalItems = carrito.reduce((sum, item) => sum + item.cantidad, 0);
-    document.getElementById('cart-badge').textContent = totalItems;
+    const badge = document.getElementById('cart-badge');
+    if (!badge) return;
+    badge.textContent = totalItems;
+    badge.classList.remove('cart-badge-pulse');
+    // Fuerza el reinicio de la animación en cada cambio del carrito.
+    void badge.offsetWidth;
+    badge.classList.add('cart-badge-pulse');
 }
 
 function agregarAlCarrito(producto) {
@@ -513,35 +648,45 @@ function eliminarDelCarrito(idProducto) {
 function renderizarCarrito() {
     const container = document.getElementById('cartItemsContainer');
     const totalAmountEl = document.getElementById('cartTotalAmount');
+    const subtotalEl = document.getElementById('cartSubtotalAmount');
+    const discountRow = document.getElementById('cartDiscountRow');
+    const discountEl = document.getElementById('cartDiscountAmount');
+    const vipHint = document.getElementById('cartVipHint');
+    if (!container) return;
 
     if (carrito.length === 0) {
         container.innerHTML = `
             <div class="empty-state" style="padding: 2rem 1rem;">
-                <p>Tu carrito está vacío</p>
+                <div style="font-size: 2.25rem; margin-bottom: 0.5rem;">🛒</div>
+                <strong style="display: block; color: var(--text-main); margin-bottom: 0.35rem;">Tu carrito está vacío</strong>
+                <p style="margin: 0 auto; max-width: 260px;">Explorá el catálogo y sumá tus productos favoritos para comenzar.</p>
+                <div class="cart-empty-actions">
+                    <button class="btn btn-primary" onclick="cerrarCarritoYVerCatalogo()">🛍️ Ver catálogo</button>
+                </div>
             </div>
         `;
-        totalAmountEl.textContent = '$0.00';
+        if (totalAmountEl) totalAmountEl.textContent = '$0.00';
+        if (subtotalEl) subtotalEl.textContent = '$0.00';
+        if (discountRow) discountRow.style.display = 'none';
+        if (vipHint) vipHint.style.display = 'none';
         return;
     }
 
-    let total = 0;
     container.innerHTML = carrito.map(item => {
-        const subtotal = item.precio * item.cantidad;
-        total += subtotal;
         const img = item.imagenUrl || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=100&auto=format&fit=crop&q=60';
         const idProd = item.idProducto || item.id;
 
         return `
             <div class="cart-item">
-                <img src="${img}" alt="${item.nombre}" onerror="this.style.display='none'">
+                <img src="${img}" alt="${escapeHtml(item.nombre)}" onerror="this.style.display='none'">
 
                 <div class="cart-item-details">
                     <div class="cart-item-title">${escapeHtml(item.nombre)}</div>
                     <div class="cart-item-price">$${Number(item.precio).toLocaleString('es-ES', { minimumFractionDigits: 2 })} c/u</div>
                     <div class="cart-item-controls">
-                        <button class="qty-btn" onclick="cambiarCantidad(${idProd}, -1)">-</button>
+                        <button class="qty-btn" onclick="cambiarCantidad(${idProd}, -1)" aria-label="Quitar una unidad">-</button>
                         <span class="mono" style="font-size: 0.8rem; font-weight: 600;">${item.cantidad}</span>
-                        <button class="qty-btn" onclick="cambiarCantidad(${idProd}, 1)">+</button>
+                        <button class="qty-btn" onclick="cambiarCantidad(${idProd}, 1)" aria-label="Agregar una unidad">+</button>
                         <button class="btn btn-secondary" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; margin-left: auto; color: var(--danger-rose); border-color: rgba(244,63,94,0.3);" onclick="eliminarDelCarrito(${idProd})">Eliminar</button>
                     </div>
                 </div>
@@ -549,7 +694,27 @@ function renderizarCarrito() {
         `;
     }).join('');
 
-    totalAmountEl.textContent = '$' + total.toLocaleString('es-ES', { minimumFractionDigits: 2 });
+    const vip = esClienteVip();
+    const resumen = calcularResumenCarrito(carrito, vip);
+    if (subtotalEl) subtotalEl.textContent = formatearMoneda(resumen.subtotal);
+    if (totalAmountEl) totalAmountEl.textContent = formatearMoneda(resumen.total);
+    if (discountRow) discountRow.style.display = vip ? 'flex' : 'none';
+    if (discountEl) discountEl.textContent = '-' + formatearMoneda(resumen.descuento);
+
+    if (vipHint) {
+        if (vip) {
+            vipHint.textContent = '👑 Beneficio VIP aplicado: 10% de descuento sobre el subtotal.';
+            vipHint.style.display = 'block';
+        } else {
+            const puntos = Number(localStorage.getItem('sintaxis_puntos') || 0);
+            const objetivo = Number(localStorage.getItem('sintaxis_puntosParaVip') || 100);
+            const progreso = calcularProgresoVip(puntos, objetivo);
+            vipHint.textContent = progreso.faltan > 0
+                ? `Te faltan ${progreso.faltan} puntos para el descuento VIP del 10%.`
+                : '¡Ya alcanzaste el nivel VIP!';
+            vipHint.style.display = 'block';
+        }
+    }
 }
 
 function finalizarCompra() {
@@ -612,6 +777,18 @@ async function procesarCompraConMetodo(metodoPago) {
     const metodoFinal = metodosPermitidos.includes(metodoNorm) ? metodoNorm : 'EFECTIVO';
     const esPagoOnline = METODOS_MERCADO_PAGO_ONLINE.includes(metodoFinal);
 
+    // Preflight: no crear una venta pendiente si Mercado Pago no está configurado.
+    if (esPagoOnline) {
+        const estadoMp = await consultarEstadoMercadoPago(token);
+        if (!estadoMp.configurado) {
+            alert('Mercado Pago no está configurado en este entorno.\n\n' +
+                'Para probar tarjeta o QR en local, activá MP_SIMULATION_ENABLED=true, ' +
+                'asegurate de que el perfil "dev" esté activo (spring.profiles.default=dev) y reiniciá el backend.\n' +
+                'También podés usar Efectivo o Transferencia.');
+            return;
+        }
+    }
+
     const detallesRequest = carrito.map(item => ({
         idProducto: item.idProducto || item.id,
         cantidad: item.cantidad
@@ -651,11 +828,37 @@ async function procesarCompraConMetodo(metodoPago) {
 
         // EFECTIVO y TRANSFERENCIA conservan el flujo offline: la venta queda
         // Pendiente y el Admin/Empleado la confirma manualmente.
-        const mensajeExito = `🎉 ¡Compra registrada con éxito!\n\nID de Venta: #${ventaCreada.idVenta || 'N/A'}\nTotal: $${ventaCreada.total ? ventaCreada.total.toLocaleString('es-ES', { minimumFractionDigits: 2 }) : '0.00'}\n\nEl pago se confirma al retirar/transferir. ¡Gracias por tu compra en Sintaxis Store!`;
-        alert(mensajeExito);
+        const total = ventaCreada.total
+            ? ventaCreada.total.toLocaleString('es-ES', { minimumFractionDigits: 2 })
+            : '0.00';
+        mostrarConfirmacionCompra({
+            idVenta: ventaCreada.idVenta,
+            estado: ventaCreada.estado || 'Pendiente',
+            venta: ventaCreada,
+            mensaje: `Compra registrada con éxito.\n\nTotal: $${total}\n\nEl pago se confirma al retirar o transferir.`
+        });
     } catch (err) {
         console.error(err);
         alert('Error al finalizar compra: ' + err.message);
+    }
+}
+
+async function consultarEstadoMercadoPago(token) {
+    try {
+        const res = await fetch('/api/pagos/estado', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!res.ok) {
+            return { configurado: false, simulacion: false };
+        }
+        const data = await res.json();
+        return {
+            configurado: data.configurado === true,
+            simulacion: data.simulacion === true
+        };
+    } catch (error) {
+        console.error('No se pudo consultar el estado de Mercado Pago:', error);
+        return { configurado: false, simulacion: false };
     }
 }
 
@@ -694,6 +897,7 @@ async function procesarRetornoPagoMercadoPago() {
     const resultado = (params.get('estado') || 'pending').toLowerCase();
     const token = localStorage.getItem('sintaxis_token');
     let estadoVenta = 'Pendiente';
+    let ventaMercadoPago = null;
 
     if (token && idVenta) {
         try {
@@ -702,11 +906,11 @@ async function procesarRetornoPagoMercadoPago() {
             });
             if (res.ok) {
                 const ventas = await res.json();
-                const venta = Array.isArray(ventas)
+                ventaMercadoPago = Array.isArray(ventas)
                     ? ventas.find(v => String(v.idVenta) === String(idVenta))
                     : null;
-                if (venta && venta.estado) {
-                    estadoVenta = venta.estado;
+                if (ventaMercadoPago && ventaMercadoPago.estado) {
+                    estadoVenta = ventaMercadoPago.estado;
                 }
             }
         } catch (error) {
@@ -724,7 +928,90 @@ async function procesarRetornoPagoMercadoPago() {
     }
 
     window.history.replaceState({}, document.title, window.location.pathname);
-    setTimeout(() => alert(mensaje), 250);
+    setTimeout(() => mostrarConfirmacionCompra({
+        idVenta: idVenta,
+        estado: estadoVenta,
+        venta: ventaMercadoPago,
+        mensaje: mensaje
+    }), 250);
+}
+
+function mostrarConfirmacionCompra({ idVenta = null, estado = 'Pendiente', mensaje = '', venta = null } = {}) {
+    const existente = document.getElementById('purchaseConfirmationModal');
+    if (existente) {
+        existente.remove();
+    }
+
+    const estadoNormalizado = String(estado).toLowerCase();
+    const esPagada = estadoNormalizado === 'pagada' || estadoNormalizado === 'entregada';
+    const esRechazada = estadoNormalizado === 'rechazada'
+        || estadoNormalizado === 'cancelada'
+        || estadoNormalizado === 'reembolsada'
+        || estadoNormalizado === 'contracargo';
+
+    const icono = esPagada ? '✅' : (esRechazada ? '⚠️' : '🧾');
+    const titulo = esPagada
+        ? '¡Pago confirmado!'
+        : (esRechazada ? 'Pago no completado' : 'Pedido registrado');
+
+    const modal = document.createElement('div');
+    modal.id = 'purchaseConfirmationModal';
+    modal.className = 'purchase-confirmation-backdrop';
+    modal.innerHTML = `
+        <div class="purchase-confirmation-card" role="dialog" aria-modal="true" aria-labelledby="purchaseConfirmationTitle">
+            <div class="purchase-confirmation-icon">${icono}</div>
+            <h3 class="purchase-confirmation-title" id="purchaseConfirmationTitle">${titulo}</h3>
+            <div class="purchase-confirmation-sale" id="purchaseConfirmationSale"></div>
+            <p class="purchase-confirmation-message" id="purchaseConfirmationMessage"></p>
+            <div class="purchase-confirmation-items" id="purchaseConfirmationItems"></div>
+            <div class="purchase-confirmation-actions">
+                <button type="button" class="btn btn-primary" id="purchaseConfirmationProfile">👤 Ver mi pedido (Mi Perfil)</button>
+                <button type="button" class="btn btn-secondary" id="purchaseConfirmationContinue">🛍️ Seguir comprando</button>
+                <button type="button" class="btn btn-secondary" id="purchaseConfirmationLogout">🚪 Cerrar sesión</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+    document.body.style.overflow = 'hidden';
+
+    const saleEl = modal.querySelector('#purchaseConfirmationSale');
+    const messageEl = modal.querySelector('#purchaseConfirmationMessage');
+    const itemsEl = modal.querySelector('#purchaseConfirmationItems');
+    saleEl.textContent = idVenta ? `Venta #${idVenta} · ${estado}` : estado;
+    messageEl.textContent = mensaje;
+    if (itemsEl) {
+        if (venta && Array.isArray(venta.detalles) && venta.detalles.length > 0) {
+            itemsEl.innerHTML = generarResumenDetallesVentaHtml(venta);
+            itemsEl.style.display = 'block';
+        } else {
+            itemsEl.style.display = 'none';
+        }
+    }
+
+    const cerrar = () => {
+        modal.remove();
+        document.body.style.overflow = '';
+    };
+
+    modal.querySelector('#purchaseConfirmationProfile').addEventListener('click', () => {
+        cerrar();
+        // En retornos de Mercado Pago la landing sigue visible y tiene z-index
+        // superior al perfil; hay que ocultarla para que Mi Perfil quede al frente.
+        mostrarLandingPage(false);
+        abrirModalMiPerfil();
+    });
+
+    modal.querySelector('#purchaseConfirmationContinue').addEventListener('click', () => {
+        cerrar();
+        mostrarLandingPage(false);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    modal.querySelector('#purchaseConfirmationLogout').addEventListener('click', () => {
+        cerrar();
+        cerrarSesion();
+    });
 }
 
 // --- Autenticación y Control de Sesión ---
@@ -739,7 +1026,7 @@ function actualizarUIAuth() {
             syncContainer.style.display = 'flex';
             syncContainer.innerHTML = `
                 <button class="btn btn-secondary" onclick="cargarProductos()">
-                    ⚡ Sincronizar API
+                    ⚡ Actualizar catálogo
                 </button>
             `;
         } else {
@@ -828,11 +1115,16 @@ async function ejecutarLogin(event) {
         } else {
             localStorage.removeItem('sintaxis_idCliente');
         }
+        localStorage.setItem('sintaxis_esVip', data.esVip === true ? 'true' : 'false');
+        if (data.puntosAcumulados !== undefined && data.puntosAcumulados !== null) {
+            localStorage.setItem('sintaxis_puntos', String(data.puntosAcumulados));
+        }
 
         toggleLoginModal(false, true);
         actualizarUIAuth();
         iniciarTemporizadorInactividad();
         mostrarToast(`¡Bienvenido de nuevo, ${data.email}!`, 'success');
+        sincronizarEstadoVipCliente();
         reanudarAccionPendiente();
     } catch (err) {
         console.error(err);
@@ -859,8 +1151,12 @@ async function cerrarSesion() {
         localStorage.removeItem('sintaxis_rol');
         localStorage.removeItem('sintaxis_email');
         localStorage.removeItem('sintaxis_idCliente');
+        localStorage.removeItem('sintaxis_esVip');
+        localStorage.removeItem('sintaxis_puntos');
+        localStorage.removeItem('sintaxis_puntosParaVip');
         vaciarCarrito();
         cancelarAccionPendiente();
+        window.ventasClienteCache = {};
         detenerTemporizadorInactividad();
         actualizarUIAuth();
         alert('Sesión cerrada correctamente.');
@@ -892,6 +1188,9 @@ async function abrirModalMiPerfil() {
         return;
     }
 
+    // Garantiza que Mi Perfil no quede detrás de la landing (z-index 5000),
+    // especialmente al volver del checkout de Mercado Pago.
+    mostrarLandingPage(false);
     container.innerHTML = `<div style="text-align: center; color: var(--text-secondary); padding: 2rem;">Cargando perfil e historial...</div>`;
 
     try {
@@ -922,10 +1221,54 @@ async function abrirModalMiPerfil() {
             if (!response.ok) throw new Error('No se pudo cargar la información del perfil.');
             data = await response.json();
         }
-        
+
+        if (!esAdminOEmpleado) {
+            localStorage.setItem('sintaxis_esVip', (data.esVip || data.es_vip) ? 'true' : 'false');
+            localStorage.setItem('sintaxis_puntos', String(data.puntosAcumulados || 0));
+            if (data.puntosParaVip !== undefined && data.puntosParaVip !== null) {
+                localStorage.setItem('sintaxis_puntosParaVip', String(data.puntosParaVip));
+            }
+        }
+
+        const progresoVip = calcularProgresoVip(
+            data.puntosAcumulados || 0,
+            data.puntosParaVip || Number(localStorage.getItem('sintaxis_puntosParaVip') || 100)
+        );
+        const esVipActual = Boolean(data.esVip || data.es_vip);
+        const progresoVipHtml = !esAdminOEmpleado ? `
+            <div class="vip-progress-card">
+                <div class="vip-progress-head">
+                    <strong>${esVipActual ? '👑 Nivel VIP alcanzado' : '⭐ Camino al nivel VIP'}</strong>
+                    <span>${progresoVip.puntos} / ${progresoVip.objetivo} puntos</span>
+                </div>
+                <div class="vip-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progresoVip.porcentaje}" aria-label="Progreso hacia el nivel VIP">
+                    <div class="vip-progress-fill" style="width: ${progresoVip.porcentaje}%;"></div>
+                </div>
+                <div class="vip-progress-caption">
+                    ${esVipActual || progresoVip.alcanzado
+                        ? 'Disfrutás de un 10% de descuento VIP en cada compra. ¡Gracias por tu fidelidad!'
+                        : `Te faltan ${progresoVip.faltan} puntos para desbloquear el 10% de descuento VIP.`}
+                </div>
+            </div>
+        ` : '';
+
+        window.ventasClienteCache = {};
+        if (data.historialCompras && Array.isArray(data.historialCompras)) {
+            data.historialCompras.forEach(v => {
+                if (v && v.idVenta !== undefined) {
+                    window.ventasClienteCache[String(v.idVenta)] = v;
+                }
+            });
+        }
+
         let historialHtml = '';
         if (!data.historialCompras || data.historialCompras.length === 0) {
-            historialHtml = `<div style="text-align: center; color: var(--text-secondary); padding: 1.5rem; font-size: 0.85rem;">No tienes compras registradas todavía.</div>`;
+            historialHtml = `<div class="empty-state" style="padding: 1.75rem 1rem; font-size: 0.85rem;">
+                <div style="font-size: 2rem; margin-bottom: 0.4rem;">🛍️</div>
+                <strong style="display: block; color: var(--text-main); margin-bottom: 0.3rem;">Todavía no realizaste compras</strong>
+                <p style="margin-bottom: 1rem;">Tu primer pedido aparecerá acá con su comprobante descargable.</p>
+                <button class="btn btn-primary" onclick="irAlCatalogoDesdePerfil()">Explorar catálogo</button>
+            </div>`;
         } else {
             historialHtml = `<div style="display: flex; flex-direction: column; gap: 0.75rem; max-height: 250px; overflow-y: auto; padding-right: 0.25rem;">`;
             data.historialCompras.forEach(v => {
@@ -933,16 +1276,26 @@ async function abrirModalMiPerfil() {
                 const estadoCol = v.estado === 'Pagada' ? 'color: var(--success-emerald); background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3);' :
                                   v.estado === 'Pendiente' ? 'color: #f59e0b; background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3);' :
                                   'color: var(--danger-rose); background: rgba(244,63,94,0.1); border-color: rgba(244,63,94,0.3);';
+                const detalleOrdenHtml = (v.detalles && v.detalles.length > 0)
+                    ? `<details class="order-details">
+                           <summary>Ver detalle (${v.detalles.length} ${v.detalles.length === 1 ? 'producto' : 'productos'})</summary>
+                           ${generarResumenDetallesVentaHtml(v)}
+                       </details>`
+                    : '';
                 historialHtml += `
-                    <div style="background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                        <div>
-                            <div style="font-size: 0.75rem; font-family: 'JetBrains Mono', monospace; color: var(--text-secondary);">PEDIDO #${v.idVenta} — ${fechaF}</div>
-                            <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-main); margin-top: 0.1rem;">${formatearMetodoPago(v.metodoPago, v.idVenta)}</div>
+                    <div style="background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 0.75rem 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                            <div>
+                                <div style="font-size: 0.75rem; font-family: 'JetBrains Mono', monospace; color: var(--text-secondary);">PEDIDO #${v.idVenta} — ${escapeHtml(fechaF)}</div>
+                                <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-main); margin-top: 0.1rem;">${formatearMetodoPago(v.metodoPago, v.idVenta)}</div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                                <span style="font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid; font-weight: 600; ${estadoCol}">${v.estado}</span>
+                                <span style="font-size: 0.95rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">$${Number(v.total || 0).toFixed(2)}</span>
+                                <button class="btn btn-secondary receipt-history-btn" style="padding: 0.25rem 0.6rem; font-size: 0.72rem;" onclick="abrirReciboVenta(${v.idVenta})">🧾 Recibo</button>
+                            </div>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 0.75rem;">
-                            <span style="font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid; font-weight: 600; ${estadoCol}">${v.estado}</span>
-                            <span style="font-size: 0.95rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">$${v.total.toFixed(2)}</span>
-                        </div>
+                        ${detalleOrdenHtml}
                     </div>
                 `;
             });
@@ -980,6 +1333,7 @@ async function abrirModalMiPerfil() {
                             <div><span style="color: var(--text-secondary);">Dirección:</span> <strong style="color: var(--text-main);">${data.direccion || 'No registrada'}</strong></div>
                         ` : ''}
                     </div>
+                    ${progresoVipHtml}
                 </div>
 
                 <!-- Historial de Compras (Solo para Clientes) -->
@@ -1096,13 +1450,22 @@ async function abrirModalMisCompras() {
 
         const ventas = await response.json();
 
+        window.ventasClienteCache = {};
+        if (Array.isArray(ventas)) {
+            ventas.forEach(v => {
+                if (v && v.idVenta !== undefined) {
+                    window.ventasClienteCache[String(v.idVenta)] = v;
+                }
+            });
+        }
+
         if (!ventas || ventas.length === 0) {
             container.innerHTML = `
                 <div style="text-align: center; padding: 3rem; color: var(--text-secondary);">
                     <div style="font-size: 2.5rem; margin-bottom: 0.75rem;">🛍️</div>
                     <div style="font-size: 1rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">Aún no tienes compras realizadas</div>
                     <p style="font-size: 0.85rem; margin-bottom: 1.5rem;">Explora nuestros celulares y accesorios para realizar tu primer pedido.</p>
-                    <button class="btn btn-primary" onclick="toggleMisComprasModal(false)">Ir a Ver Catálogo</button>
+                    <button class="btn btn-primary" onclick="irAlCatalogoDesdePerfil()">Ir a Ver Catálogo</button>
                 </div>
             `;
             return;
@@ -1125,10 +1488,11 @@ async function abrirModalMisCompras() {
                 `;
                 v.detalles.forEach(d => {
                     const subtotalItem = (d.subtotalDetalle !== undefined && d.subtotalDetalle !== null) ? d.subtotalDetalle : (d.cantidad * (d.precioUnitario || 0));
+                    const nombreItem = d.productoNombre || d.nombreProducto || ('Producto #' + d.idProducto);
                     detallesHtml += `
-                        <div style="display: flex; justify-content: space-between; font-size: 0.825rem; background: var(--bg-canvas); padding: 0.4rem 0.75rem; border-radius: var(--radius); border: 1px solid var(--border-color);">
-                            <span><strong>${d.cantidad}x</strong> ${d.nombreProducto || 'Producto #' + d.idProducto}</span>
-                            <span style="font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">$${subtotalItem.toFixed(2)}</span>
+                        <div style="display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.825rem; background: var(--bg-canvas); padding: 0.4rem 0.75rem; border-radius: var(--radius); border: 1px solid var(--border-color);">
+                            <span><strong>${d.cantidad}x</strong> ${escapeHtml(nombreItem)} <span style="color: var(--text-muted);">· $${Number(d.precioUnitario || 0).toFixed(2)} c/u</span></span>
+                            <span style="font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">$${Number(subtotalItem).toFixed(2)}</span>
                         </div>
                     `;
                 });
@@ -1145,7 +1509,8 @@ async function abrirModalMisCompras() {
                         </div>
                         <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem;">
                             <span style="font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 4px; border: 1px solid; font-weight: 600; ${estadoColor}">${v.estado}</span>
-                            <div style="font-size: 1.1rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">$${v.total.toFixed(2)}</div>
+                            <div style="font-size: 1.1rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">$${Number(v.total || 0).toFixed(2)}</div>
+                            <button class="btn btn-secondary receipt-history-btn" style="padding: 0.3rem 0.7rem; font-size: 0.75rem;" onclick="abrirReciboVenta(${v.idVenta})">🧾 Ver recibo</button>
                         </div>
                     </div>
                     ${detallesHtml}
@@ -1159,6 +1524,253 @@ async function abrirModalMisCompras() {
         console.error(err);
         container.innerHTML = `<div style="text-align: center; color: var(--danger-rose); padding: 2rem;">Error al cargar tus compras: ${err.message}</div>`;
     }
+}
+
+// --- Recibo / Factura del Cliente ---
+let reciboVentaActual = null;
+
+function formatearFechaRecibo(fecha) {
+    if (!fecha) return 'Fecha no disponible';
+    const valor = new Date(fecha);
+    if (Number.isNaN(valor.getTime())) return String(fecha);
+    return valor.toLocaleString('es-AR', { dateStyle: 'long', timeStyle: 'short' });
+}
+
+/**
+ * Calcula los totales de una venta a partir de los detalles persistidos.
+ * Se usa para confirmaciones, perfil, panel admin y recibos.
+ */
+function calcularTotalesVenta(venta) {
+    const detalles = Array.isArray(venta && venta.detalles) ? venta.detalles : [];
+    const subtotalCalculado = detalles.reduce((sum, d) => {
+        const valor = (d.subtotalDetalle !== undefined && d.subtotalDetalle !== null)
+            ? d.subtotalDetalle
+            : (Number(d.cantidad) || 0) * (Number(d.precioUnitario) || 0);
+        return sum + (Number(valor) || 0);
+    }, 0);
+    const subtotal = Number(venta && venta.subtotal !== undefined && venta.subtotal !== null
+        ? venta.subtotal
+        : subtotalCalculado);
+    const descuento = Number(venta && venta.descuento ? venta.descuento : 0);
+    const total = Number(venta && venta.total !== undefined && venta.total !== null
+        ? venta.total
+        : Math.max(0, subtotal - descuento));
+    return { detalles, subtotal, descuento, total };
+}
+
+/**
+ * Tabla HTML reutilizable con el detalle itemizado de una venta.
+ */
+function generarResumenDetallesVentaHtml(venta) {
+    const { detalles, subtotal, descuento, total } = calcularTotalesVenta(venta);
+    const filas = detalles.length > 0
+        ? detalles.map(d => {
+            const cantidad = Number(d.cantidad) || 0;
+            const precio = Number(d.precioUnitario) || 0;
+            const subtotalDetalle = (d.subtotalDetalle !== undefined && d.subtotalDetalle !== null)
+                ? Number(d.subtotalDetalle)
+                : cantidad * precio;
+            const nombre = d.productoNombre || d.nombreProducto || ('Producto #' + (d.idProducto || ''));
+            return `<tr>
+                <td>${escapeHtml(nombre)}</td>
+                <td style="text-align:center;">${cantidad}</td>
+                <td style="text-align:right;">${formatearMoneda(precio)}</td>
+                <td style="text-align:right;">${formatearMoneda(subtotalDetalle)}</td>
+            </tr>`;
+        }).join('')
+        : '<tr><td colspan="4" style="text-align:center; color: var(--text-secondary);">Sin detalle de productos disponible.</td></tr>';
+
+    return `
+        <div class="order-items-summary">
+            <table class="receipt-table">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th style="text-align:center;">Cant.</th>
+                        <th style="text-align:right;">Precio Unit.</th>
+                        <th style="text-align:right;">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>${filas}</tbody>
+            </table>
+            <div class="receipt-totals">
+                <div class="receipt-totals-row"><span>Subtotal</span><span>${formatearMoneda(subtotal)}</span></div>
+                ${descuento > 0 ? `<div class="receipt-totals-row" style="color: var(--success-emerald);"><span>👑 Descuento VIP</span><span style="color: var(--success-emerald);">-${formatearMoneda(descuento)}</span></div>` : ''}
+                <div class="receipt-totals-row receipt-grand-total"><span>Total</span><span>${formatearMoneda(total)}</span></div>
+            </div>
+        </div>
+    `;
+}
+
+function generarReciboVentaHtml(venta) {
+    const v = venta || {};
+    const detalles = Array.isArray(v.detalles) ? v.detalles : [];
+    const subtotalCalculado = detalles.reduce((sum, d) => {
+        const valor = (d.subtotalDetalle !== undefined && d.subtotalDetalle !== null)
+            ? d.subtotalDetalle
+            : (Number(d.cantidad) || 0) * (Number(d.precioUnitario) || 0);
+        return sum + (Number(valor) || 0);
+    }, 0);
+    const subtotal = Number(v.subtotal !== undefined && v.subtotal !== null ? v.subtotal : subtotalCalculado);
+    const descuento = Number(v.descuento || 0);
+    const total = Number(v.total !== undefined && v.total !== null ? v.total : Math.max(0, subtotal - descuento));
+    const cliente = [v.nombreCliente, v.apellidoCliente].filter(Boolean).join(' ')
+        || localStorage.getItem('sintaxis_email')
+        || 'Cliente Sintaxis';
+
+    const filas = detalles.length > 0
+        ? detalles.map(d => {
+            const cantidad = Number(d.cantidad) || 0;
+            const precio = Number(d.precioUnitario) || 0;
+            const subtotalDetalle = (d.subtotalDetalle !== undefined && d.subtotalDetalle !== null)
+                ? Number(d.subtotalDetalle)
+                : cantidad * precio;
+            return `<tr>
+                <td>${escapeHtml(d.productoNombre || d.nombreProducto || ('Producto #' + (d.idProducto || '')))}</td>
+                <td>${cantidad}</td>
+                <td>${formatearMoneda(precio)}</td>
+                <td>${formatearMoneda(subtotalDetalle)}</td>
+            </tr>`;
+        }).join('')
+        : '<tr><td colspan="4" style="text-align:center; color:#9CA3AF;">Sin detalle de productos disponible.</td></tr>';
+
+    const descuentoHtml = descuento > 0
+        ? `<div class="receipt-totals-row" style="color:#10B981;">
+                <span>👑 Descuento VIP</span>
+                <span style="color:#10B981;">-${formatearMoneda(descuento)}</span>
+           </div>`
+        : '';
+
+    return `
+        <div class="receipt-paper">
+            <div class="receipt-brand">
+                <div class="receipt-brand-mark">Sint<span>axis</span></div>
+                <p>Tech Store · Celulares &amp; Accesorios</p>
+                <p>Comprobante de compra</p>
+            </div>
+            <div class="receipt-meta">
+                <div><span>Comprobante:</span> <strong>#SIN-${String(v.idVenta || 'N/A').padStart(6, '0')}</strong></div>
+                <div><span>Estado:</span> <strong>${escapeHtml(v.estado || 'Pendiente')}</strong></div>
+                <div><span>Fecha:</span> <strong>${escapeHtml(formatearFechaRecibo(v.fecha))}</strong></div>
+                <div><span>Método de pago:</span> <strong>${escapeHtml(formatearMetodoPago(v.metodoPago, v.idVenta))}</strong></div>
+                <div style="grid-column: 1 / -1;"><span>Cliente:</span> <strong>${escapeHtml(cliente)}</strong></div>
+                ${v.emailCliente ? `<div style="grid-column: 1 / -1;"><span>Email:</span> <strong>${escapeHtml(v.emailCliente)}</strong></div>` : ''}
+            </div>
+            <table class="receipt-table">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th style="text-align:center;">Cant.</th>
+                        <th style="text-align:right;">Precio Unit.</th>
+                        <th style="text-align:right;">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>${filas}</tbody>
+            </table>
+            <div class="receipt-totals">
+                <div class="receipt-totals-row"><span>Subtotal</span><span>${formatearMoneda(subtotal)}</span></div>
+                ${descuentoHtml}
+                <div class="receipt-totals-row receipt-grand-total"><span>Total</span><span>${formatearMoneda(total)}</span></div>
+            </div>
+            <div class="receipt-footer">
+                Gracias por comprar en Sintaxis Tech Store.<br>
+                Este comprobante fue generado digitalmente y es válido como constancia de tu pedido.<br>
+                Sintaxis · Est. 2026
+            </div>
+        </div>
+    `;
+}
+
+function abrirReciboVenta(idVenta) {
+    const venta = window.ventasClienteCache[String(idVenta)];
+    const modal = document.getElementById('receiptModal');
+    const content = document.getElementById('receiptModalContent');
+    const title = document.getElementById('receiptModalTitle');
+    if (!venta) {
+        mostrarToast('No se encontró la información del comprobante.', 'error');
+        return;
+    }
+    reciboVentaActual = venta;
+    if (title) title.textContent = `🧾 Recibo Sintaxis #${idVenta}`;
+    content.innerHTML = generarReciboVentaHtml(venta);
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+
+function cerrarReciboVenta() {
+    const modal = document.getElementById('receiptModal');
+    if (modal) modal.style.display = 'none';
+    reciboVentaActual = null;
+    document.body.style.overflow = '';
+}
+
+function generarDocumentoReciboCompleto(venta) {
+    return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recibo Sintaxis #${escapeHtml(String(venta && venta.idVenta || 'N/A'))}</title>
+<style>
+    :root { color-scheme: dark; }
+    body { margin: 0; padding: 24px; background: #090A0F; color: #F3F4F6; font-family: Inter, Arial, sans-serif; }
+    .receipt-paper { max-width: 620px; margin: 0 auto; border: 1px solid #1F2430; border-radius: 10px; padding: 28px; background: #12141C; }
+    .receipt-brand { text-align: center; border-bottom: 1px dashed #1F2430; padding-bottom: 14px; margin-bottom: 16px; }
+    .receipt-brand-mark { font-size: 26px; font-weight: 800; }
+    .receipt-brand-mark span { color: #38BDF8; }
+    .receipt-brand p { margin: 4px 0 0; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #9CA3AF; }
+    .receipt-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; font-size: 12px; color: #9CA3AF; margin-bottom: 16px; }
+    .receipt-meta strong { color: #F3F4F6; }
+    .receipt-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 16px; }
+    .receipt-table th { text-align: left; padding: 8px 4px; border-bottom: 1px solid #1F2430; color: #9CA3AF; font-size: 10px; text-transform: uppercase; }
+    .receipt-table td { padding: 8px 4px; border-bottom: 1px dashed #1F2430; }
+    .receipt-table th:last-child, .receipt-table td:last-child { text-align: right; }
+    .receipt-totals { border-top: 1px dashed #1F2430; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .receipt-totals-row { display: flex; justify-content: space-between; color: #9CA3AF; }
+    .receipt-totals-row span:last-child { color: #F3F4F6; font-family: 'Courier New', monospace; }
+    .receipt-grand-total { font-size: 16px; font-weight: 700; color: #F3F4F6; border-top: 1px solid #1F2430; padding-top: 10px; }
+    .receipt-grand-total span:last-child { color: #38BDF8; }
+    .receipt-footer { margin-top: 20px; padding-top: 14px; border-top: 1px dashed #1F2430; text-align: center; font-size: 11px; color: #6B7280; line-height: 1.6; }
+    @media print { body { background: #fff; color: #111; padding: 0; } .receipt-paper { border: none; background: #fff; color: #111; } .receipt-meta strong, .receipt-table td, .receipt-grand-total { color: #111; } }
+</style>
+</head>
+<body>${generarReciboVentaHtml(venta)}</body>
+</html>`;
+}
+
+function imprimirReciboVenta() {
+    if (!reciboVentaActual) {
+        mostrarToast('No hay un recibo abierto para imprimir.', 'error');
+        return;
+    }
+    const ventana = window.open('', '_blank');
+    if (!ventana) {
+        window.print();
+        return;
+    }
+    ventana.document.open();
+    ventana.document.write(generarDocumentoReciboCompleto(reciboVentaActual));
+    ventana.document.close();
+    ventana.focus();
+    setTimeout(() => ventana.print(), 250);
+}
+
+function descargarReciboVenta() {
+    if (!reciboVentaActual) {
+        mostrarToast('No hay un recibo abierto para descargar.', 'error');
+        return;
+    }
+    const html = generarDocumentoReciboCompleto(reciboVentaActual);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = `recibo-sintaxis-${reciboVentaActual.idVenta || 'pedido'}.html`;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    mostrarToast('Recibo descargado correctamente.', 'success');
 }
 
 function mostrarToast(mensaje, tipo = 'success') {
@@ -1228,7 +1840,6 @@ async function ejecutarRegistroPublico(event) {
         apellido,
         email,
         password,
-        rol: 'CLIENTE',
         telefono,
         direccion
     };
@@ -1258,11 +1869,14 @@ async function ejecutarRegistroPublico(event) {
         } else {
             localStorage.removeItem('sintaxis_idCliente');
         }
+        localStorage.setItem('sintaxis_esVip', 'false');
+        localStorage.setItem('sintaxis_puntos', '0');
 
         toggleRegisterModal(false, true);
         actualizarUIAuth();
         iniciarTemporizadorInactividad();
         alert(`¡Cuenta creada con éxito! Bienvenido, ${data.email}`);
+        sincronizarEstadoVipCliente();
         reanudarAccionPendiente();
     } catch (err) {
         console.error(err);
@@ -1475,9 +2089,9 @@ async function guardarUsuarioAdmin(event) {
 
             alert('¡Usuario actualizado con éxito!');
         } else {
-            // Modo Creación (POST)
+            // Modo Creación (POST) — endpoint exclusivo de ADMIN.
             const dto = { nombre, apellido, email, password, rol };
-            const res = await fetch('/api/auth/register', {
+            const res = await fetch('/api/auth/usuarios', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1563,9 +2177,10 @@ async function verificarAccesoAdminServidor(token) {
 }
 
 function limpiarSesionLocal() {
-    ['sintaxis_token', 'sintaxis_rol', 'sintaxis_email', 'sintaxis_idCliente'].forEach(k => localStorage.removeItem(k));
+    ['sintaxis_token', 'sintaxis_rol', 'sintaxis_email', 'sintaxis_idCliente', 'sintaxis_esVip', 'sintaxis_puntos', 'sintaxis_puntosParaVip'].forEach(k => localStorage.removeItem(k));
     vaciarCarrito();
     cancelarAccionPendiente();
+    window.ventasClienteCache = {};
     detenerTemporizadorInactividad();
     actualizarUIAuth();
 }
@@ -1992,6 +2607,12 @@ async function cargarVentasAdmin() {
             }
             return (b.idVenta || 0) - (a.idVenta || 0);
         });
+        window.ventasAdminCache = {};
+        ventasGlobal.forEach(v => {
+            if (v && v.idVenta !== undefined) {
+                window.ventasAdminCache[String(v.idVenta)] = v;
+            }
+        });
         renderizarTablaVentas(ventasGlobal);
     } catch (err) {
         console.error(err);
@@ -2046,20 +2667,53 @@ function renderizarTablaVentas(ventas) {
                     <span class="badge ${badgeEstado}">${v.estado}</span>
                 </td>
                 <td style="padding: 0.8rem 1rem; text-align: right;">
-                    <select onchange="cambiarEstadoVentaAdmin(${v.idVenta}, this.value)" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.3rem 0.5rem; border-radius: var(--radius); font-size: 0.75rem;">
-                        <option value="" disabled selected>Cambiar estado...</option>
-                        <option value="Pendiente">Pendiente</option>
-                        <option value="Pagada">Pagada</option>
-                        <option value="Entregada">Entregada</option>
-                        <option value="Rechazada">Rechazada</option>
-                        <option value="Reembolsada">Reembolsada</option>
-                        <option value="Contracargo">Contracargo</option>
-                        <option value="Cancelada">Cancelada</option>
-                    </select>
+                    <div style="display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; flex-wrap: wrap;">
+                        <button class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.72rem; white-space: nowrap;" onclick="abrirDetalleVentaAdmin(${v.idVenta})">🔍 Ver detalle</button>
+                        <select onchange="cambiarEstadoVentaAdmin(${v.idVenta}, this.value)" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.3rem 0.5rem; border-radius: var(--radius); font-size: 0.75rem;">
+                            <option value="" disabled selected>Cambiar estado...</option>
+                            <option value="Pendiente">Pendiente</option>
+                            <option value="Pagada">Pagada</option>
+                            <option value="Entregada">Entregada</option>
+                            <option value="Rechazada">Rechazada</option>
+                            <option value="Reembolsada">Reembolsada</option>
+                            <option value="Contracargo">Contracargo</option>
+                            <option value="Cancelada">Cancelada</option>
+                        </select>
+                    </div>
                 </td>
             </tr>
         `;
     }).join('');
+}
+
+async function abrirDetalleVentaAdmin(idVenta) {
+    const modal = document.getElementById('receiptModal');
+    const content = document.getElementById('receiptModalContent');
+    const title = document.getElementById('receiptModalTitle');
+    if (!modal || !content) return;
+
+    let venta = window.ventasAdminCache[String(idVenta)] || ventasGlobal.find(v => String(v.idVenta) === String(idVenta));
+    if (!venta || !Array.isArray(venta.detalles)) {
+        const token = localStorage.getItem('sintaxis_token');
+        try {
+            const res = await fetch(`/api/ventas/${idVenta}`, {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            if (!res.ok) throw new Error('No se pudo cargar el detalle de la venta.');
+            venta = await res.json();
+            window.ventasAdminCache[String(idVenta)] = venta;
+        } catch (err) {
+            console.error(err);
+            mostrarToast(err.message || 'Error al cargar el detalle de la venta.', 'error');
+            return;
+        }
+    }
+
+    reciboVentaActual = venta;
+    if (title) title.textContent = `🧾 Detalle de venta #${idVenta}`;
+    content.innerHTML = generarReciboVentaHtml(venta);
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
 }
 
 async function cambiarEstadoVentaAdmin(idVenta, nuevoEstado) {
@@ -3063,9 +3717,12 @@ async function ejecutarSolicitudForgotPassword(event) {
         }
 
         if (successMsg) {
-            successMsg.textContent = '¡Código enviado! Revisa los logs de la consola para ver tu código de 6 dígitos.';
+            successMsg.textContent = '¡Código enviado! Revisá tu email. En desarrollo local, el código aparece en la consola del servidor.';
             successMsg.style.display = 'block';
         }
+
+        const resetEmailInput = document.getElementById('resetEmail');
+        if (resetEmailInput) resetEmailInput.value = email;
 
         // Cambiar automáticamente al formulario de reset para comodidad de prueba
         setTimeout(() => {
@@ -3085,6 +3742,7 @@ async function ejecutarSolicitudForgotPassword(event) {
 
 async function ejecutarResetPassword(event) {
     event.preventDefault();
+    const email = document.getElementById('resetEmail').value.trim();
     const token = document.getElementById('resetTokenInput').value.trim();
     const passwordNueva = document.getElementById('resetPasswordNueva').value;
     const errorMsg = document.getElementById('resetErrorMsg');
@@ -3097,7 +3755,7 @@ async function ejecutarResetPassword(event) {
         const res = await fetch('/api/auth/reset-password', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token, passwordNueva })
+            body: JSON.stringify({ email, token, passwordNueva })
         });
 
         if (!res.ok) {
@@ -3257,8 +3915,12 @@ async function cerrarSesionPorInactividad() {
     localStorage.removeItem('sintaxis_rol');
     localStorage.removeItem('sintaxis_email');
     localStorage.removeItem('sintaxis_idCliente');
+    localStorage.removeItem('sintaxis_esVip');
+    localStorage.removeItem('sintaxis_puntos');
+    localStorage.removeItem('sintaxis_puntosParaVip');
     vaciarCarrito();
     cancelarAccionPendiente();
+    window.ventasClienteCache = {};
     actualizarUIAuth();
 
     const adminModal = document.getElementById('adminModal');
@@ -3602,5 +4264,6 @@ function agregarAlCarritoDesdeDetalle(p) {
 window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         cerrarModalDetalleProducto();
+        cerrarReciboVenta();
     }
 });

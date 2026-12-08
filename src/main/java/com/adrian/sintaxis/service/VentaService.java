@@ -16,6 +16,7 @@ import com.adrian.sintaxis.repository.ProductoRepository;
 import com.adrian.sintaxis.repository.UsuarioRepository;
 import com.adrian.sintaxis.repository.VentaRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -32,12 +33,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class VentaService implements IVentaService {
 
     // 🔥 Constante para el estado "Pagada", "cancelada" y "venta no encontrada por id"
+    private static final String ESTADO_PENDIENTE = "Pendiente";
     private static final String ESTADO_PAGADA = "Pagada";
     private static final String ESTADO_CANCELADA = "Cancelada";
     private static final String ESTADO_RECHAZADA = "Rechazada";
@@ -68,12 +71,17 @@ public class VentaService implements IVentaService {
         if (detalle.getProducto() != null) {
             dto.setIdProducto(detalle.getProducto().getIdProducto());
             dto.setNombreProducto(detalle.getProducto().getNombre());
+            dto.setProductoNombre(detalle.getProducto().getNombre());
         }
         dto.setCantidad(detalle.getCantidad());
-        dto.setPrecioUnitario(detalle.getPrecioUnitario() != null ? detalle.getPrecioUnitario() : 0.0);
         double cantidad = detalle.getCantidad();
         double precioUnitario = detalle.getPrecioUnitario() != null ? detalle.getPrecioUnitario() : 0.0;
-        dto.setSubtotalDetalle(precioUnitario * cantidad);
+        double subtotalDetalle = detalle.getSubtotal() != null
+                ? detalle.getSubtotal()
+                : precioUnitario * cantidad;
+        dto.setPrecioUnitario(precioUnitario);
+        dto.setSubtotalDetalle(subtotalDetalle);
+        dto.setSubtotal(subtotalDetalle);
         return dto;
     }
 
@@ -96,6 +104,7 @@ public class VentaService implements IVentaService {
             dto.setIdCliente(venta.getCliente().getIdCliente());
             dto.setNombreCliente(venta.getCliente().getNombre() != null ? venta.getCliente().getNombre() : "");
             dto.setApellidoCliente(venta.getCliente().getApellido() != null ? venta.getCliente().getApellido() : "");
+            dto.setEmailCliente(venta.getCliente().getEmail());
         }
         if (venta.getDetalles() != null) {
             dto.setDetalles(venta.getDetalles().stream()
@@ -151,7 +160,11 @@ public class VentaService implements IVentaService {
 
     @Override
     public VentaResponseDTO guardar(VentaRequestDTO dto) {
-        if (!ESTADOS_VALIDOS.contains(dto.getEstado())) {
+        boolean esCliente = esClienteAutenticado();
+
+        // Un CLIENTE nunca puede elegir el estado: la tienda siempre crea la venta
+        // como Pendiente y el pago se confirma server-side (webhook o backoffice).
+        if (!esCliente && !ESTADOS_VALIDOS.contains(dto.getEstado())) {
             throw new EstadoInvalidoException("Estado inválido. Los estados válidos son: " + ESTADOS_VALIDOS);
         }
         if (dto.getDetalles() == null || dto.getDetalles().isEmpty()) {
@@ -160,7 +173,7 @@ public class VentaService implements IVentaService {
 
         Cliente cliente;
 
-        if (esClienteAutenticado()) {
+        if (esCliente) {
             // La compra de un CLIENTE siempre se vincula a su propio perfil.
             // El idCliente enviado por el navegador se ignora por seguridad.
             cliente = resolverClientePropio();
@@ -186,7 +199,8 @@ public class VentaService implements IVentaService {
 
         Venta venta = new Venta();
         venta.setCliente(cliente);
-        venta.setEstado(dto.getEstado());
+        String estadoInicial = esCliente ? ESTADO_PENDIENTE : dto.getEstado();
+        venta.setEstado(estadoInicial);
         String metodoPago = dto.getMetodoPago() != null
                 ? dto.getMetodoPago().trim().toUpperCase(Locale.ROOT)
                 : "EFECTIVO";
@@ -200,37 +214,52 @@ public class VentaService implements IVentaService {
         venta.setFecha(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
         venta.setActivo(true);
 
-        // ✅ VALIDAR STOCK ANTES DE PROCESAR LA VENTA
-        for (DetalleVentaRequestDTO d : dto.getDetalles()) {
-            Producto producto = productoRepository.findById(d.getIdProducto())
-                    .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado con id: " + d.getIdProducto()));
-            
-            if (producto.getStock() < d.getCantidad()) {
+        // Consolidar líneas duplicadas: dos renglones del mismo producto no deben
+        // poder saltarse la validación de stock por separado.
+        Map<Long, Integer> cantidadesPorProducto = consolidarCantidades(dto.getDetalles());
+
+        // Decremento atómico por producto: la condición stock >= cantidad se
+        // evalúa en la base de datos, evitando sobreventa bajo concurrencia.
+        for (Map.Entry<Long, Integer> entry : cantidadesPorProducto.entrySet()) {
+            int actualizados = productoRepository.reducirStockAtomico(entry.getKey(), entry.getValue());
+            if (actualizados == 0) {
+                Producto producto = productoRepository.findById(entry.getKey())
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "Producto no encontrado con id: " + entry.getKey()));
                 throw new StockInsuficienteException(
-                    String.format("Stock insuficiente para '%s'. Disponible: %d, Solicitado: %d",
-                        producto.getNombre(), producto.getStock(), d.getCantidad())
-                );
+                        String.format("Stock insuficiente para '%s'. Disponible: %d, Solicitado: %d",
+                                producto.getNombre(), producto.getStock(), entry.getValue()));
             }
         }
 
-        List<DetalleVenta> detalles = dto.getDetalles().stream().map(d -> {
-            Producto producto = productoRepository.findById(d.getIdProducto())
-                    .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado con id: " + d.getIdProducto()));
-            producto.reducirStock(d.getCantidad());
+        List<DetalleVenta> detalles = cantidadesPorProducto.entrySet().stream().map(entry -> {
+            Producto producto = productoRepository.findById(entry.getKey())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Producto no encontrado con id: " + entry.getKey()));
             DetalleVenta detalle = new DetalleVenta();
             detalle.setProducto(producto);
-            detalle.setCantidad(d.getCantidad());
+            detalle.setCantidad(entry.getValue());
             detalle.setPrecioUnitario(producto.getPrecio());
+            detalle.setSubtotal((producto.getPrecio() != null ? producto.getPrecio() : 0.0) * entry.getValue());
             detalle.setVenta(venta);
             return detalle;
         }).toList();
 
         double subtotal = detalles.stream()
-                .mapToDouble(d -> d.getPrecioUnitario() * d.getCantidad())
+                .mapToDouble(d -> (d.getPrecioUnitario() != null ? d.getPrecioUnitario() : 0.0) * d.getCantidad())
                 .sum();
-        double descuento = dto.getDescuento() != null ? dto.getDescuento() : 0.0;
-        if (cliente.isEsVip()) {
-            descuento += subtotal * DESCUENTO_VIP;
+
+        // El descuento nunca se toma del navegador para una compra de tienda.
+        // Para CLIENTE solo aplica el beneficio VIP calculado con su perfil real.
+        double descuento;
+        if (esCliente) {
+            descuento = cliente.isEsVip() ? subtotal * DESCUENTO_VIP : 0.0;
+        } else {
+            descuento = dto.getDescuento() != null ? dto.getDescuento() : 0.0;
+            if (cliente.isEsVip()) {
+                descuento += subtotal * DESCUENTO_VIP;
+            }
+            descuento = Math.max(0.0, Math.min(descuento, subtotal));
         }
 
         venta.setDetalles(detalles);
@@ -238,14 +267,27 @@ public class VentaService implements IVentaService {
         venta.setDescuento(descuento);
         venta.setTotal(subtotal - descuento);
 
-        if (ESTADO_PAGADA.equals(dto.getEstado())) {
+        if (ESTADO_PAGADA.equals(estadoInicial)) {
             int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
-            clienteService.agregarPuntos(cliente.getIdCliente(), puntos);
+            if (puntos > 0) {
+                clienteService.agregarPuntos(cliente.getIdCliente(), puntos);
+            }
             venta.setPuntosOtorgados(true);
         }
 
         Venta ventaGuardada = ventaRepository.save(venta);
         return toDTO(ventaGuardada);
+    }
+
+    private Map<Long, Integer> consolidarCantidades(List<DetalleVentaRequestDTO> lineas) {
+        Map<Long, Integer> cantidades = new LinkedHashMap<>();
+        for (DetalleVentaRequestDTO linea : lineas) {
+            if (linea == null || linea.getIdProducto() == null) {
+                throw new ResourceNotFoundException("Producto no encontrado en el detalle de la venta");
+            }
+            cantidades.merge(linea.getIdProducto(), linea.getCantidad(), Integer::sum);
+        }
+        return cantidades;
     }
 
     @Override
@@ -289,11 +331,53 @@ public class VentaService implements IVentaService {
             throw new VentaCanceladaException("No se puede modificar una venta cancelada");
         }
 
+        // Una venta pagada, entregada, rechazada, reembolsada o en contracargo
+        // ya tiene un cobro y un historial contable: no se puede reescribir su
+        // método de pago, descuento ni total desde el backoffice.
+        if (!ESTADO_PENDIENTE.equals(existente.getEstado())) {
+            throw new EstadoInvalidoException(
+                    "Solo se pueden modificar ventas Pendientes. Estado actual: " + existente.getEstado());
+        }
+
         existente.setMetodoPago(dto.getMetodoPago());
         double descuento = dto.getDescuento() != null ? dto.getDescuento() : 0.0;
+        double subtotal = existente.getSubtotal() != null ? existente.getSubtotal() : 0.0;
+        // El descuento de backoffice se acota para no generar totales negativos.
+        descuento = Math.max(0.0, Math.min(descuento, subtotal));
         existente.setDescuento(descuento);
-        existente.setTotal(existente.getSubtotal() - descuento);
+        existente.setTotal(subtotal - descuento);
         return toDTO(ventaRepository.save(existente));
+    }
+
+    /**
+     * Cancela ventas Pendientes que quedaron abandonadas y libera el stock
+     * reservado al crearlas. Sin esto, un cliente podría bloquear todo el
+     * inventario creando órdenes de pago que nunca completa.
+     *
+     * @return cantidad de ventas canceladas
+     */
+    @Transactional
+    public int cancelarPendientesExpiradas(int minutos) {
+        if (minutos <= 0) {
+            return 0;
+        }
+        LocalDateTime limite = LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires"))
+                .minusMinutes(minutos);
+        List<Venta> pendientes = ventaRepository.findPendientesAnterioresA(limite);
+        int canceladas = 0;
+        for (Venta venta : pendientes) {
+            try {
+                cambiarEstado(venta.getIdVenta(), ESTADO_CANCELADA);
+                canceladas++;
+            } catch (RuntimeException ex) {
+                log.warn("No se pudo cancelar la venta pendiente {}: {}",
+                        venta.getIdVenta(), ex.getMessage());
+            }
+        }
+        if (canceladas > 0) {
+            log.info("🧹 Se cancelaron {} ventas Pendientes expiradas y se liberó su stock", canceladas);
+        }
+        return canceladas;
     }
 
 
@@ -379,7 +463,9 @@ public class VentaService implements IVentaService {
         if (!ESTADOS_VALIDOS.contains(nuevoEstado)) {
             throw new EstadoInvalidoException("Estado inválido. Los estados válidos son: " + ESTADOS_VALIDOS);
         }
-        Venta venta = ventaRepository.findById(id)
+        // Bloqueo pesimista: serializa cambios de estado concurrentes sobre la
+        // misma venta para que stock/puntos no se apliquen dos veces.
+        Venta venta = ventaRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException(VENTA_NO_ENCONTRADA + id));
 
         if (esEstadoTerminal(venta.getEstado())) {
@@ -405,7 +491,10 @@ public class VentaService implements IVentaService {
     public VentaResponseDTO aplicarResultadoPago(Long idVenta, Long paymentId,
                                                  String mpStatus, String mpStatusDetail,
                                                  BigDecimal montoConfirmado) {
-        Venta venta = ventaRepository.findById(idVenta)
+        // Bloqueo pesimista + verificación idempotente: un webhook duplicado o
+        // concurrente espera a que termine el primero y luego no vuelve a sumar
+        // puntos ni a mover stock.
+        Venta venta = ventaRepository.findByIdForUpdate(idVenta)
                 .orElseThrow(() -> new ResourceNotFoundException(VENTA_NO_ENCONTRADA + idVenta));
 
         // Evita que un pago distinto modifique una venta ya vinculada.
@@ -432,6 +521,12 @@ public class VentaService implements IVentaService {
             }
             if (esEstadoTerminal(venta.getEstado())) {
                 // Un pago aprobado no debe revivir ventas rechazadas, reembolsadas o canceladas.
+                // Si Mercado Pago cobró igual, debe reembolsarse manualmente: no se
+                // descarta en silencio, se marca y se alerta en el log.
+                venta.setMpStatusDetail("APPROVED_ON_TERMINAL_SALE_REFUND_REQUIRED");
+                log.error("Pago {} aprobado para la venta {} en estado terminal '{}': "
+                                + "requiere reembolso manual y revisión de stock",
+                        paymentId, idVenta, venta.getEstado());
                 return toDTO(ventaRepository.save(venta));
             }
         }
@@ -470,10 +565,20 @@ public class VentaService implements IVentaService {
             venta.setStockRestaurado(true);
         }
 
+        // Ventas históricas huérfanas pueden no tener cliente. No se deben
+        // otorgar ni restar puntos en ese caso, y nunca debe lanzarse un NPE.
+        Cliente clienteVenta = venta.getCliente();
+
         if (ESTADO_PAGADA.equals(nuevoEstado) && !venta.isPuntosOtorgados()) {
-            int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
-            clienteService.agregarPuntos(venta.getCliente().getIdCliente(), puntos);
-            venta.setPuntosOtorgados(true);
+            if (clienteVenta == null) {
+                log.warn("Venta {} sin cliente asociado: no se otorgan puntos.", venta.getIdVenta());
+            } else {
+                int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
+                if (puntos > 0) {
+                    clienteService.agregarPuntos(clienteVenta.getIdCliente(), puntos);
+                }
+                venta.setPuntosOtorgados(true);
+            }
         }
 
         // Compatibilidad con ventas históricas: si el estado anterior era pagado,
@@ -482,8 +587,14 @@ public class VentaService implements IVentaService {
                 || ESTADO_PAGADA.equals(estadoAnterior)
                 || "Entregada".equals(estadoAnterior);
         if (ESTADOS_QUE_LIBERAN_STOCK.contains(nuevoEstado) && puntosVigentes) {
-            int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
-            clienteService.restarPuntos(venta.getCliente().getIdCliente(), puntos);
+            if (clienteVenta == null) {
+                log.warn("Venta {} sin cliente asociado: no se restan puntos.", venta.getIdVenta());
+            } else {
+                int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
+                if (puntos > 0) {
+                    clienteService.restarPuntos(clienteVenta.getIdCliente(), puntos);
+                }
+            }
             venta.setPuntosOtorgados(false);
         }
     }

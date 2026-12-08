@@ -2,6 +2,7 @@ package com.adrian.sintaxis.model;
 
 import org.springframework.test.context.ActiveProfiles;
 
+import jakarta.persistence.Column;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -69,5 +70,26 @@ class VentaTest {
         assertThat(venta.getDetalles()).hasSize(2);
         assertThat(venta.getDetalles().get(0).getCantidad()).isEqualTo(2);
         assertThat(venta.getDetalles().get(1).getCantidad()).isEqualTo(1);
+    }
+
+    @Test
+    void flagsDeIdempotenciaTienenDefaultSeguroParaFilasHistoricas() throws Exception {
+        Venta nueva = new Venta();
+
+        // Inicialización Java: las ventas nuevas nunca quedan en null.
+        assertThat(nueva.isPuntosOtorgados()).isFalse();
+        assertThat(nueva.isStockRestaurado()).isFalse();
+
+        // DDL seguro para PostgreSQL con ddl-auto=update sobre una tabla poblada:
+        // la columna se agrega con DEFAULT false en lugar de NOT NULL sin default.
+        assertThat(columnDefinition("puntosOtorgados")).contains("default false");
+        assertThat(columnDefinition("stockRestaurado")).contains("default false");
+    }
+
+    private String columnDefinition(String campo) throws Exception {
+        Column columna = Venta.class.getDeclaredField(campo).getAnnotation(Column.class);
+        assertThat(columna).isNotNull();
+        assertThat(columna.nullable()).isFalse();
+        return columna.columnDefinition().toLowerCase();
     }
 }

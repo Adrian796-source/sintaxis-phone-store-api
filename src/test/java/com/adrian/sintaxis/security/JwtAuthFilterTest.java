@@ -127,7 +127,7 @@ class JwtAuthFilterTest {
     }
 
     @Test
-    void doFilterInternal_ShouldNotAuthenticate_WhenTokenIsInvalid() throws Exception {
+    void doFilterInternal_ShouldReturn401_WhenTokenIsNotValid() throws Exception {
         // ✅ Configurar requestURI
         when(request.getRequestURI()).thenReturn("/api/test");
         when(request.getHeader("Authorization")).thenReturn("Bearer " + validToken);
@@ -136,10 +136,14 @@ class JwtAuthFilterTest {
         when(userDetailsService.loadUserByUsername(email)).thenReturn(userDetails);
         when(jwtService.esTokenValido(validToken, userDetails)).thenReturn(false);
 
+        StringWriter stringWriter = new StringWriter();
+        when(response.getWriter()).thenReturn(new PrintWriter(stringWriter));
+
         jwtAuthFilter.doFilterInternal(request, response, filterChain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
-        verify(filterChain).doFilter(request, response);
+        verify(response).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        verify(filterChain, never()).doFilter(request, response);
     }
 
     @Test

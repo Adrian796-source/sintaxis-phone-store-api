@@ -384,6 +384,8 @@ class ClienteControllerTest {
         perfilDTO.setApellido("Perez");
         perfilDTO.setEmail("juan@test.com");
         perfilDTO.setPuntosAcumulados(50);
+        perfilDTO.setPuntosParaVip(100);
+        perfilDTO.setPesosPorPunto(10.0);
         perfilDTO.setEsVip(false);
 
         when(clienteService.obtenerPerfilConHistorial("juan@test.com")).thenReturn(perfilDTO);
@@ -391,6 +393,8 @@ class ClienteControllerTest {
         mockMvc.perform(get("/api/clientes/mi-perfil"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idCliente").value(1L))
-                .andExpect(jsonPath("$.email").value("juan@test.com"));
+                .andExpect(jsonPath("$.email").value("juan@test.com"))
+                .andExpect(jsonPath("$.puntosParaVip").value(100))
+                .andExpect(jsonPath("$.pesosPorPunto").value(10.0));
     }
 }

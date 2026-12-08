@@ -57,8 +57,8 @@ class TokenBlacklistServiceTest {
 
         String token = generateToken("juan@test.com");
 
-        // ✅ Agregar el token directamente a la blacklist (sin validar firma)
-        blacklistMap.put(token, new Date(System.currentTimeMillis() + EXPIRATION));
+        // ✅ Debe validar la firma real y agregar el token (antes se saltaba la firma)
+        tokenBlacklistService.addToBlacklist(token);
 
         boolean isBlacklisted = tokenBlacklistService.isBlacklisted(token);
         assertThat(isBlacklisted).isTrue();

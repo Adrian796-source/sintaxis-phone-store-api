@@ -38,6 +38,12 @@ public class PerfilConHistorialDTO {
     @Schema(description = "Puntos acumulados por el cliente", example = "0")
     private int puntosAcumulados;
 
+    @Schema(description = "Puntos necesarios para alcanzar el nivel VIP", example = "100")
+    private int puntosParaVip;
+
+    @Schema(description = "Pesos necesarios para acumular un punto", example = "10.0")
+    private double pesosPorPunto;
+
     @Schema(description = "Fecha de registro del cliente", example = "2026-07-11T19:30:00")
     private LocalDateTime fechaRegistro;
 

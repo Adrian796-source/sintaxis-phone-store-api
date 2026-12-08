@@ -4,9 +4,7 @@ import com.adrian.sintaxis.dto.ProductoResponseDTO;
 import com.adrian.sintaxis.model.Producto;
 import com.adrian.sintaxis.repository.ProductoRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -15,25 +13,17 @@ import org.springframework.web.multipart.MultipartFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.adrian.sintaxis.exception.*;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class ProductoService implements IProductoService {
 
     private final ProductoRepository productoRepository;
+    private final ImagenStorageService imagenStorageService;
 
     private static final Logger log = LoggerFactory.getLogger(ProductoService.class);
-
-    //####### Aca agrego anotation para traer las imagenes
-    @Value("${upload.path:uploads/}")
-    private String uploadPath;
 
     // Método de conversión Producto -> ProductoResponseDTO
     private ProductoResponseDTO toDTO(Producto producto) {
@@ -107,68 +97,12 @@ public class ProductoService implements IProductoService {
     //####### Aca agrego un metodo para traer las imagenes
     @Override
     public String guardarImagen(MultipartFile imagen) {
-        try {
-            if (imagen == null || imagen.isEmpty()) {
-                return null;
-            }
-
-            // Validar que sea una imagen
-            String contentType = imagen.getContentType();
-            if (contentType == null || !contentType.startsWith("image/")) {
-                throw new TipoArchivoInvalidoException("El archivo debe ser una imagen");
-            }
-
-            // Generar nombre único
-            String nombreOriginal = imagen.getOriginalFilename();
-            String extension = "";
-            if (nombreOriginal != null && nombreOriginal.contains(".")) {
-                extension = nombreOriginal.substring(nombreOriginal.lastIndexOf("."));
-            }
-
-            String nombreArchivo = UUID.randomUUID().toString() + "_" +
-                    System.currentTimeMillis() + extension;
-
-            // Crear ruta completa
-            Path rutaCompleta = Paths.get(uploadPath, nombreArchivo);
-
-            // Crear directorios si no existen
-            Files.createDirectories(rutaCompleta.getParent());
-
-            // Guardar archivo
-            Files.write(rutaCompleta, imagen.getBytes());
-
-            // Devolver URL para acceder a la imagen
-            return "/api/imagenes/" + nombreArchivo;
-
-        } catch (IOException e) {
-            throw new ImagenStorageException("Error al guardar la imagen: " + e.getMessage(), e);
-        }
+        return imagenStorageService.guardarImagen(imagen);
     }
 
-    // 📸 OBTENER IMAGEN - CORREGIDO (devuelve ResponseEntity<Resource>)
+    // 📸 OBTENER IMAGEN - validación y cabeceras seguras en ImagenStorageService
     @Override
     public ResponseEntity<Resource> obtenerImagen(String nombreArchivo) {
-        try {
-            Path ruta = Paths.get(uploadPath, nombreArchivo);
-
-            // Verificar si el archivo existe
-            if (!Files.exists(ruta)) {
-                return ResponseEntity.notFound().build();
-            }
-
-            // Crear recurso
-            Resource recurso = new UrlResource(ruta.toUri());
-
-            if (recurso.exists() && recurso.isReadable()) {
-                // ✅ CORRECTO: Devolver la imagen
-                return ResponseEntity.ok(recurso);
-            } else {
-                return ResponseEntity.notFound().build();
-            }
-        } catch (Exception e) {
-            log.error("Error al obtener la imagen: {}", e.getMessage());
-            return ResponseEntity.internalServerError().build();
-        }
-
+        return imagenStorageService.obtenerImagen(nombreArchivo);
     }
 }

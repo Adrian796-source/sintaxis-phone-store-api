@@ -1,7 +1,30 @@
-// --- Formateadores de Inputs de Pago (CBU, etc.) ---
-function formatearCbu(input) {
-    let valor = input.value.replace(/\D/g, '').substring(0, 22);
-    input.value = valor;
+// --- Resumen económico previo a la confirmación (incluye descuento VIP) ---
+function construirResumenPagoHtml() {
+    if (typeof calcularResumenCarrito !== 'function' || typeof carrito === 'undefined' || !Array.isArray(carrito)) {
+        return '';
+    }
+    const vip = typeof esClienteVip === 'function' && esClienteVip();
+    const resumen = calcularResumenCarrito(carrito, vip);
+    if (!resumen.items) return '';
+
+    return `
+        <div style="background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 0.85rem 1rem; margin-bottom: 1.25rem; font-size: 0.82rem;">
+            <div style="display: flex; justify-content: space-between; gap: 1rem; color: var(--text-secondary);">
+                <span>Subtotal (${resumen.items} ${resumen.items === 1 ? 'artículo' : 'artículos'})</span>
+                <span style="font-family: 'JetBrains Mono', monospace; color: var(--text-main);">${formatearMoneda(resumen.subtotal)}</span>
+            </div>
+            ${vip ? `
+                <div style="display: flex; justify-content: space-between; gap: 1rem; color: var(--success-emerald); margin-top: 0.3rem;">
+                    <span>👑 Descuento VIP (10%)</span>
+                    <span style="font-family: 'JetBrains Mono', monospace; font-weight: 600;">-${formatearMoneda(resumen.descuento)}</span>
+                </div>
+            ` : ''}
+            <div style="display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px solid var(--border-color); font-weight: 700; color: var(--text-main);">
+                <span>Total</span>
+                <span style="font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">${formatearMoneda(resumen.total)}</span>
+            </div>
+        </div>
+    `;
 }
 
 // --- Modal de Pago Interactivo (Estilo Kyū) ---
@@ -37,9 +60,10 @@ function mostrarModalPago() {
                 </h3>
                 <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="cerrarModalPago()">✕</button>
             </div>
-            <p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 1.5rem;">
+            <p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 1.25rem;">
                 Elige cómo deseas abonar tu pedido en Sintaxis Store. Todas las transacciones son seguras.
             </p>
+            ${construirResumenPagoHtml()}
             <div style="display: flex; flex-direction: column; gap: 0.85rem;">
                 <button class="btn btn-secondary pay-method-btn" onclick="seleccionarMetodoPago('EFECTIVO')" style="justify-content: flex-start; padding: 1rem; border-color: var(--border-color); background: var(--bg-canvas);">
                     <span style="font-size: 1.25rem; margin-right: 0.75rem;">💵</span>
@@ -118,13 +142,38 @@ function mostrarModalDetallePago(metodo) {
         const esCredito = metodo.includes('CREDITO');
         tituloMetodo = esCredito ? 'Tarjeta de Crédito' : (esDebito ? 'Tarjeta de Débito' : 'Tarjeta Bancaria');
         iconoMetodo = '💳';
-        descripcionMetodo = 'Vas a ser redirigido al checkout seguro de Mercado Pago para ingresar los datos de tu tarjeta.';
+        descripcionMetodo = 'Completa el formulario de simulación y luego continúa al checkout seguro de Mercado Pago.';
         formularioHtml = `
-            <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56,189,248,0.35); padding: 1rem; border-radius: var(--radius); margin-bottom: 1rem; font-size: 0.85rem; color: var(--text-main);">
-                🔒 Mercado Pago procesa el pago de forma segura. Sintaxis Store nunca recibe ni almacena los datos de tu tarjeta.
+            <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4); padding: 0.85rem 1rem; border-radius: var(--radius); margin-bottom: 1rem; font-size: 0.8rem; color: #FBBF24; line-height: 1.45;">
+                🔒 <strong>No ingreses datos de tarjeta en esta tienda.</strong> El número, vencimiento, CVV y titular se completan únicamente en el checkout seguro de Mercado Pago. Esta tienda nunca los recibe ni los almacena.
             </div>
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.85rem;">
-                Podrás elegir cuotas, banco y franquicia (Visa, Mastercard, Amex, etc.) dentro del checkout de Mercado Pago.
+            <div style="margin-bottom: 0.85rem;">
+                <label style="display: block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.3rem;">Entidad / Tipo de Tarjeta</label>
+                <select id="payCardBrand" autocomplete="off" style="width: 100%; padding: 0.75rem; background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); color: var(--text-main); font-size: 0.875rem;">
+                    <option value="VISA">Visa</option>
+                    <option value="MASTERCARD">Mastercard</option>
+                    <option value="AMERICAN_EXPRESS">American Express</option>
+                    <option value="CABAL">Cabal</option>
+                    <option value="NARANJA">Naranja</option>
+                    <option value="MAESTRO">Maestro</option>
+                    <option value="OTRA">Otra Entidad</option>
+                </select>
+            </div>
+            ${esCredito ? `
+            <div style="margin-bottom: 0.85rem;">
+                <label style="display: block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.3rem;">Cuotas</label>
+                <select id="payCardInstallments" autocomplete="off" style="width: 100%; padding: 0.75rem; background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); color: var(--text-main); font-size: 0.875rem;">
+                    <option value="1">1 pago sin interés ($)</option>
+                    <option value="3">3 cuotas sin interés</option>
+                    <option value="6">6 cuotas fijas</option>
+                    <option value="9">9 cuotas fijas</option>
+                    <option value="12">12 cuotas (con interés)</option>
+                    <option value="18">18 cuotas Plan Ahora (con interés)</option>
+                    <option value="24">24 cuotas especiales (con interés)</option>
+                </select>
+            </div>` : ''}
+            <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56,189,248,0.35); padding: 1rem; border-radius: var(--radius); margin-bottom: 0.85rem; font-size: 0.8rem; color: var(--text-main); line-height: 1.5;">
+                🔒 Al confirmar se abrirá el checkout seguro de Mercado Pago. La franquicia, cuotas y datos reales se eligen únicamente dentro de Mercado Pago.
             </div>
         `;
     } else if (metodo.includes('TRANSFERENCIA')) {
@@ -133,17 +182,10 @@ function mostrarModalDetallePago(metodo) {
         descripcionMetodo = 'Realiza la transferencia desde cualquier banco o billetera virtual hacia nuestras cuentas oficiales.';
         formularioHtml = `
             <div style="background: var(--bg-canvas); border: 1px dashed var(--primary); padding: 1rem; border-radius: var(--radius); margin-bottom: 1rem; font-size: 0.85rem; color: var(--text-main);">
-                <div style="margin-bottom: 0.4rem;"><strong>CBU / CVU Destino:</strong> 0000003100012345678901</div>
-                <div style="margin-bottom: 0.4rem;"><strong>Alias Destino:</strong> sintaxis.store.banco</div>
-                <div style="margin-bottom: 0.4rem;"><strong>Titular:</strong> Sintaxis Phone Store S.A.</div>
+                🏦 Los datos bancarios oficiales (CBU/CVU, alias y titular) se confirman con la tienda al generar la orden. No transferas a cuentas que no hayas verificado por un canal oficial.
             </div>
-            <div style="margin-bottom: 0.85rem;">
-                <label style="display: block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.3rem;">Tu CBU / CVU de Origen (Opcional)</label>
-                <input type="text" id="payOrigenCbu" placeholder="0000000000000000000000" maxlength="22" oninput="formatearCbu(this)" style="width: 100%; padding: 0.75rem; background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); color: var(--text-main); font-size: 0.875rem;" />
-            </div>
-            <div style="margin-bottom: 0.85rem;">
-                <label style="display: block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.3rem;">Alias de tu cuenta (Opcional)</label>
-                <input type="text" id="payOrigenAlias" placeholder="ej. mi.cuenta.banco" style="width: 100%; padding: 0.75rem; background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); color: var(--text-main); font-size: 0.875rem;" />
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.85rem;">
+                La venta quedará Pendiente hasta que el pago sea acreditado y confirmado por el backoffice.
             </div>
         `;
     } else if (metodo.includes('QR')) {
@@ -197,6 +239,7 @@ function mostrarModalDetallePago(metodo) {
             <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.25rem;">
                 ${descripcionMetodo}
             </p>
+            ${construirResumenPagoHtml()}
             <form id="formDetallePago" onsubmit="confirmarPagoConDatos(event, '${metodo}')" style="display: flex; flex-direction: column; gap: 0.85rem;">
                 ${formularioHtml}
                 <div style="display: flex; gap: 0.75rem; margin-top: 0.75rem;">

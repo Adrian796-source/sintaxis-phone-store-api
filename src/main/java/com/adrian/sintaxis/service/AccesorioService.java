@@ -18,15 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.ZoneId;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +31,7 @@ public class AccesorioService implements IAccesorioService {
     private static final String ACCESORIO_NO_ENCONTRADO = "Accesorio no encontrado con id: ";
     private final AccesorioRepository accesorioRepository;
     private final SubcategoriaRepository subcategoriaRepository;
+    private final ImagenStorageService imagenStorageService;
 
     private AccesorioResponseDTO toDTO(Accesorio accesorio) {
         AccesorioResponseDTO dto = new AccesorioResponseDTO();
@@ -114,29 +110,7 @@ public class AccesorioService implements IAccesorioService {
 
     // ✅ Método auxiliar para guardar imagen
     private String guardarImagen(MultipartFile imagen) {
-        try {
-            if (imagen == null || imagen.isEmpty()) {
-                return null;
-            }
-
-            String nombreOriginal = imagen.getOriginalFilename();
-            String extension = "";
-            if (nombreOriginal != null && nombreOriginal.contains(".")) {
-                extension = nombreOriginal.substring(nombreOriginal.lastIndexOf("."));
-            }
-
-            String nombreArchivo = UUID.randomUUID().toString() + "_" +
-                    System.currentTimeMillis() + extension;
-
-            Path rutaCompleta = Paths.get("uploads/", nombreArchivo);
-            Files.createDirectories(rutaCompleta.getParent());
-            Files.write(rutaCompleta, imagen.getBytes());
-
-            return "/api/imagenes/" + nombreArchivo;
-
-        } catch (IOException e) {
-            throw new ImagenStorageException("Error al guardar la imagen: " + e.getMessage(), e);
-        }
+        return imagenStorageService.guardarImagen(imagen);
     }
 
 

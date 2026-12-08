@@ -227,16 +227,24 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_ShouldNotCreateClient_WhenRolIsAdminOrEmpleado() {
+    void register_ShouldIgnoreClientSuppliedAdminRoleAndCreateCliente() {
         registerRequestDTO.setRol("ADMIN");
         registerRequestDTO.setEmail("admin@sintaxis.com");
 
         when(usuarioRepository.existsByEmail("admin@sintaxis.com")).thenReturn(false);
+        when(clienteRepository.existsByEmailIgnoreCase("admin@sintaxis.com")).thenReturn(false);
         when(passwordEncoder.encode("password123")).thenReturn("encodedPassword");
-
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> {
+            Cliente clienteGuardado = invocation.getArgument(0);
+            clienteGuardado.setIdCliente(2L);
+            return clienteGuardado;
+        });
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> {
             Usuario usuarioGuardado = invocation.getArgument(0);
             usuarioGuardado.setIdUsuario(2L);
+            if (usuarioGuardado.getCliente() != null) {
+                usuarioGuardado.getCliente().setIdCliente(2L);
+            }
             return usuarioGuardado;
         });
 
@@ -246,26 +254,42 @@ class AuthServiceTest {
         AuthResponseDTO result = authService.register(registerRequestDTO);
 
         assertThat(result).isNotNull();
-        assertThat(result.getToken()).isEqualTo("jwt-token-admin");
-        assertThat(result.getEmail()).isEqualTo("admin@sintaxis.com");
-        assertThat(result.getRol()).isEqualTo("ADMIN");
-        assertThat(result.getIdCliente()).isNull();
-
-        verify(usuarioRepository).existsByEmail("admin@sintaxis.com");
-        verify(clienteRepository, never()).save(any(Cliente.class));
+        assertThat(result.getRol()).isEqualTo("CLIENTE");
+        assertThat(result.getIdCliente()).isEqualTo(2L);
+        verify(clienteRepository).save(any(Cliente.class));
         verify(usuarioRepository).save(any(Usuario.class));
-        verify(jwtService).generarToken(any(UserDetails.class));
     }
 
     @Test
-    void register_ShouldThrowException_WhenRolInvalid() {
+    void crearUsuarioAdmin_ShouldThrowException_WhenRolInvalid() {
         registerRequestDTO.setRol("INVALIDO");
 
-        assertThatThrownBy(() -> authService.register(registerRequestDTO))
+        assertThatThrownBy(() -> authService.crearUsuarioAdmin(registerRequestDTO))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("Rol inválido");
 
         verify(usuarioRepository, never()).save(any(Usuario.class));
+        verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
+    void crearUsuarioAdmin_ShouldCreateStaffWithRequestedRole() {
+        registerRequestDTO.setRol("ADMIN");
+        registerRequestDTO.setEmail("staff@sintaxis.com");
+
+        when(usuarioRepository.existsByEmail("staff@sintaxis.com")).thenReturn(false);
+        when(clienteRepository.existsByEmailIgnoreCase("staff@sintaxis.com")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("encodedPassword");
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> {
+            Usuario usuarioGuardado = invocation.getArgument(0);
+            usuarioGuardado.setIdUsuario(5L);
+            return usuarioGuardado;
+        });
+
+        UsuarioResponseDTO result = authService.crearUsuarioAdmin(registerRequestDTO);
+
+        assertThat(result.getIdUsuario()).isEqualTo(5L);
+        assertThat(result.getRol()).isEqualTo("ADMIN");
         verify(clienteRepository, never()).save(any(Cliente.class));
     }
 
@@ -331,53 +355,34 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_ShouldAssociateExistingClient_WhenIdClienteProvided() {
-        registerRequestDTO.setIdCliente(1L);
+    void register_ShouldIgnoreIdClienteAndNeverReuseAnExistingProfile() {
+        registerRequestDTO.setIdCliente(99L);
+        cliente.setUsuario(usuario);
 
         when(usuarioRepository.existsByEmail("juan@test.com")).thenReturn(false);
-        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(clienteRepository.existsByEmailIgnoreCase("juan@test.com")).thenReturn(false);
         when(passwordEncoder.encode("password123")).thenReturn("encodedPassword");
-        when(usuarioRepository.save(any(Usuario.class))).thenReturn(usuario);
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> {
+            Cliente clienteGuardado = invocation.getArgument(0);
+            clienteGuardado.setIdCliente(7L);
+            return clienteGuardado;
+        });
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> {
+            Usuario usuarioGuardado = invocation.getArgument(0);
+            usuarioGuardado.setIdUsuario(7L);
+            return usuarioGuardado;
+        });
         when(userDetailsService.loadUserByUsername("juan@test.com")).thenReturn(userDetails);
         when(jwtService.generarToken(userDetails)).thenReturn("jwt-token-mock");
 
         AuthResponseDTO result = authService.register(registerRequestDTO);
 
         assertThat(result).isNotNull();
-        assertThat(result.getIdCliente()).isEqualTo(1L);
-
-        verify(clienteRepository).findById(1L);
-        verify(clienteRepository, never()).save(any(Cliente.class));
+        assertThat(result.getIdCliente()).isEqualTo(7L);
+        // El idCliente del navegador no se consulta ni se reutiliza.
+        verify(clienteRepository, never()).findById(anyLong());
+        verify(clienteRepository).save(any(Cliente.class));
         verify(usuarioRepository).save(any(Usuario.class));
-    }
-
-    @Test
-    void register_ShouldThrowException_WhenClienteNotFound() {
-        registerRequestDTO.setIdCliente(99L);
-
-        when(usuarioRepository.existsByEmail("juan@test.com")).thenReturn(false);
-        when(clienteRepository.findById(99L)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> authService.register(registerRequestDTO))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("Cliente no encontrado con id: 99");
-
-        verify(usuarioRepository, never()).save(any(Usuario.class));
-    }
-
-    @Test
-    void register_ShouldThrowException_WhenClienteHasUsuario() {
-        registerRequestDTO.setIdCliente(1L);
-        cliente.setUsuario(usuario);
-
-        when(usuarioRepository.existsByEmail("juan@test.com")).thenReturn(false);
-        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
-
-        assertThatThrownBy(() -> authService.register(registerRequestDTO))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("El cliente ya está asociado a un usuario");
-
-        verify(usuarioRepository, never()).save(any(Usuario.class));
     }
 
     // ==================== TESTS LOGOUT ====================
@@ -418,15 +423,14 @@ class AuthServiceTest {
     }
 
     @Test
-    void logout_ShouldReturnError_WhenTokenBlacklistFails() {
+    void logout_ShouldThrowException_WhenTokenBlacklistFails() {
         String authHeader = "Bearer invalid-token";
         doThrow(new RuntimeException("Blacklist error")).when(tokenBlacklistService).addToBlacklist("invalid-token");
 
-        LogoutResponseDTO result = authService.logout(authHeader);
-
-        assertThat(result).isNotNull();
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getMensaje()).contains("Error al cerrar sesión");
+        // Un logout que no pudo revocar el token no puede responder 200.
+        assertThatThrownBy(() -> authService.logout(authHeader))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("Blacklist error");
 
         verify(tokenBlacklistService).addToBlacklist("invalid-token");
     }

@@ -26,6 +26,10 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                     return new User(
                             usuario.getEmail(),
                             usuario.getPassword(),
+                            usuario.isActivo(),
+                            true,
+                            true,
+                            true,
                             List.of(new SimpleGrantedAuthority(authorityName))
                     );
                 })

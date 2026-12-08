@@ -34,6 +34,8 @@ services:
     environment:
       ## sobrescribir variables si es necesario, o docker  aquí
       DB_HOST: postgres
+      # En producción: SPRING_PROFILES_ACTIVE=prod y MP_SIMULATION_ENABLED=false
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
 
 volumes:
   postgres_data:

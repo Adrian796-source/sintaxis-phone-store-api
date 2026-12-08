@@ -59,6 +59,9 @@ public class VentaResponseDTO {
     @Schema(description = "Apellido del cliente", example = "Pérez")
     private String apellidoCliente;
 
+    @Schema(description = "Email del cliente", example = "juan.perez@email.com")
+    private String emailCliente;
+
     @Schema(description = "Lista de detalles de los productos vendidos")
     private List<DetalleVentaResponseDTO> detalles;
 }

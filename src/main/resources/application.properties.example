@@ -3,6 +3,9 @@ spring.application.name=sintaxis
 # ===== SERVIDOR =====
 server.port=8080
 
+# Perfil por defecto para desarrollo local. En producción usar SPRING_PROFILES_ACTIVE=prod.
+spring.profiles.default=dev
+
 # ===== BASE DE DATOS =====
 spring.datasource.url=jdbc:postgresql://localhost:5432/${TU_BASE_DE_DATOS_AQUI}
 spring.datasource.driver-class-name=org.postgresql.Driver
@@ -34,6 +37,8 @@ jwt.blacklist.cleanup-interval=3600000
 # ===== MERCADO PAGO =====
 # Sandbox: MP_ACCESS_TOKEN=TEST-... | Producción: MP_ACCESS_TOKEN=APP_USR-...
 mercadopago.access.token=${MP_ACCESS_TOKEN:}
+# Solo desarrollo local sin credenciales. Nunca true en producción.
+mercadopago.simulation.enabled=${MP_SIMULATION_ENABLED:false}
 mercadopago.public.key=${MP_PUBLIC_KEY:}
 mercadopago.webhook.secret=${MP_WEBHOOK_SECRET:}
 mercadopago.notification.url=${MP_NOTIFICATION_URL:http://localhost:8080/api/webhooks/mercadopago}
@@ -45,4 +50,4 @@ mercadopago.currency=${MP_CURRENCY:ARS}
 upload.path=uploads/
 spring.servlet.multipart.max-file-size=5MB
 spring.servlet.multipart.max-request-size=5MB
-spring.web.resources.static-locations=classpath:/static/,file:uploads/
+spring.web.resources.static-locations=classpath:/static/
