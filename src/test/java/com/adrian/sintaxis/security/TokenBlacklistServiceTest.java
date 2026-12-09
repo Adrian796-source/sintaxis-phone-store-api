@@ -32,7 +32,7 @@ class TokenBlacklistServiceTest {
     @InjectMocks
     private TokenBlacklistService tokenBlacklistService;
 
-    private static final String SECRET_KEY_STRING = "EstaEsUnaClaveSecretaMuyLargaYSuperSeguraParaJWT123456789";
+    private static final String SECRET_KEY_STRING = System.getenv().getOrDefault("JWT_TEST_SECRET", "clave-falsa-para-tests-123456789");
     private static final long EXPIRATION = 3600000L;
 
     private ConcurrentHashMap<String, Date> blacklistMap;

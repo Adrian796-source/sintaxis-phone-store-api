@@ -1,6 +1,7 @@
 package com.adrian.sintaxis.security;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -41,19 +42,19 @@ public class SecurityConfig {
     private final JwtAuthFilter jwtAuthFilter;
     private final UserDetailsServiceImpl userDetailsService;
 
+    @Value("${app.cors.allowed-origins:http://localhost:8080}")
+    private String allowedOrigins;
+
     // 🔴 CONFIGURACIÓN CORS CON MÁXIMA SEGURIDAD
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        // 🔴 SOLO ORÍGENES ESPECÍFICOS Y CONOCIDOS
-        configuration.setAllowedOrigins(Arrays.asList(
-                "http://localhost:8080",
-                "http://localhost:3000",      // React desarrollo
-                "http://localhost:5173",      // Vite desarrollo
-                "http://localhost:4200",      // Angular desarrollo
-                "https://sintaxis-phone-store-api.onrender.com"     // 🔴 DOMINIO DE PRODUCCIÓN
-        ));
+        // 🔴 SOLO ORÍGENES ESPECÍFICOS Y CONOCIDOS (configurables por entorno)
+        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList());
 
         // 🔴 SOLO MÉTODOS HTTP QUE REALMENTE USAS
         configuration.setAllowedMethods(Arrays.asList(

@@ -4,11 +4,10 @@ services:
     image: postgres:16-alpine
     container_name: sintaxis-db
     environment:
-      POSTGRES_USER: ${DB_USER}          # ← Lee desde .env
-      POSTGRES_PASSWORD: ${DB_PASSWORD}  # ← Lee desde .env
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: sintaxisdb
-    ports:
-      - "5433:5432"
+    # Sin `ports`: PostgreSQL solo es accesible desde la red interna de Docker.
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -16,13 +15,14 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   # ===== API =====
   app:
     build: .
     container_name: sintaxis-api
     env_file:
-      - .env                        # ← LEE TODAS LAS VARIABLES DEL .env
+      - .env                        # ← secretos y configuración (nunca en el compose)
     ports:
       - "8081:8080"
     depends_on:
@@ -30,12 +30,18 @@ services:
         condition: service_healthy
     restart: unless-stopped
     volumes:
+      # El host debe permitir escritura al UID 1000 del contenedor:
+      #   sudo chown -R 1000:1000 uploads
       - ./uploads:/app/uploads
     environment:
-      ## sobrescribir variables si es necesario, o docker  aquí
       DB_HOST: postgres
-      # En producción: SPRING_PROFILES_ACTIVE=prod y MP_SIMULATION_ENABLED=false
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      # Red interna de Docker sin TLS: el tráfico no sale del host.
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+      SPRING_PROFILES_ACTIVE: "prod"
+      MP_SIMULATION_ENABLED: "false"
+      # Primer arranque sobre una DB vacía: SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      # (una sola vez) y luego volver a validate.
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO:-validate}
 
 volumes:
   postgres_data:

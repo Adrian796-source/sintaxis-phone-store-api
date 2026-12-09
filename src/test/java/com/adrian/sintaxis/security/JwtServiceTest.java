@@ -23,7 +23,7 @@ class JwtServiceTest {
     private JwtService jwtService;
     private UserDetails userDetails;
 
-    private final String testSecret = "clave-falsa-para-tests=";
+    private final String testSecret = System.getenv().getOrDefault("JWT_SECRET", "clave-falsa-para-tests-123456789");
     private final Long testExpiration = (Long) 3600000L;  // ✅ Usar Long en lugar de long
 
     @BeforeEach

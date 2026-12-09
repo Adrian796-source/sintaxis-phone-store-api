@@ -3,16 +3,18 @@ spring.application.name=sintaxis
 # ===== SERVIDOR =====
 server.port=8080
 
-# Perfil por defecto para desarrollo local. En producción usar SPRING_PROFILES_ACTIVE=prod.
+# Perfil por defecto para desarrollo local. En producción definir
+# SPRING_PROFILES_ACTIVE=prod (docker-compose.yml ya lo fuerza).
 spring.profiles.default=dev
 
 # ===== BASE DE DATOS =====
-spring.datasource.url=jdbc:postgresql://localhost:5432/${TU_BASE_DE_DATOS_AQUI}
+spring.datasource.url=jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/sintaxisdb?sslmode=${DB_SSLMODE:require}
 spring.datasource.driver-class-name=org.postgresql.Driver
-spring.datasource.username=${TU_USUARIO_AQUI}
-spring.datasource.password=${TU_CONTRASENA_AQUI}
+spring.datasource.username=${DB_USER}
+spring.datasource.password=${DB_PASSWORD}
 
 # ===== HIBERNATE =====
+# En local se permite update; application-prod.properties fuerza validate.
 spring.jpa.hibernate.ddl-auto=update
 spring.jpa.show-sql=true
 spring.jpa.properties.hibernate.format_sql=true
@@ -26,13 +28,23 @@ spring.datasource.hikari.connection-timeout=20000
 # ===== JACKSON =====
 spring.jackson.time-zone=UTC
 
+# ===== CORS =====
+# Orígenes permitidos separados por coma. En producción usar solo el dominio real.
+app.cors.allowed-origins=${CORS_ALLOWED_ORIGINS:http://localhost:8080,http://localhost:3000,http://localhost:5173,http://localhost:4200,https://sintaxis-phone-store-api.onrender.com}
+
 # ===== JWT =====
-jwt.secret=${TU_SECRETO_AQUI}
+# Mínimo 32 bytes (256 bits). Generar con: openssl rand -base64 48
+jwt.secret=${JWT_SECRET}
 jwt.expiration=86400000
 
 # ===== JWT BLACKLIST =====
-jwt.blacklist.enabled=true
-jwt.blacklist.cleanup-interval=3600000
+jwt.blacklist.enabled=${JWT_BLACKLIST_ENABLED:true}
+jwt.blacklist.cleanup-interval=${JWT_BLACKLIST_CLEANUP:3600000}
+
+# ===== ADMIN INICIAL =====
+# Se usa una única vez para crear el primer ADMIN si no existe.
+admin.email=${ADMIN_EMAIL}
+admin.password=${ADMIN_PASSWORD}
 
 # ===== MERCADO PAGO =====
 # Sandbox: MP_ACCESS_TOKEN=TEST-... | Producción: MP_ACCESS_TOKEN=APP_USR-...
@@ -51,3 +63,8 @@ upload.path=uploads/
 spring.servlet.multipart.max-file-size=5MB
 spring.servlet.multipart.max-request-size=5MB
 spring.web.resources.static-locations=classpath:/static/
+
+# ===== EXPIRACIÓN DE VENTAS PENDIENTES =====
+ventas.pendientes.expiracion-minutos=${VENTAS_PENDIENTES_EXPIRACION_MINUTOS:1440}
+ventas.pendientes.chequeo-ms=${VENTAS_PENDIENTES_CHEQUEO_MS:300000}
+ventas.pendientes.chequeo-inicial-ms=${VENTAS_PENDIENTES_CHEQUEO_INICIAL_MS:60000}

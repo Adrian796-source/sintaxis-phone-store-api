@@ -84,3 +84,23 @@ Política de "No tocar": Si una funcionalidad existente (como el login, la creac
 3. **Concurrency & Idempotency:** Stock deductions and payment webhooks must use atomic database operations or pessimistic locking (`FOR UPDATE`) to prevent overselling and duplicate point/order processing.
 4. **No Hardcoded Secrets:** Credentials, JWT secrets, database URLs, and Mercado Pago tokens must exclusively come from environment variables.
 *
+
+### 🚨 PROHIBICIÓN ABSOLUTA DE DATOS SENSIBLES EN EL CÓDIGO (INNEGOCIABLE)
+
+1. **Cero secretos en el código:**
+   Bajo ninguna circunstancia se permite escribir contraseñas, tokens, claves JWT, credenciales de base de datos, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET` ni ningún otro dato sensible directamente en el código Java (`src/main/java/...`), en archivos de propiedades (`application.properties`, `application-test.properties`) ni en scripts de inicialización (`.sql`).
+
+2. **Uso obligatorio de variables de entorno:**
+   Todos los datos sensibles deben resolverse exclusivamente a través de variables de entorno. En Java se debe usar `System.getenv("NOMBRE_VARIABLE")` o `@Value("${NOMBRE_VARIABLE}")`. En Spring Boot se debe usar la sintaxis `${NOMBRE_VARIABLE}` en los archivos `.properties`.
+
+3. **Ubicación de los archivos de entorno:**
+   Los valores reales deben residir únicamente en los archivos `.env` (para desarrollo/producción) y `.env.test` (para pruebas). Estos archivos ya están protegidos por el `.gitignore` y **nunca** deben ser rastreados por Git.
+
+4. **Obligación al crear nuevos tests o funcionalidades:**
+   Cada vez que la IA cree una nueva funcionalidad, un nuevo test unitario o de integración, **debe** usar variables de entorno para cualquier credencial, token o secreto que necesite. Queda terminantemente prohibido usar valores "quemados" (hardcodeados) incluso si son datos "de prueba". Se debe usar siempre `System.getenv().getOrDefault("MI_VARIABLE", "valor-por-defecto-solo-para-tests")` o la sintaxis `${...}`.
+
+5. **Validación previa al commit:**
+   Antes de realizar cualquier commit, la IA debe ejecutar `git diff --cached` (o revisar los archivos modificados) y verificar que no se esté subiendo ningún secreto. Si detecta uno, debe detenerse, eliminar el secreto del código y moverlo a la variable de entorno correspondiente.
+
+6. **Sanción por incumplimiento:**
+   Si la IA no está segura de si un valor es sensible, **debe asumir que lo es** y tratarlo como variable de entorno. La ambigüedad no es excusa para filtrar datos.

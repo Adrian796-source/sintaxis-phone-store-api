@@ -1,6 +1,16 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Fix del Checkout Simulado Local (Perfil dev y Errores Transparentes)
+## Última Actualización: Eliminación de Secretos JWT Hardcodeados en Tests
+
+- [x] **`JwtServiceTest`:** `testSecret` ahora se resuelve con `System.getenv().getOrDefault("JWT_SECRET", "clave-falsa-para-tests-123456789")`; se eliminó la clave Base64 hardcodeada.
+- [x] **`TokenBlacklistServiceTest`:** `SECRET_KEY_STRING` ahora usa `System.getenv().getOrDefault("JWT_TEST_SECRET", "clave-falsa-para-tests-123456789")`; se eliminó la clave hardcodeada.
+- [x] **`application-test.properties`:** `jwt.secret=${JWT_SECRET:clave-falsa-para-tests-123456789}` reemplaza la clave en texto plano.
+- [x] **Auditoría de secretos:** `git grep` de las claves antiguas sin coincidencias; búsqueda de patrones reales (AWS, claves privadas, GitHub/Slack tokens, MP `APP_USR-`) sin hallazgos.
+- [x] **Gitleaks 8.30.1:** escaneo sobre 189 archivos rastreados de `src/main` + `src/test` (1.09 MB) → `no leaks found` (exit 0).
+- **Tests:** suite completa **517 tests, 0 failures, 0 errors, BUILD SUCCESS**; los tests JWT objetivo también pasan.
+- **Restricciones respetadas:** no se modificaron `.env` ni `.gitignore`; no se usó `--no-verify`.
+
+## Actualización Anterior: Fix del Checkout Simulado Local (Perfil dev y Errores Transparentes)
 
 - [x] **Causa raíz:** `SPRING_PROFILES_ACTIVE=dev` dentro de `.env` no activa perfiles al ejecutar localmente con `spring-dotenv` (se carga como property source, no como variable de entorno). El controlador `@Profile("dev")` no se registraba y `/api/pagos/simulado/**` devolvía 404, mostrando el fallback genérico.
 - [x] **Perfil local por defecto:** `application.properties` define `spring.profiles.default=dev`; en producción `SPRING_PROFILES_ACTIVE=prod` (variable de entorno) tiene prioridad y `ProductionSafetyValidator` sigue bloqueando `MP_SIMULATION_ENABLED=true`.
@@ -357,3 +367,11 @@
      - Defensa en profundidad: se agregó `@PreAuthorize("hasAnyRole('ADMIN','EMPLEADO')")` en `CelularController.reponerStock` y `AccesorioController.reponerStock`.
      - Tests de integración reales en `SecurityDataIntegrityIntegrationTest` con H2: CLIENTE recibe 403 (celulares y accesorios), ADMIN y EMPLEADO reponen stock correctamente, verificando que el stock no se modifica en los intentos denegados.
      - **Suite Verificada:** 517 tests pasando exitosamente (`mvn test`, perfil `test`, H2), 0 fallos y 0 errores.
+- [x] **Dockerización de Producción y Endurecimiento de Configuración:**
+     - `Dockerfile`: etapa final sobre `eclipse-temurin:17-jre-alpine`, usuario no-root `app` (UID/GID 1000), `/app/uploads` propio y escribible, `HEALTHCHECK` liviano con `wget` sobre `/`, y copia del JAR con `--chown`.
+     - `docker-compose.yml`: `SPRING_PROFILES_ACTIVE=prod` y `MP_SIMULATION_ENABLED=false` forzados, secretos vía `env_file: .env`, sin puerto público de PostgreSQL (solo red interna), bind mount `./uploads:/app/uploads` para UID 1000, y `SPRING_JPA_HIBERNATE_DDL_AUTO` configurable para el primer arranque.
+     - `application-prod.properties`: `ddl-auto=validate`, `show-sql=false`, Swagger/OpenAPI deshabilitado y `server.forward-headers-strategy=framework`.
+     - CORS configurable por `CORS_ALLOWED_ORIGINS` (`SecurityConfig` + `application.properties`), con default seguro y sin regresión para orígenes locales.
+     - `DB_SSLMODE` configurable para permitir TLS en DB externa o tráfico interno Docker sin TLS.
+     - Nuevo `.env.example` con todos los placeholders (JWT, MP, ADMIN, DB, CORS) y `.gitignore` ajustado para versionarlo sin exponer `.env`.
+     - Verificación: `docker compose config` OK, `docker build` OK (imagen `sintaxis-api:prod`), usuario `uid=1000(app)`, `/app/uploads` escribible, healthcheck configurado, y **517 tests pasando** (0 fallos, 0 errores).
