@@ -17,6 +17,10 @@ public class UsuarioUpdateDTO {
     @Schema(description = "Nombre del usuario", example = "Juan Carlos", requiredMode = Schema.RequiredMode.REQUIRED)
     private String nombre;
 
+    @Size(max = 50, message = "El apellido debe tener como máximo 50 caracteres")
+    @Schema(description = "Apellido del usuario", example = "Pérez")
+    private String apellido;
+
     @NotBlank(message = "El email es obligatorio")
     @Email(message = "El email no tiene un formato válido")
     @Schema(description = "Email del usuario", example = "juan.carlos@email.com", requiredMode = Schema.RequiredMode.REQUIRED)

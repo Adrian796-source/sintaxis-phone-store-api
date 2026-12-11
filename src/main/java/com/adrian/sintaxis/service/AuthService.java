@@ -14,10 +14,15 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -41,6 +46,12 @@ public class AuthService {
 
     // Constante para el mensaje de error de usuario no encontrado
     private static final String USUARIO_NO_ENCONTRADO = "Usuario no encontrado";
+    // Mensaje único para login: no distingue entre email inexistente y
+    // contraseña incorrecta, evitando la enumeración de cuentas.
+    private static final String CREDENCIALES_INVALIDAS = "Credenciales inválidas";
+    // El registro público jamás debe leer dto.getRol(). Este es el único rol
+    // permitido para un alta autoservicio.
+    private static final Rol ROL_REGISTRO_PUBLICO = Rol.CLIENTE;
     private static final int MAX_RESET_ATTEMPTS = 5;
     private static final long RESET_REQUEST_COOLDOWN_MS = 60_000L;
 
@@ -79,8 +90,9 @@ public class AuthService {
     @Transactional
     public AuthResponseDTO register(@Valid RegisterRequestDTO dto) {
         // El registro público SIEMPRE crea un CLIENTE. Cualquier rol enviado por
-        // el navegador se ignora para impedir escaladas de privilegios.
-        Usuario usuario = crearUsuarioInterno(dto, Rol.CLIENTE);
+        // el navegador (ADMIN, EMPLEADO o ROLE_*) se ignora para impedir
+        // escaladas de privilegios. Nunca se lee dto.getRol() en este flujo.
+        Usuario usuario = crearUsuarioInterno(dto, ROL_REGISTRO_PUBLICO);
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(usuario.getEmail());
         String token = jwtService.generarToken(userDetails);
@@ -100,6 +112,7 @@ public class AuthService {
         return new UsuarioResponseDTO(
                 usuario.getIdUsuario(),
                 usuario.getNombre(),
+                usuario.getApellido(),
                 usuario.getEmail(),
                 usuario.getRol().name(),
                 usuario.isActivo());
@@ -129,6 +142,7 @@ public class AuthService {
 
         Usuario usuario = new Usuario();
         usuario.setNombre(dto.getNombre());
+        usuario.setApellido(dto.getApellido());
         usuario.setEmail(email);
         usuario.setPassword(passwordEncoder.encode(dto.getPassword()));
         usuario.setRol(rol);
@@ -300,15 +314,44 @@ public class AuthService {
     }
 
     public AuthResponseDTO login(LoginRequestDTO dto) {
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(dto.getEmail(), dto.getPassword())
-        );
+        // Normalizamos el email para que el login sea consistente con el alta
+        // (trim + minúsculas) sin alterar la contraseña.
+        String email = normalizarEmail(dto.getEmail());
+        if (email == null || email.isBlank()) {
+            throw new BadCredentialsException(CREDENCIALES_INVALIDAS);
+        }
 
-        UserDetails userDetails = userDetailsService.loadUserByUsername(dto.getEmail());
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(email, dto.getPassword())
+            );
+        } catch (BadCredentialsException | UsernameNotFoundException ex) {
+            // Mismo mensaje para usuario inexistente y contraseña incorrecta:
+            // no se revela si el email está registrado.
+            throw new BadCredentialsException(CREDENCIALES_INVALIDAS, ex);
+        }
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new BadCredentialsException(CREDENCIALES_INVALIDAS);
+        }
+
+        // Se recarga el UserDetails: ProviderManager borra las credenciales del
+        // principal autenticado y la huella "tv" del JWT necesita el hash real
+        // de la contraseña. Si el usuario desaparece, no se filtra su ausencia.
+        UserDetails userDetails;
+        try {
+            userDetails = userDetailsService.loadUserByUsername(email);
+        } catch (UsernameNotFoundException ex) {
+            throw new BadCredentialsException(CREDENCIALES_INVALIDAS, ex);
+        }
+
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                // Defensa en profundidad: si el usuario desaparece entre la
+                // autenticación y la respuesta, tampoco se filtra su inexistencia.
+                .orElseThrow(() -> new BadCredentialsException(CREDENCIALES_INVALIDAS));
+
         String token = jwtService.generarToken(userDetails);
-
-        Usuario usuario = usuarioRepository.findByEmail(dto.getEmail())
-                .orElseThrow(() -> new UsuarioNoEncontradoException(USUARIO_NO_ENCONTRADO));
 
         // Devolver respuesta con datos del cliente
         return buildAuthResponse(token, usuario);
@@ -345,6 +388,7 @@ public class AuthService {
                 .map(u -> new UsuarioResponseDTO(
                         u.getIdUsuario(),
                         u.getNombre(),
+                        u.getApellido(),
                         u.getEmail(),
                         u.getRol() != null ? u.getRol().name() : "CLIENTE",
                         u.isActivo()
@@ -358,6 +402,7 @@ public class AuthService {
         return new UsuarioResponseDTO(
                 u.getIdUsuario(),
                 u.getNombre(),
+                u.getApellido(),
                 u.getEmail(),
                 u.getRol() != null ? u.getRol().name() : "CLIENTE",
                 u.isActivo()
@@ -369,33 +414,44 @@ public class AuthService {
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new UsuarioNoEncontradoException(USUARIO_NO_ENCONTRADO + " con id: " + id));
 
-        // Validar si el email cambió y si ya existe en otro usuario
-        if (!usuario.getEmail().equalsIgnoreCase(dto.getEmail())) {
-            if (usuarioRepository.existsByEmail(dto.getEmail())) {
-                throw new EmailYaExistenteException("Ya existe otro usuario con ese email");
-            }
-            usuario.setEmail(dto.getEmail());
-            // Si tiene cliente asociado, opcionalmente sincronizar su email si coincide
+        String email = normalizarEmail(dto.getEmail());
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("El email es obligatorio");
+        }
+
+        // Validar si el email cambió y si ya existe en otro usuario o cliente.
+        // La comparación es insensible a mayúsculas/minúsculas y se persiste
+        // siempre normalizado.
+        if (!email.equalsIgnoreCase(usuario.getEmail())) {
+            validarEmailDisponibleParaActualizacion(usuario, email);
+            usuario.setEmail(email);
+            // Si tiene cliente asociado, mantener su email sincronizado.
             if (usuario.getCliente() != null) {
-                usuario.getCliente().setEmail(dto.getEmail());
+                usuario.getCliente().setEmail(email);
                 clienteRepository.save(usuario.getCliente());
             }
+        } else {
+            usuario.setEmail(email);
         }
 
         usuario.setNombre(dto.getNombre());
+        // El apellido es opcional en la actualización para no romper clientes
+        // antiguos del API; si se envía, se actualiza también en el perfil
+        // comercial asociado para que admin y ficha del cliente no diverjan.
+        if (dto.getApellido() != null) {
+            usuario.setApellido(dto.getApellido());
+            if (usuario.getCliente() != null) {
+                usuario.getCliente().setApellido(dto.getApellido());
+                clienteRepository.save(usuario.getCliente());
+            }
+        }
         usuario.setActivo(dto.isActivo());
 
-        // Validar y actualizar rol
-        Rol rol;
-        try {
-            String rolStr = dto.getRol().toUpperCase();
-            if (rolStr.startsWith("ROLE_")) {
-                rolStr = rolStr.substring(5);
-            }
-            rol = Rol.valueOf(rolStr);
-        } catch (IllegalArgumentException e) {
-            throw new RolInvalidoException("Rol inválido. Los valores permitidos son: ADMIN, EMPLEADO, CLIENTE");
-        }
+        // El rol solo puede cambiarlo un ADMIN autenticado. Aunque el endpoint
+        // ya está protegido con @PreAuthorize, se aplica defensa en profundidad
+        // en la capa de servicio para cualquier otro invocador.
+        Rol rol = parsearRol(dto.getRol());
+        validarCambioRolAutorizado(usuario.getRol(), rol);
         usuario.setRol(rol);
 
         // Si se provee password nueva (no nula y no vacía), encriptarla y actualizarla
@@ -411,10 +467,53 @@ public class AuthService {
         return new UsuarioResponseDTO(
                 usuario.getIdUsuario(),
                 usuario.getNombre(),
+                usuario.getApellido(),
                 usuario.getEmail(),
                 usuario.getRol().name(),
                 usuario.isActivo()
         );
+    }
+
+    /**
+     * Impide reutilizar un email ya registrado por otro usuario o por otro
+     * perfil de cliente no vinculado. El propio usuario/cliente actual no
+     * cuenta como conflicto.
+     */
+    private void validarEmailDisponibleParaActualizacion(Usuario usuario, String email) {
+        usuarioRepository.findByEmail(email)
+                .filter(otro -> !otro.getIdUsuario().equals(usuario.getIdUsuario()))
+                .ifPresent(otro -> {
+                    throw new EmailYaExistenteException("Ya existe otro usuario con ese email");
+                });
+
+        Cliente clienteActual = usuario.getCliente();
+        clienteRepository.findFirstByEmailIgnoreCaseOrderByActivoDescIdClienteDesc(email)
+                .filter(otro -> clienteActual == null
+                        || !otro.getIdCliente().equals(clienteActual.getIdCliente()))
+                .ifPresent(otro -> {
+                    throw new EmailYaExistenteException("Ya existe un cliente con ese email");
+                });
+    }
+
+    /**
+     * Un cambio de rol es una operación privilegiada. Solo un ADMIN puede
+     * ejecutarla; sin un ADMIN en el contexto de seguridad se rechaza.
+     */
+    private void validarCambioRolAutorizado(Rol rolActual, Rol rolNuevo) {
+        if (rolActual == rolNuevo) {
+            return;
+        }
+
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean esAdmin = authentication != null
+                && authentication.isAuthenticated()
+                && authentication.getAuthorities().stream()
+                        .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+
+        if (!esAdmin) {
+            throw new AccessDeniedException(
+                    "Solo un administrador puede cambiar el rol de un usuario");
+        }
     }
 
     @Transactional

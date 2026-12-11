@@ -36,7 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles({"test", "dev"})
 @TestPropertySource(properties = {
         "mercadopago.simulation.enabled=true",
-        "ventas.pendientes.chequeo-inicial-ms=3600000"
+        "ventas.pendientes.chequeo-inicial-ms=3600000",
+        "spring.datasource.url=jdbc:h2:mem:simulatedflow;DB_CLOSE_DELAY=-1"
 })
 class SimulatedPaymentFlowIntegrationTest {
 

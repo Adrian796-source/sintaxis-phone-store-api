@@ -19,6 +19,9 @@ public class UsuarioResponseDTO {
     @Schema(description = "Nombre del usuario", example = "Juan")
     private String nombre;
 
+    @Schema(description = "Apellido del usuario", example = "Pérez")
+    private String apellido;
+
     @Schema(description = "Email del usuario", example = "juan@email.com")
     private String email;
 

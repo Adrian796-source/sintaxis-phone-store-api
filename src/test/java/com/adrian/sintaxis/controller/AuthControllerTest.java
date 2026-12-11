@@ -157,13 +157,14 @@ class AuthControllerTest {
     @Test
     void crearUsuarioAdmin_ShouldReturnCreated() throws Exception {
         when(authService.crearUsuarioAdmin(any(RegisterRequestDTO.class)))
-                .thenReturn(new UsuarioResponseDTO(9L, "Staff", "staff@test.com", "ADMIN", true));
+                .thenReturn(new UsuarioResponseDTO(9L, "Staff", "Apellido", "staff@test.com", "ADMIN", true));
 
         mockMvc.perform(post("/api/auth/usuarios")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(registerRequest)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.rol").value("ADMIN"));
+                .andExpect(jsonPath("$.rol").value("ADMIN"))
+                .andExpect(jsonPath("$.apellido").value("Apellido"));
     }
 
     @ParameterizedTest

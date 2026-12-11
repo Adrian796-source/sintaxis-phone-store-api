@@ -1,6 +1,43 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Eliminación de Secretos JWT Hardcodeados en Tests
+## Última Actualización: E2E Backoffice/Storefront y Endurecimiento Zero-Trust de Detalle de Venta
+
+- [x] **E2E integral:** nuevo `BackofficeStorefrontEndToEndIntegrationTest` (H2, perfil `test`, JWT real) cubre alta de Celular/Accesorio por ADMIN, alta de Cliente/Empleado con `apellido` persistido, RBAC de CLIENTE, compra anónima bloqueada, compra en efectivo con stock reservado, puntos VIP al confirmar Pagada y doble confirmación sin duplicados.
+- [x] **Zero-trust de precios y roles:** el registro público con `rol=ADMIN` persiste como CLIENTE; el token de CLIENTE no accede al backoffice; precios/totales/puntos falsos enviados en la venta y en el detalle se ignoran y se recalculan desde la base de datos.
+- [x] **Bug corregido:** `DetalleVentaRequestDTO` rechazaba con 400 payloads con campos extra de precio; ahora usa `@JsonIgnoreProperties(ignoreUnknown = true)` para ignorarlos sin aceptarlos, manteniendo el cálculo server-side.
+- [x] **Credenciales de test:** las nuevas pruebas resuelven la contraseña con `System.getenv().getOrDefault("E2E_TEST_PASSWORD", ...)`; no se agregaron secretos al código.
+- **Tests:** suite completa **546 tests, 0 failures, 0 errors, BUILD SUCCESS**; Node tests y `node --check` verificados.
+- **Restricciones respetadas:** no se modificaron `.env`, `.env.example` ni `docker-compose.yml`.
+
+## Actualización Anterior: Cierre del Fix de Apellido Admin + E2E de Puntos VIP
+
+- [x] **Causa raíz del apellido:** el frontend ya enviaba `apellido` en el POST de alta, pero `AuthService.crearUsuarioInterno` no lo copiaba a `Usuario`; además `UsuarioResponseDTO` y `UsuarioUpdateDTO` no lo exponían. El dato se descartaba silenciosamente en el backend.
+- [x] **Fix completo:** se mapea `apellido` en alta, listado, consulta y edición; el PUT sincroniza también `Cliente.apellido` cuando el usuario tiene perfil comercial. El modal admin exige el campo (`required`, `maxlength=50`) y `app.js` lo envía en POST/PUT y lo recupera al editar.
+- [x] **Regresión cubierta:** `AuthSecurityIntegrationTest` verifica alta admin de CLIENTE/EMPLEADO/ADMIN, persistencia en `Usuario` y en `Cliente`, y actualización por PUT en ambas entidades.
+- [x] **Nuevo E2E de puntos VIP:** `VipPointsEndToEndIntegrationTest` (H2, perfil `test`) cubre alta de cliente/producto, venta Pendiente, confirmación a Pagada y a Entregada, cálculo server-side de puntos (2000/10 = 200), decremento de stock y doble confirmación sin duplicar puntos ni stock.
+- **Tests:** suite completa **542 tests, 0 failures, 0 errors, BUILD SUCCESS**; 23 tests Node y `node --check` OK.
+- **Restricciones respetadas:** no se modificaron `.env`, `.env.example` ni `docker-compose.yml`.
+
+## Actualización Anterior: Persistencia de Puntos VIP y Apellido de Usuario
+
+- [x] **Causa raíz de puntos:** `VentaService.guardar` asignaba `detalles` con `Stream.toList()` (lista inmutable). Al confirmar la venta, Hibernate intentaba limpiar/mergear la colección y lanzaba `UnsupportedOperationException`, revirtiendo la transacción antes de persistir los puntos. Ahora se guarda una copia mutable (`ArrayList`).
+- [x] **Estados que otorgan puntos:** se centralizó `ESTADOS_QUE_OTORGAN_PUNTOS = {Pagada, Entregada}`. Antes `Pendiente → Entregada` no otorgaba puntos aunque se considerara un estado pagado; ahora sí, manteniendo idempotencia por `puntosOtorgados`. Las ventas online de Mercado Pago no pueden pasar manualmente a `Entregada`.
+- [x] **Persistencia verificada en H2 real:** nuevos tests de integración comprueban puntos persistidos tras confirmación admin (`Pagada`), transición directa a `Entregada` y webhook `approved` de Mercado Pago, incluyendo que una segunda confirmación no duplica puntos.
+- [x] **Apellido de usuario:** se agregó `apellido` a `Usuario`, `UsuarioResponseDTO` y `UsuarioUpdateDTO`; se mapea en alta, listado, consulta y edición. El panel admin muestra una columna “Apellido” y el formulario de edición lo carga y envía. Hibernate lo agregará con `ddl-auto=update`.
+- [x] **Aislamiento de tests:** los contextos de pagos simulados usan bases H2 propias para evitar colisiones de PK entre Spring contexts con `DB_CLOSE_DELAY=-1`.
+- **Tests:** suite completa **537 tests, 0 failures, 0 errors, BUILD SUCCESS**; `node --check` OK en `app.js`.
+- **Restricciones respetadas:** no se modificaron `.env`, `.env.example` ni `docker-compose.yml`.
+
+## Actualización Anterior: Endurecimiento de Registro, Actualización de Usuarios y Login Genérico
+
+- [x] **Registro público forzado a CLIENTE:** `AuthService.register` usa la constante `ROL_REGISTRO_PUBLICO = Rol.CLIENTE` y nunca lee `dto.getRol()`; se agregó prueba de regresión unitaria para `ADMIN`/`EMPLEADO` y una integración H2 que verifica que el JWT emitido no accede a endpoints de ADMIN.
+- [x] **`actualizarUsuario` endurecido:** email normalizado (trim + minúsculas), validación de duplicados contra `Usuario` y `Cliente` excluyendo el propio perfil, sincronización del email del cliente asociado y uso de `parsearRol` para roles inválidos/nulos.
+- [x] **Cambio de rol privilegiado:** defensa en profundidad en el servicio; solo un `ROLE_ADMIN` autenticado puede cambiar el rol de un usuario, además del `@PreAuthorize("hasRole('ADMIN')")` existente en el controlador.
+- [x] **Login sin enumeración de cuentas:** email normalizado, captura de `BadCredentialsException`/`UsernameNotFoundException` y respuesta única `401 "Credenciales inválidas"`; el usuario desaparecido tras autenticar tampoco filtra su inexistencia. `AuthController.login` ahora usa `@Valid`.
+- [x] **Tests:** nuevos casos unitarios y de integración real H2 (sin mocks del flujo) para registro con rol forzado, login genérico, email duplicado en edición y cambio de rol. Suite completa: **532 tests, 0 failures, 0 errors, BUILD SUCCESS**.
+- **Restricciones respetadas:** no se modificaron `docker-compose.yml` ni `.env`; los cambios son solo Java y tests.
+
+## Actualización Anterior: Eliminación de Secretos JWT Hardcodeados en Tests
 
 - [x] **`JwtServiceTest`:** `testSecret` ahora se resuelve con `System.getenv().getOrDefault("JWT_SECRET", "clave-falsa-para-tests-123456789")`; se eliminó la clave Base64 hardcodeada.
 - [x] **`TokenBlacklistServiceTest`:** `SECRET_KEY_STRING` ahora usa `System.getenv().getOrDefault("JWT_TEST_SECRET", "clave-falsa-para-tests-123456789")`; se eliminó la clave hardcodeada.

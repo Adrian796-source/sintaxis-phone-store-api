@@ -1,11 +1,16 @@
 package com.adrian.sintaxis.controller;
 
 import com.adrian.sintaxis.model.Celular;
+import com.adrian.sintaxis.model.Cliente;
 import com.adrian.sintaxis.model.Venta;
 import com.adrian.sintaxis.repository.CelularRepository;
+import com.adrian.sintaxis.repository.ClienteRepository;
 import com.adrian.sintaxis.repository.VentaRepository;
+import com.adrian.sintaxis.service.VentaService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,11 +22,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -53,6 +60,15 @@ class VentaCheckoutFlowIntegrationTest {
 
     @Autowired
     private VentaRepository ventaRepository;
+
+    @Autowired
+    private ClienteRepository clienteRepository;
+
+    @Autowired
+    private VentaService ventaService;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private Long idProducto;
 
@@ -161,6 +177,99 @@ class VentaCheckoutFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].detalles[0].productoNombre").value("Celular Checkout Flow"))
                 .andExpect(jsonPath("$[0].detalles[0].subtotalDetalle").value(3000.0));
+    }
+
+    @Test
+    void adminConfirmationAwardsAndPersistsVipPoints() throws Exception {
+        String token = registrarYLogin();
+        Long idVenta = comprarEfectivo(token, 2); // total 2000, config 10 pesos/punto => 200 pts
+
+        confirmarEstadoAdmin(idVenta, "Pagada");
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Venta venta = ventaRepository.findById(idVenta).orElseThrow();
+        Cliente cliente = clienteRepository.findFirstByEmail(EMAIL).orElseThrow();
+
+        assertThat(venta.isPuntosOtorgados()).isTrue();
+        assertThat(cliente.getPuntosAcumulados()).isEqualTo(200);
+        assertThat(cliente.isEsVip()).isTrue();
+
+        // Repetir la confirmación no debe duplicar los puntos.
+        confirmarEstadoAdmin(idVenta, "Pagada");
+        entityManager.flush();
+        entityManager.clear();
+
+        Cliente clienteTrasRepetir = clienteRepository.findFirstByEmail(EMAIL).orElseThrow();
+        assertThat(clienteTrasRepetir.getPuntosAcumulados()).isEqualTo(200);
+    }
+
+    @Test
+    void directEntregadaConfirmationAlsoAwardsPoints() throws Exception {
+        String token = registrarYLogin();
+        Long idVenta = comprarEfectivo(token, 1); // total 1000 => 100 pts
+
+        confirmarEstadoAdmin(idVenta, "Entregada");
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Venta venta = ventaRepository.findById(idVenta).orElseThrow();
+        Cliente cliente = clienteRepository.findFirstByEmail(EMAIL).orElseThrow();
+
+        assertThat(venta.getEstado()).isEqualTo("Entregada");
+        assertThat(venta.isPuntosOtorgados()).isTrue();
+        assertThat(cliente.getPuntosAcumulados()).isEqualTo(100);
+    }
+
+    @Test
+    void approvedMercadoPagoWebhookPersistsPoints() throws Exception {
+        String token = registrarYLogin();
+        Long idVenta = comprarOnline(token);
+
+        Venta antesDelWebhook = ventaRepository.findById(idVenta).orElseThrow();
+        ventaService.aplicarResultadoPago(
+                idVenta, 777L, "approved", "accredited",
+                BigDecimal.valueOf(antesDelWebhook.getTotal()));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Venta venta = ventaRepository.findById(idVenta).orElseThrow();
+        Cliente cliente = clienteRepository.findFirstByEmail(EMAIL).orElseThrow();
+
+        assertThat(venta.getEstado()).isEqualTo("Pagada");
+        assertThat(venta.getMpPaymentId()).isEqualTo(777L);
+        assertThat(venta.isPuntosOtorgados()).isTrue();
+        assertThat(cliente.getPuntosAcumulados()).isEqualTo(100);
+    }
+
+    private void confirmarEstadoAdmin(Long idVenta, String estado) throws Exception {
+        mockMvc.perform(patch("/api/ventas/{id}/estado", idVenta)
+                        .param("estado", estado)
+                        .with(user("admin@sintaxis.test").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value(estado));
+    }
+
+    private Long comprarOnline(String token) throws Exception {
+        String payload = """
+                {
+                  "metodoPago": "MERCADO_PAGO_CREDITO",
+                  "estado": "Pendiente",
+                  "detalles": [ { "idProducto": %d, "cantidad": 1 } ]
+                }
+                """.formatted(idProducto);
+
+        MvcResult result = mockMvc.perform(post("/api/ventas")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("idVenta").asLong();
     }
 
     private Long comprarEfectivo(String token, int cantidad) throws Exception {

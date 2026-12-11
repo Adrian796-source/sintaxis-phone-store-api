@@ -6,6 +6,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -18,10 +19,19 @@ import java.util.Map;
 public class AuthExceptionHandler {
 
     private static final ZoneId ZONE_ID = ZoneId.of("America/Argentina/Buenos_Aires");
+    private static final String CREDENCIALES_INVALIDAS = "Credenciales inválidas";
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Map<String, Object>> handleBadCredentialsException(BadCredentialsException ex) {
-        return buildResponse(HttpStatus.UNAUTHORIZED, "Email o contraseña incorrectos");
+        // Mismo mensaje y estado para email inexistente o contraseña incorrecta.
+        return buildResponse(HttpStatus.UNAUTHORIZED, CREDENCIALES_INVALIDAS);
+    }
+
+    @ExceptionHandler(UsernameNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleUsernameNotFoundException(UsernameNotFoundException ex) {
+        // Defensa en profundidad: si algún flujo deja escapar esta excepción,
+        // tampoco debe revelar si el email existe.
+        return buildResponse(HttpStatus.UNAUTHORIZED, CREDENCIALES_INVALIDAS);
     }
 
     @ExceptionHandler(DisabledException.class)

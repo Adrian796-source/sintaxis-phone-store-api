@@ -68,6 +68,9 @@
 - Actualización de Memoria: Cada vez que completes una tarea o implementes una nueva funcionalidad de forma exitosa, DEBES actualizar el archivo MEMORY.md marcando la tarea como completada y agregando un resumen de lo que hiciste. No se considera una tarea terminada hasta que el MEMORY.md esté actualizado.
 - **Enfoque y Estándar Profesional (E-commerce / App de Escritorio):** Todas las características, flujos de usuario (como compras de invitados, manejo de carritos, modales, validaciones y gestión de inventario) y componentes deben implementarse bajo los estándares más altos de la industria para e-commerce y aplicaciones de escritorio profesionales (robustez, manejo elegante de excepciones, retroalimentación visual clara para el usuario, transacciones seguras y flujos sin fricción).
 - **Protección contra Regresiones y Acoplamiento Crítico (Cero Rupturas Indirectas):** Está estrictamente prohibido introducir código, refactorizaciones o cambios en clases fuertemente acopladas o relacionadas bidireccionalmente (como `Usuario`, `Cliente`, `Venta`) que puedan romper indirectamente funcionalidades ya logradas. Antes de modificar métodos de eliminación o persistencia en cascada, se deben auditar todas las referencias cruzadas y optar preferiblemente por un diseño seguro (como borrado lógico o desvinculación explícita de referencias) para garantizar la integridad referencial y el historial del sistema.
+Mapeo Completo y Colecciones Mutables: Siempre que crees o modifiques un DTO o una Entidad, verifica que todos los campos se estén mapeando (especialmente al añadir campos nuevos como apellido). Al construir listas de entidades para persistir en JPA (ej. detalles de una Venta), usa siempre colecciones mutables (como new ArrayList<>(...)) en lugar de Stream.toList(), para evitar UnsupportedOperationException al actualizar transacciones.
+
+
 
 ## Regla de Respuesta Concisa (Ahorro de Tokens)
 - El asistente debe responder siempre en **inglés**, usando viñetas cortas (máximo 5–6) que resuman archivos modificados, cambios clave y resultado de los tests.
@@ -89,3 +92,36 @@ When planning, writing, or refactoring code, you MUST act as an active security 
 1. **Análisis de Impacto (Blast Radius):** Antes de modificar cualquier método de autenticación, pagos, stock o permisos, busca en todo el proyecto todas las clases que consumen o dependen de esa lógica para mantener coherencia total (ej. firmar y validar JWT con el mismo formato de clave).
 2. **Prohibido usar mocks para pruebas críticas de seguridad:** Toda corrección de seguridad debe incluir un test de integración real (sin mockear la clave ni el flujo principal) que demuestre que el ataque falla y el flujo normal funciona.
 3. **Congelamiento tras verificación (Stop-Loss):** Una vez corregidos los hallazgos P0/P1 y verificados con tests reales, no reabrir auditorías exploratorias infinitas a menos que se agregue una funcionalidad nueva.
+
+### 🚨 PROHIBICIÓN ABSOLUTA DE DATOS SENSIBLES EN EL CÓDIGO (INNEGOCIABLE)
+
+1. **Cero secretos en el código:**
+   Bajo ninguna circunstancia se permite escribir contraseñas, tokens, claves JWT, credenciales de base de datos, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET` ni ningún otro dato sensible directamente en el código Java (`src/main/java/...`), en archivos de propiedades (`application.properties`, `application-test.properties`) ni en scripts de inicialización (`.sql`).
+
+2. **Uso obligatorio de variables de entorno:**
+   Todos los datos sensibles deben resolverse exclusivamente a través de variables de entorno. En Java se debe usar `System.getenv("NOMBRE_VARIABLE")` o `@Value("${NOMBRE_VARIABLE}")`. En Spring Boot se debe usar la sintaxis `${NOMBRE_VARIABLE}` en los archivos `.properties`.
+
+3. **Ubicación de los archivos de entorno:**
+   Los valores reales deben residir únicamente en los archivos `.env` (para desarrollo/producción) y `.env.test` (para pruebas). Estos archivos ya están protegidos por el `.gitignore` y **nunca** deben ser rastreados por Git.
+
+4. **Obligación al crear nuevos tests o funcionalidades:**
+   Cada vez que la IA cree una nueva funcionalidad, un nuevo test unitario o de integración, **debe** usar variables de entorno para cualquier credencial, token o secreto que necesite. Queda terminantemente prohibido usar valores "quemados" (hardcodeados) incluso si son datos "de prueba". Se debe usar siempre `System.getenv().getOrDefault("MI_VARIABLE", "valor-por-defecto-solo-para-tests")` o la sintaxis `${...}`.
+
+5. **Validación previa al commit:**
+   Antes de realizar cualquier commit, la IA debe ejecutar `git diff --cached` (o revisar los archivos modificados) y verificar que no se esté subiendo ningún secreto. Si detecta uno, debe detenerse, eliminar el secreto del código y moverlo a la variable de entorno correspondiente.
+
+6. **Sanción por incumplimiento:**
+   Si la IA no está segura de si un valor es sensible, **debe asumir que lo es** y tratarlo como variable de entorno. La ambigüedad no es excusa para filtrar datos.
+
+   ### 🚨 PROTOCOLO DE SEGURIDAD EN AUTENTICACIÓN Y ROLES (INNEGOCIABLE)
+
+1. **Forzar Rol en Registro Público:** El endpoint `POST /api/auth/register` JAMÁS debe confiar en el rol enviado por el cliente (DTO). El backend debe forzar explícitamente el rol a `Rol.CLIENTE` (o `ROLE_CLIENTE`) antes de guardar en la base de datos. Está terminantemente prohibido permitir que un usuario se registre como `ADMIN` o `EMPLEADO` desde la interfaz pública.
+2. **No Fugas de Información en Login:** El endpoint `POST /api/auth/login` debe devolver el mismo mensaje de error genérico ("Credenciales inválidas") tanto si el usuario no existe como si la contraseña es incorrecta. Está prohibido revelar si un correo electrónico está registrado o no en la base de datos.
+3. **Protección en Actualización de Perfil:** Cualquier endpoint que actualice datos del usuario (ej. `PUT /api/usuarios/perfil`) debe validar que el usuario autenticado solo pueda modificar sus propios datos. El email no debe poder ser cambiado a uno que ya exista en la base de datos sin una validación estricta de unicidad.
+
+## 🏆 PILARES DE ORO DE SEGURIDAD (INNEGOCIABLES)
+
+1. **Zero-Trust (Confianza Cero en el Cliente):** El backend NUNCA confía en datos del frontend (precios, roles, IDs, puntos, estados). Siempre se recalculan o validan contra la base de datos y el contexto de seguridad JWT. Los puntos VIP se calculan exclusivamente con `venta.getTotal()` en el servidor.
+2. **Mínimo Privilegio (RBAC Estricto):** Todo endpoint debe tener una anotación explícita (`@PreAuthorize`). Un `ROLE_CLIENTE` no puede tocar rutas de admin (`/admin/**`). Un `ROLE_EMPLEADO` no puede modificar roles ni eliminar registros críticos. Si falta la anotación, el endpoint debe denegar el acceso por defecto.
+3. **Inmutabilidad del Historial:** Las ventas, pagos y movimientos de puntos NUNCA se eliminan físicamente de la base de datos. Se cancelan o reembolsan mediante cambio de estado (soft-delete). Queda prohibido el `DELETE` físico en entidades transaccionales (`Venta`, `Pago`, `MovimientoPuntos`).
+4. **Validación de Entradas y Archivos:** Todo DTO debe usar `@Valid` con restricciones (`@NotNull`, `@Size`, `@Email`). Prohibido SQL nativo concatenado (usar JPA). La subida de archivos (imágenes) debe validar estrictamente la extensión (solo `.jpg`, `.png`) y el tamaño máximo permitido antes de guardarse en `uploads`.

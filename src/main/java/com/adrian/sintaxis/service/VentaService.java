@@ -26,6 +26,7 @@ import com.adrian.sintaxis.exception.*;
 import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -54,6 +55,11 @@ public class VentaService implements IVentaService {
             ESTADO_REEMBOLSADA, ESTADO_CONTRACARGO, ESTADO_CANCELADA);
     private static final Set<String> ESTADOS_QUE_LIBERAN_STOCK = Set.of(
             ESTADO_CANCELADA, ESTADO_RECHAZADA, ESTADO_REEMBOLSADA, ESTADO_CONTRACARGO);
+    // Una venta Pagada o Entregada ya está confirmada: ambos estados deben
+    // otorgar puntos (el flag puntosOtorgados evita duplicados al pasar de
+    // Pagada a Entregada).
+    private static final Set<String> ESTADOS_QUE_OTORGAN_PUNTOS = Set.of(
+            ESTADO_PAGADA, "Entregada");
     private static final double DESCUENTO_VIP = 0.10;
 
     private final VentaRepository ventaRepository;
@@ -262,15 +268,17 @@ public class VentaService implements IVentaService {
             descuento = Math.max(0.0, Math.min(descuento, subtotal));
         }
 
-        venta.setDetalles(detalles);
+        venta.setDetalles(new ArrayList<>(detalles));
         venta.setSubtotal(subtotal);
         venta.setDescuento(descuento);
         venta.setTotal(subtotal - descuento);
 
-        if (ESTADO_PAGADA.equals(estadoInicial)) {
+        if (ESTADOS_QUE_OTORGAN_PUNTOS.contains(estadoInicial)) {
             int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
             if (puntos > 0) {
                 clienteService.agregarPuntos(cliente.getIdCliente(), puntos);
+                log.info("Venta en estado {}: {} puntos otorgados al cliente {}",
+                        estadoInicial, puntos, cliente.getIdCliente());
             }
             venta.setPuntosOtorgados(true);
         }
@@ -474,7 +482,10 @@ public class VentaService implements IVentaService {
         }
 
         // Los pagos online de Mercado Pago solo se confirman por webhook firmado.
-        if (ESTADO_PAGADA.equals(nuevoEstado) && esMetodoMercadoPagoOnline(venta.getMetodoPago())) {
+        // "Entregada" también implica un cobro confirmado y otorga puntos, por lo
+        // que tampoco puede fijarse manualmente para una venta online.
+        if (ESTADOS_QUE_OTORGAN_PUNTOS.contains(nuevoEstado)
+                && esMetodoMercadoPagoOnline(venta.getMetodoPago())) {
             throw new EstadoInvalidoException(
                     "Las ventas de Mercado Pago solo pueden marcarse Pagadas mediante el webhook firmado");
         }
@@ -569,13 +580,15 @@ public class VentaService implements IVentaService {
         // otorgar ni restar puntos en ese caso, y nunca debe lanzarse un NPE.
         Cliente clienteVenta = venta.getCliente();
 
-        if (ESTADO_PAGADA.equals(nuevoEstado) && !venta.isPuntosOtorgados()) {
+        if (ESTADOS_QUE_OTORGAN_PUNTOS.contains(nuevoEstado) && !venta.isPuntosOtorgados()) {
             if (clienteVenta == null) {
                 log.warn("Venta {} sin cliente asociado: no se otorgan puntos.", venta.getIdVenta());
             } else {
                 int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
                 if (puntos > 0) {
                     clienteService.agregarPuntos(clienteVenta.getIdCliente(), puntos);
+                    log.info("Venta {} en estado {}: {} puntos otorgados al cliente {}",
+                            venta.getIdVenta(), nuevoEstado, puntos, clienteVenta.getIdCliente());
                 }
                 venta.setPuntosOtorgados(true);
             }

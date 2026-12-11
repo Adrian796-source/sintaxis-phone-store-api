@@ -13,9 +13,11 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -25,6 +27,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -35,10 +39,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Transactional
 @ExtendWith(OutputCaptureExtension.class)
 class AuthSecurityIntegrationTest {
 
-    private static final String PASSWORD = "password123";
+    private static final String PASSWORD = System.getenv()
+            .getOrDefault("E2E_TEST_PASSWORD", "test-only-password-123");
     private static final String AUTHORIZATION = "Authorization";
 
     @Autowired
@@ -185,6 +191,177 @@ class AuthSecurityIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         login(email, "nuevaPassword123");
+    }
+
+    @Test
+    void login_unknownEmailAndWrongPasswordReturnTheSameGenericError() throws Exception {
+        String email = "enum.real@sintaxis.test";
+        crearUsuario(email, Rol.CLIENTE, true);
+
+        String missingUserError = loginError("no.existe@sintaxis.test", PASSWORD);
+        String wrongPasswordError = loginError(email, "password-incorrecta");
+
+        assertThat(missingUserError)
+                .as("El email inexistente no debe producir un mensaje distinto")
+                .isEqualTo(wrongPasswordError)
+                .isEqualTo("Credenciales inválidas");
+    }
+
+    @Test
+    void publicRegistration_ignoresEmpleadoRoleAndIssuedTokenHasNoAdminAccess() throws Exception {
+        String email = "empleado.escalada@sintaxis.test";
+
+        MvcResult result = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "nombre", "Atacante",
+                                "apellido", "Empleado",
+                                "email", email,
+                                "password", PASSWORD,
+                                "rol", "EMPLEADO"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rol").value("CLIENTE"))
+                .andReturn();
+
+        Usuario creado = usuarioRepository.findByEmail(email).orElseThrow();
+        assertThat(creado.getRol()).isEqualTo(Rol.CLIENTE);
+
+        String token = objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("token").asText();
+
+        // El rol no puede escalarse ni siquiera manipulando el payload: el JWT
+        // emitido sigue siendo de CLIENTE y no accede a endpoints de ADMIN.
+        mockMvc.perform(get("/api/auth/usuarios").header(AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminCannotChangeAUsersEmailToAnotherUsersEmail() throws Exception {
+        String primerEmail = "email.duplicado.a@sintaxis.test";
+        String segundoEmail = "email.duplicado.b@sintaxis.test";
+        crearUsuario(primerEmail, Rol.CLIENTE, true);
+        crearUsuario(segundoEmail, Rol.CLIENTE, true);
+
+        Usuario segundo = usuarioRepository.findByEmail(segundoEmail).orElseThrow();
+
+        mockMvc.perform(put("/api/auth/usuarios/{id}", segundo.getIdUsuario())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "nombre", "Segundo",
+                                "email", primerEmail,
+                                "rol", "CLIENTE",
+                                "activo", true))))
+                .andExpect(status().isConflict());
+
+        Usuario recargado = usuarioRepository.findById(segundo.getIdUsuario()).orElseThrow();
+        assertThat(recargado.getEmail()).isEqualTo(segundoEmail);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void userApiExposesApellido() throws Exception {
+        String email = "apellido.api@sintaxis.test";
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "nombre", "Ana",
+                                "apellido", "Gómez",
+                                "email", email,
+                                "password", PASSWORD))))
+                .andExpect(status().isCreated());
+
+        Usuario creado = usuarioRepository.findByEmail(email).orElseThrow();
+        assertThat(creado.getApellido()).isEqualTo("Gómez");
+
+        mockMvc.perform(get("/api/auth/usuarios/{id}", creado.getIdUsuario()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.apellido").value("Gómez"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminCreateUserPersistsApellidoForEveryRole() throws Exception {
+        String[][] casos = {
+                {"CLIENTE", "Gómez"},
+                {"EMPLEADO", "Rodríguez"},
+                {"ADMIN", "Fernández"}
+        };
+
+        for (String[] caso : casos) {
+            String rol = caso[0];
+            String apellido = caso[1];
+            String email = "alta.apellido." + rol.toLowerCase() + "@sintaxis.test";
+
+            mockMvc.perform(post("/api/auth/usuarios")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "nombre", "Ana",
+                                    "apellido", apellido,
+                                    "email", email,
+                                    "password", PASSWORD,
+                                    "rol", rol))))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.apellido").value(apellido))
+                    .andExpect(jsonPath("$.rol").value(rol));
+
+            Usuario creado = usuarioRepository.findByEmail(email).orElseThrow();
+            assertThat(creado.getApellido())
+                    .as("El apellido debe persistirse al crear un usuario %s", rol)
+                    .isEqualTo(apellido);
+
+            if ("CLIENTE".equals(rol)) {
+                assertThat(creado.getCliente()).isNotNull();
+                assertThat(creado.getCliente().getApellido())
+                        .as("El perfil comercial del cliente también debe conservar el apellido")
+                        .isEqualTo(apellido);
+            }
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminUpdateUserPersistsApellidoInUserAndClientProfile() throws Exception {
+        String email = "edicion.apellido@sintaxis.test";
+
+        mockMvc.perform(post("/api/auth/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "nombre", "Ana",
+                                "apellido", "Original",
+                                "email", email,
+                                "password", PASSWORD,
+                                "rol", "CLIENTE"))))
+                .andExpect(status().isCreated());
+
+        Usuario creado = usuarioRepository.findByEmail(email).orElseThrow();
+
+        mockMvc.perform(put("/api/auth/usuarios/{id}", creado.getIdUsuario())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "nombre", "Ana",
+                                "apellido", "Actualizado",
+                                "email", email,
+                                "rol", "CLIENTE",
+                                "activo", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.apellido").value("Actualizado"));
+
+        Usuario actualizado = usuarioRepository.findById(creado.getIdUsuario()).orElseThrow();
+        assertThat(actualizado.getApellido()).isEqualTo("Actualizado");
+        assertThat(actualizado.getCliente()).isNotNull();
+        assertThat(actualizado.getCliente().getApellido()).isEqualTo("Actualizado");
+    }
+
+    private String loginError(String email, String password) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson(email, password)))
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("error").asText();
     }
 
     private void crearUsuario(String email, Rol rol, boolean activo) {

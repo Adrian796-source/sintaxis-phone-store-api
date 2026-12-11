@@ -26,7 +26,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@TestPropertySource(properties = "mercadopago.simulation.enabled=true")
+@TestPropertySource(properties = {
+        "mercadopago.simulation.enabled=true",
+        "spring.datasource.url=jdbc:h2:mem:simulatedunavailable;DB_CLOSE_DELAY=-1"
+})
 class SimulatedPaymentUnavailableIntegrationTest {
 
     @Autowired

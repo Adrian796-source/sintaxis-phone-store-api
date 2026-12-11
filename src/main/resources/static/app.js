@@ -1916,7 +1916,7 @@ async function cargarUsuariosAdmin() {
         return;
     }
 
-    tbody.innerHTML = `<tr><td colspan="5" class="loading">Cargando usuarios desde /api/auth/usuarios...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="loading">Cargando usuarios desde /api/auth/usuarios...</td></tr>`;
 
     try {
         const res = await fetch('/api/auth/usuarios', {
@@ -1945,7 +1945,7 @@ async function cargarUsuariosAdmin() {
         renderizarTablaUsuarios(usuariosGlobal);
     } catch (err) {
         console.error(err);
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="color: var(--danger-rose);">Error al cargar usuarios: ${escapeHtml(err.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="color: var(--danger-rose);">Error al cargar usuarios: ${escapeHtml(err.message)}</td></tr>`;
     }
 }
 
@@ -1954,7 +1954,7 @@ function renderizarTablaUsuarios(usuarios) {
     if (!tbody) return;
 
     if (usuarios.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="padding: 3rem 1rem;">No hay usuarios registrados.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="padding: 3rem 1rem;">No hay usuarios registrados.</td></tr>`;
         return;
     }
 
@@ -1976,6 +1976,9 @@ function renderizarTablaUsuarios(usuarios) {
                 <td style="padding: 0.8rem 1rem;">
                     <div class="product-title" style="font-size: 0.85rem;">${escapeHtml(u.nombre)}</div>
                     <div style="font-size: 0.70rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">ID: #${u.idUsuario}</div>
+                </td>
+                <td style="padding: 0.8rem 1rem; color: var(--text-secondary); font-size: 0.85rem;">
+                    ${escapeHtml(u.apellido || '—')}
                 </td>
                 <td style="padding: 0.8rem 1rem; color: var(--text-secondary); font-size: 0.85rem;">
                     ${escapeHtml(u.email)}
@@ -2039,7 +2042,7 @@ async function abrirModalEditarUsuario(idUsuario) {
         const u = await res.json();
 
         document.getElementById('adminUserNombre').value = u.nombre || '';
-        document.getElementById('adminUserApellido').value = ''; 
+        document.getElementById('adminUserApellido').value = u.apellido || '';
         document.getElementById('adminUserEmail').value = u.email || '';
         document.getElementById('adminUserRol').value = u.rol.replace('ROLE_', '');
         
@@ -2072,7 +2075,7 @@ async function guardarUsuarioAdmin(event) {
     try {
         if (usuarioEnEdicionId) {
             // Modo Edición (PUT)
-            const dto = { nombre, email, password: password ? password : null, rol, activo: true };
+            const dto = { nombre, apellido, email, password: password ? password : null, rol, activo: true };
             const res = await fetch(`/api/auth/usuarios/${usuarioEnEdicionId}`, {
                 method: 'PUT',
                 headers: {

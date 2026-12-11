@@ -11,7 +11,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -39,9 +39,21 @@ services:
       DB_SSLMODE: ${DB_SSLMODE:-disable}
       SPRING_PROFILES_ACTIVE: "prod"
       MP_SIMULATION_ENABLED: "false"
-      # Primer arranque sobre una DB vacía: SPRING_JPA_HIBERNATE_DDL_AUTO=update
-      # (una sola vez) y luego volver a validate.
-      SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO:-validate}
+      # WARNING: Change to "validate" after the first successful database initialization.
+      # Primer arranque sobre una DB vacía: crea/actualiza el esquema
+      # automáticamente.
+      SPRING_JPA_HIBERNATE_DDL_AUTO: "update"
+      # Credenciales obligatorias y secretos: se interpolan desde .env.
+      # `:?` evita arrancar con un ADMIN de email/password vacíos.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?ADMIN_EMAIL is required in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required in .env}
+      MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN}
+      MP_PUBLIC_KEY: ${MP_PUBLIC_KEY}
+      MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET}
+      # URLs públicas: se toman de .env si están definidas; si no, usan el
+      # dominio placeholder de producción.
+      MP_NOTIFICATION_URL: ${MP_NOTIFICATION_URL:-https://your-domain.com/api/webhooks/mercadopago}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-https://your-domain.com}
 
 volumes:
   postgres_data:

@@ -18,6 +18,7 @@ public class Usuario {
     private Long idUsuario;
 
     private String nombre;
+    private String apellido;
 
     @Column(unique = true, nullable = false)
     private String email;

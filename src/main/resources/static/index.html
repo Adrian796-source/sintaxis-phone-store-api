@@ -381,7 +381,7 @@
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Apellido *</label>
-                        <input type="text" id="adminUserApellido" class="search-input" placeholder="Apellido (solo nuevo)" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                        <input type="text" id="adminUserApellido" class="search-input" required maxlength="50" placeholder="Apellido" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                 </div>
                 <div>
@@ -484,6 +484,7 @@
                     <thead style="position: sticky; top: 0; z-index: 10;">
                         <tr>
                             <th style="background: #0E1017; padding: 0.8rem 1rem;">ID / Nombre</th>
+                            <th style="background: #0E1017; padding: 0.8rem 1rem;">Apellido</th>
                             <th style="background: #0E1017; padding: 0.8rem 1rem;">Email</th>
                             <th style="background: #0E1017; padding: 0.8rem 1rem;">Rol</th>
                             <th style="background: #0E1017; padding: 0.8rem 1rem;">Estado</th>
@@ -492,7 +493,7 @@
                     </thead>
                     <tbody id="adminUserTableBody">
                         <tr>
-                            <td colspan="5" class="loading">Cargando usuarios...</td>
+                            <td colspan="6" class="loading">Cargando usuarios...</td>
                         </tr>
                     </tbody>
                 </table>

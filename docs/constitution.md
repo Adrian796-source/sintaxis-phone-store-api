@@ -104,3 +104,9 @@ Política de "No tocar": Si una funcionalidad existente (como el login, la creac
 
 6. **Sanción por incumplimiento:**
    Si la IA no está segura de si un valor es sensible, **debe asumir que lo es** y tratarlo como variable de entorno. La ambigüedad no es excusa para filtrar datos.
+
+   ### 🚨 PROTOCOLO DE SEGURIDAD EN AUTENTICACIÓN Y ROLES (INNEGOCIABLE)
+
+1. **Forzar Rol en Registro Público:** El endpoint `POST /api/auth/register` JAMÁS debe confiar en el rol enviado por el cliente (DTO). El backend debe forzar explícitamente el rol a `Rol.CLIENTE` (o `ROLE_CLIENTE`) antes de guardar en la base de datos. Está terminantemente prohibido permitir que un usuario se registre como `ADMIN` o `EMPLEADO` desde la interfaz pública.
+2. **No Fugas de Información en Login:** El endpoint `POST /api/auth/login` debe devolver el mismo mensaje de error genérico ("Credenciales inválidas") tanto si el usuario no existe como si la contraseña es incorrecta. Está prohibido revelar si un correo electrónico está registrado o no en la base de datos.
+3. **Protección en Actualización de Perfil:** Cualquier endpoint que actualice datos del usuario (ej. `PUT /api/usuarios/perfil`) debe validar que el usuario autenticado solo pueda modificar sus propios datos. El email no debe poder ser cambiado a uno que ya exista en la base de datos sin una validación estricta de unicidad.
