@@ -1,6 +1,14 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: E2E Backoffice/Storefront y Endurecimiento Zero-Trust de Detalle de Venta
+## Última Actualización: Manejo Amigable de Errores en Alta de Usuarios (Admin)
+
+- [x] **409 Conflict:** `guardarUsuarioAdmin` muestra “Error: El correo electrónico ya está registrado. Por favor, usa otro.” sin intentar parsear el body ni lanzar una excepción JS.
+- [x] **Otros estados:** 400, 401, 403 y 5xx tienen mensajes claros; los errores de red (`TypeError`) muestran un aviso de conexión en lugar del mensaje técnico.
+- [x] **Sin cambios de backend:** el 409 sigue siendo la respuesta correcta del servidor; solo se ajustó `app.js`.
+- [x] **Tests:** nuevo `src/test/js/admin-user-errors.test.js` (3 casos) verifica 409, 400/500 y alta exitosa. `node --check app.js` OK y **26 tests Node pasando**.
+- **Restricciones respetadas:** no se modificaron `.env` ni `docker-compose.yml`.
+
+## Actualización Anterior: E2E Backoffice/Storefront y Endurecimiento Zero-Trust de Detalle de Venta
 
 - [x] **E2E integral:** nuevo `BackofficeStorefrontEndToEndIntegrationTest` (H2, perfil `test`, JWT real) cubre alta de Celular/Accesorio por ADMIN, alta de Cliente/Empleado con `apellido` persistido, RBAC de CLIENTE, compra anónima bloqueada, compra en efectivo con stock reservado, puntos VIP al confirmar Pagada y doble confirmación sin duplicados.
 - [x] **Zero-trust de precios y roles:** el registro público con `rol=ADMIN` persiste como CLIENTE; el token de CLIENTE no accede al backoffice; precios/totales/puntos falsos enviados en la venta y en el detalle se ignoran y se recalculan desde la base de datos.

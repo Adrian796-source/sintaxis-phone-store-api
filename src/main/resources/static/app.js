@@ -2060,6 +2060,25 @@ async function abrirModalEditarUsuario(idUsuario) {
     }
 }
 
+function mensajeErrorUsuarioAdmin(res, accion) {
+    if (res.status === 409) {
+        return 'Error: El correo electrónico ya está registrado. Por favor, usa otro.';
+    }
+    if (res.status === 400) {
+        return 'Error: Los datos ingresados no son válidos. Revisa el formulario.';
+    }
+    if (res.status === 401) {
+        return 'Error: Tu sesión expiró. Inicia sesión nuevamente.';
+    }
+    if (res.status === 403) {
+        return 'Error: No tienes permisos para realizar esta acción.';
+    }
+    if (res.status >= 500) {
+        return 'Error del servidor. Intenta nuevamente más tarde.';
+    }
+    return `Error al ${accion}. Intenta nuevamente.`;
+}
+
 async function guardarUsuarioAdmin(event) {
     event.preventDefault();
     const token = localStorage.getItem('sintaxis_token');
@@ -2086,8 +2105,7 @@ async function guardarUsuarioAdmin(event) {
             });
 
             if (!res.ok) {
-                const errJson = await res.json().catch(() => ({}));
-                throw new Error(errJson.message || 'Error al actualizar el usuario.');
+                throw new Error(mensajeErrorUsuarioAdmin(res, 'actualizar el usuario'));
             }
 
             alert('¡Usuario actualizado con éxito!');
@@ -2104,8 +2122,7 @@ async function guardarUsuarioAdmin(event) {
             });
 
             if (!res.ok) {
-                const errJson = await res.json().catch(() => ({}));
-                throw new Error(errJson.message || 'Error al crear el usuario.');
+                throw new Error(mensajeErrorUsuarioAdmin(res, 'crear el usuario'));
             }
 
             alert(`¡Usuario ${rol} creado con éxito!`);
@@ -2115,7 +2132,9 @@ async function guardarUsuarioAdmin(event) {
         cargarUsuariosAdmin();
     } catch (err) {
         console.error(err);
-        errorMsg.textContent = err.message || 'Error al guardar usuario.';
+        errorMsg.textContent = err instanceof TypeError
+            ? 'Error: No se pudo conectar con el servidor. Verifica tu conexión e intenta nuevamente.'
+            : (err.message || 'Error al guardar usuario.');
         errorMsg.style.display = 'block';
     }
 }
