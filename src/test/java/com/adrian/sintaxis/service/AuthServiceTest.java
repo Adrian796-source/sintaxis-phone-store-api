@@ -856,6 +856,41 @@ class AuthServiceTest {
     }
 
     @Test
+    void actualizarUsuario_ShouldSyncContactFieldsToAssociatedClient() {
+        UsuarioUpdateDTO dto = crearUpdateDTO("Juan", "juan@test.com", "CLIENTE", true);
+        dto.setApellido("Perez");
+        dto.setTelefono("999888777");
+        dto.setDireccion("Nueva Direccion 456");
+
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UsuarioResponseDTO result = authService.actualizarUsuario(1L, dto);
+
+        assertThat(cliente.getTelefono()).isEqualTo("999888777");
+        assertThat(cliente.getDireccion()).isEqualTo("Nueva Direccion 456");
+        assertThat(result.getTelefono()).isEqualTo("999888777");
+        assertThat(result.getDireccion()).isEqualTo("Nueva Direccion 456");
+        assertThat(result.getIdCliente()).isEqualTo(1L);
+        verify(clienteRepository).save(cliente);
+    }
+
+    @Test
+    void actualizarUsuario_ShouldPreserveContactFieldsWhenNotProvided() {
+        UsuarioUpdateDTO dto = crearUpdateDTO("Juan", "juan@test.com", "CLIENTE", true);
+
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        authService.actualizarUsuario(1L, dto);
+
+        assertThat(cliente.getTelefono()).isEqualTo("123456789");
+        assertThat(cliente.getDireccion()).isEqualTo("Calle Falsa 123");
+    }
+
+    @Test
     void actualizarUsuario_ShouldRejectInvalidRole() {
         UsuarioUpdateDTO dto = crearUpdateDTO("Juan", "juan@test.com", "SUPERADMIN", true);
 

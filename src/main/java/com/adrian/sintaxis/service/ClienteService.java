@@ -11,6 +11,7 @@ import com.adrian.sintaxis.repository.ClienteRepository;
 import com.adrian.sintaxis.repository.ConfiguracionPuntosRepository;
 import com.adrian.sintaxis.repository.UsuarioRepository;
 import com.adrian.sintaxis.repository.VentaRepository;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -245,6 +246,7 @@ public class ClienteService implements IClienteService {
     }
 
     @Override
+    @Transactional
     public ClienteResponseDTO actualizar(Long id, ClienteRequestDTO dto) {
         Cliente existente = clienteRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(CLIENTE_NO_ENCONTRADO + id));
@@ -256,12 +258,51 @@ public class ClienteService implements IClienteService {
             throw new EmailEnUsoException("El email ya está en uso por otro cliente");
         }
 
+        // El email es un campo compartido con el Usuario vinculado. Validamos
+        // que no colisione con OTRO usuario antes de propagarlo.
+        // La relación inversa puede no estar inicializada en el contexto de
+        // persistencia actual; en ese caso se resuelve por la FK propietaria.
+        Usuario usuarioAsociado = existente.getUsuario();
+        if (usuarioAsociado == null) {
+            usuarioAsociado = usuarioRepository.findByClienteIdCliente(existente.getIdCliente())
+                    .orElse(null);
+        }
+        Optional<Usuario> usuarioConEmail = usuarioRepository.findByEmail(email);
+        if (usuarioConEmail.isPresent()) {
+            Usuario usuario = usuarioConEmail.get();
+            if (usuarioAsociado == null
+                    || !usuario.getIdUsuario().equals(usuarioAsociado.getIdUsuario())) {
+                throw new EmailEnUsoException("El email ya está en uso por otro usuario");
+            }
+        }
+
         existente.setNombre(dto.getNombre());
         existente.setApellido(dto.getApellido());
         existente.setEmail(email);
         existente.setTelefono(dto.getTelefono());
         existente.setDireccion(dto.getDireccion());
-        return toDTO(clienteRepository.save(existente));
+        Cliente guardado = clienteRepository.save(existente);
+
+        // Sincronización atómica: el Usuario vinculado se actualiza en la misma
+        // transacción, de modo que la pestaña Usuarios refleja los cambios
+        // realizados desde la ficha del Cliente (o se revierte todo junto).
+        sincronizarUsuarioAsociado(guardado, usuarioAsociado);
+
+        return toDTO(guardado);
+    }
+
+    /**
+     * Propaga los campos compartidos del Cliente hacia su Usuario. No toca
+     * credenciales, rol ni estado de la cuenta: solo datos de perfil.
+     */
+    private void sincronizarUsuarioAsociado(Cliente cliente, Usuario usuario) {
+        if (usuario == null) {
+            return;
+        }
+        usuario.setNombre(cliente.getNombre());
+        usuario.setApellido(cliente.getApellido());
+        usuario.setEmail(cliente.getEmail());
+        usuarioRepository.save(usuario);
     }
 
     @Override

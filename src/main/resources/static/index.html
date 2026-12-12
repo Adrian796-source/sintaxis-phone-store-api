@@ -388,6 +388,17 @@
                     <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Email *</label>
                     <input type="email" id="adminUserEmail" required class="search-input" placeholder="empleado@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                 </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Teléfono</label>
+                        <input type="text" id="adminUserTelefono" maxlength="15" class="search-input" placeholder="+54 9 11 1234-5678" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Dirección</label>
+                        <input type="text" id="adminUserDireccion" class="search-input" placeholder="Av. Corrientes 1234, CABA" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                    </div>
+                </div>
+                <p style="font-size: 0.68rem; color: var(--text-muted); margin: -0.25rem 0 0;">Teléfono y dirección solo se guardan en el perfil comercial de los usuarios con rol CLIENTE.</p>
                 <div>
                     <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Contraseña</label>
                     <input type="password" id="adminUserPassword" minlength="6" class="search-input" autocomplete="new-password" placeholder="••••••••" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
@@ -486,6 +497,8 @@
                             <th style="background: #0E1017; padding: 0.8rem 1rem;">ID / Nombre</th>
                             <th style="background: #0E1017; padding: 0.8rem 1rem;">Apellido</th>
                             <th style="background: #0E1017; padding: 0.8rem 1rem;">Email</th>
+                            <th style="background: #0E1017; padding: 0.8rem 1rem;">Teléfono</th>
+                            <th style="background: #0E1017; padding: 0.8rem 1rem;">Dirección</th>
                             <th style="background: #0E1017; padding: 0.8rem 1rem;">Rol</th>
                             <th style="background: #0E1017; padding: 0.8rem 1rem;">Estado</th>
                             <th style="background: #0E1017; padding: 0.8rem 1rem; text-align: right;">Acciones</th>
@@ -493,7 +506,7 @@
                     </thead>
                     <tbody id="adminUserTableBody">
                         <tr>
-                            <td colspan="6" class="loading">Cargando usuarios...</td>
+                            <td colspan="8" class="loading">Cargando usuarios...</td>
                         </tr>
                     </tbody>
                 </table>

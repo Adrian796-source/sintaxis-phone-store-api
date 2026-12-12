@@ -3,6 +3,7 @@ package com.adrian.sintaxis.service;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.adrian.sintaxis.dto.*;
+import com.adrian.sintaxis.exception.EmailEnUsoException;
 import com.adrian.sintaxis.exception.EmailYaExistenteException;
 import com.adrian.sintaxis.exception.ResourceNotFoundException;
 import com.adrian.sintaxis.model.Cliente;
@@ -285,6 +286,69 @@ class ClienteServiceTest {
 
         verify(clienteRepository).findById(1L);
         verify(clienteRepository).save(any(Cliente.class));
+    }
+
+    @Test
+    void actualizar_ShouldSyncSharedFieldsToAssociatedUsuario() {
+        Usuario usuario = new Usuario();
+        usuario.setIdUsuario(5L);
+        usuario.setNombre("Juan");
+        usuario.setApellido("Perez");
+        usuario.setEmail("juan@test.com");
+        usuario.setActivo(true);
+        usuario.setCliente(cliente);
+        cliente.setUsuario(usuario);
+
+        ClienteRequestDTO updateDTO = new ClienteRequestDTO();
+        updateDTO.setNombre("Juan Carlos");
+        updateDTO.setApellido("Perez Garcia");
+        updateDTO.setEmail("nuevo@test.com");
+        updateDTO.setTelefono("987654321");
+        updateDTO.setDireccion("Nueva Direccion 456");
+
+        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(clienteRepository.findFirstByEmail("nuevo@test.com")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByEmail("nuevo@test.com")).thenReturn(Optional.empty());
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ClienteResponseDTO result = clienteService.actualizar(1L, updateDTO);
+
+        assertThat(result.getEmail()).isEqualTo("nuevo@test.com");
+        assertThat(usuario.getNombre()).isEqualTo("Juan Carlos");
+        assertThat(usuario.getApellido()).isEqualTo("Perez Garcia");
+        assertThat(usuario.getEmail()).isEqualTo("nuevo@test.com");
+        verify(usuarioRepository).save(usuario);
+    }
+
+    @Test
+    void actualizar_ShouldRejectEmailOfAnotherUsuarioProfile() {
+        Usuario usuarioAsociado = new Usuario();
+        usuarioAsociado.setIdUsuario(5L);
+        usuarioAsociado.setEmail("juan@test.com");
+        cliente.setUsuario(usuarioAsociado);
+
+        Usuario otroUsuario = new Usuario();
+        otroUsuario.setIdUsuario(6L);
+        otroUsuario.setEmail("otro.usuario@test.com");
+
+        ClienteRequestDTO updateDTO = new ClienteRequestDTO();
+        updateDTO.setNombre("Juan");
+        updateDTO.setApellido("Perez");
+        updateDTO.setEmail("otro.usuario@test.com");
+        updateDTO.setTelefono("123456789");
+        updateDTO.setDireccion("Calle Falsa 123");
+
+        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+        when(clienteRepository.findFirstByEmail("otro.usuario@test.com")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByEmail("otro.usuario@test.com")).thenReturn(Optional.of(otroUsuario));
+
+        assertThatThrownBy(() -> clienteService.actualizar(1L, updateDTO))
+                .isInstanceOf(EmailEnUsoException.class)
+                .hasMessageContaining("El email ya está en uso por otro usuario");
+
+        verify(clienteRepository, never()).save(any(Cliente.class));
+        verify(usuarioRepository, never()).save(any(Usuario.class));
     }
 
     @Test

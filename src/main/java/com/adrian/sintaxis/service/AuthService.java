@@ -109,13 +109,7 @@ public class AuthService {
     public UsuarioResponseDTO crearUsuarioAdmin(@Valid RegisterRequestDTO dto) {
         Rol rol = parsearRol(dto.getRol());
         Usuario usuario = crearUsuarioInterno(dto, rol);
-        return new UsuarioResponseDTO(
-                usuario.getIdUsuario(),
-                usuario.getNombre(),
-                usuario.getApellido(),
-                usuario.getEmail(),
-                usuario.getRol().name(),
-                usuario.isActivo());
+        return toUsuarioResponseDTO(usuario);
     }
 
     private Rol parsearRol(String rolSolicitado) {
@@ -385,28 +379,14 @@ public class AuthService {
     public List<UsuarioResponseDTO> listarUsuarios() {
         // Más recientes primero: mismo criterio descendente que Ventas y Clientes.
         return usuarioRepository.findAllByOrderByIdUsuarioDesc().stream()
-                .map(u -> new UsuarioResponseDTO(
-                        u.getIdUsuario(),
-                        u.getNombre(),
-                        u.getApellido(),
-                        u.getEmail(),
-                        u.getRol() != null ? u.getRol().name() : "CLIENTE",
-                        u.isActivo()
-                ))
+                .map(this::toUsuarioResponseDTO)
                 .toList();
     }
 
     public UsuarioResponseDTO obtenerUsuarioPorId(Long id) {
         Usuario u = usuarioRepository.findById(id)
                 .orElseThrow(() -> new UsuarioNoEncontradoException(USUARIO_NO_ENCONTRADO + " con id: " + id));
-        return new UsuarioResponseDTO(
-                u.getIdUsuario(),
-                u.getNombre(),
-                u.getApellido(),
-                u.getEmail(),
-                u.getRol() != null ? u.getRol().name() : "CLIENTE",
-                u.isActivo()
-        );
+        return toUsuarioResponseDTO(u);
     }
 
     @Transactional
@@ -424,15 +404,8 @@ public class AuthService {
         // siempre normalizado.
         if (!email.equalsIgnoreCase(usuario.getEmail())) {
             validarEmailDisponibleParaActualizacion(usuario, email);
-            usuario.setEmail(email);
-            // Si tiene cliente asociado, mantener su email sincronizado.
-            if (usuario.getCliente() != null) {
-                usuario.getCliente().setEmail(email);
-                clienteRepository.save(usuario.getCliente());
-            }
-        } else {
-            usuario.setEmail(email);
         }
+        usuario.setEmail(email);
 
         usuario.setNombre(dto.getNombre());
         // El apellido es opcional en la actualización para no romper clientes
@@ -440,10 +413,6 @@ public class AuthService {
         // comercial asociado para que admin y ficha del cliente no diverjan.
         if (dto.getApellido() != null) {
             usuario.setApellido(dto.getApellido());
-            if (usuario.getCliente() != null) {
-                usuario.getCliente().setApellido(dto.getApellido());
-                clienteRepository.save(usuario.getCliente());
-            }
         }
         usuario.setActivo(dto.isActivo());
 
@@ -463,15 +432,64 @@ public class AuthService {
         }
 
         usuarioRepository.save(usuario);
+        sincronizarClienteAsociado(usuario, dto);
 
-        return new UsuarioResponseDTO(
+        return toUsuarioResponseDTO(usuario);
+    }
+
+    /**
+     * Propaga al perfil comercial (Cliente) los campos compartidos editados
+     * desde el usuario. La escritura ocurre dentro de la misma transacción que
+     * el guardado del usuario, por lo que ambas entidades se confirman o se
+     * revierten juntas.
+     *
+     * Los campos de contacto solo se sobrescriben cuando vienen informados;
+     * así, editar un usuario sin teléfono/dirección no borra los datos que el
+     * cliente cargó desde su propia ficha.
+     */
+    private void sincronizarClienteAsociado(Usuario usuario, UsuarioUpdateDTO dto) {
+        Cliente cliente = usuario.getCliente();
+        if (cliente == null) {
+            return;
+        }
+
+        cliente.setNombre(usuario.getNombre());
+        if (dto.getApellido() != null) {
+            cliente.setApellido(usuario.getApellido());
+        }
+        cliente.setEmail(usuario.getEmail());
+        if (dto.getTelefono() != null) {
+            cliente.setTelefono(dto.getTelefono());
+        }
+        if (dto.getDireccion() != null) {
+            cliente.setDireccion(dto.getDireccion());
+        }
+
+        clienteRepository.save(cliente);
+    }
+
+    /**
+     * Mapea un Usuario a su DTO de administración. Los datos de contacto se
+     * proyectan desde el Cliente asociado para que la pestaña "Usuarios"
+     * refleje siempre la misma fuente de verdad que la pestaña "Clientes".
+     */
+    private UsuarioResponseDTO toUsuarioResponseDTO(Usuario usuario) {
+        UsuarioResponseDTO dto = new UsuarioResponseDTO(
                 usuario.getIdUsuario(),
                 usuario.getNombre(),
                 usuario.getApellido(),
                 usuario.getEmail(),
-                usuario.getRol().name(),
-                usuario.isActivo()
-        );
+                usuario.getRol() != null ? usuario.getRol().name() : "CLIENTE",
+                usuario.isActivo());
+
+        Cliente cliente = usuario.getCliente();
+        if (cliente != null) {
+            dto.setIdCliente(cliente.getIdCliente());
+            dto.setTelefono(cliente.getTelefono());
+            dto.setDireccion(cliente.getDireccion());
+        }
+
+        return dto;
     }
 
     /**

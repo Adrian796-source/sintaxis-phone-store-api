@@ -1,6 +1,16 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Manejo Amigable de Errores en Alta de Usuarios (Admin)
+## Última Actualización: Sincronización Bidireccional Usuario ↔ Cliente
+
+- [x] **Modelo:** `Usuario` (lado propietario del `@OneToOne` vía `cliente_id_cliente`) comparte `nombre`, `apellido` y `email` con `Cliente`; `telefono` y `direccion` viven solo en `Cliente` como fuente de verdad, sin duplicar columnas en `Usuario`.
+- [x] **Edición de Cliente → Usuario:** `ClienteService.actualizar` ahora es `@Transactional` y sincroniza nombre/apellido/email al `Usuario` vinculado en la misma transacción. Si la relación inversa no está inicializada, resuelve el usuario por `UsuarioRepository.findByClienteIdCliente`. Valida además que el nuevo email no pertenezca a otro usuario (409).
+- [x] **Edición de Usuario → Cliente:** `AuthService.actualizarUsuario` propaga nombre/apellido/email y los nuevos campos opcionales `telefono`/`direccion` de `UsuarioUpdateDTO` al `Cliente` asociado. Si no se envían, conserva los valores cargados desde la ficha del cliente.
+- [x] **Vista Usuarios:** `UsuarioResponseDTO` expone `idCliente`, `telefono` y `direccion` proyectados desde el `Cliente`, por lo que la pestaña Usuarios refleja inmediatamente los cambios hechos en Clientes. Se mantiene el constructor histórico de 6 campos.
+- [x] **Frontend admin:** el modal de Usuario captura Teléfono/Dirección (solo se persisten para rol CLIENTE) y la tabla Usuarios muestra ambas columnas; POST y PUT envían los campos.
+- [x] **Atomicidad verificada:** nuevo `UsuarioClienteRollbackIntegrationTest` (H2 real, sin mocks del flujo transaccional) fuerza un fallo de persistencia en `Cliente` y comprueba que la excepción se propaga desde el controlador y que la transacción revierte también `Usuario`, sin éxito parcial. No se agregó `try-catch` en el controlador ni un `@RestControllerAdvice` global.
+- [x] **Tests:** nuevos `UsuarioClienteSyncIntegrationTest` (3, H2 real), `UsuarioClienteRollbackIntegrationTest` (1, H2 real) y casos unitarios en `AuthServiceTest`/`ClienteServiceTest`. Suite completa **554 tests, 0 failures, 0 errors, BUILD SUCCESS** y **26 tests Node** pasando. No se modificaron clases de seguridad ni el flujo de login/registro/tokens.
+
+## Actualización Anterior: Manejo Amigable de Errores en Alta de Usuarios (Admin)
 
 - [x] **409 Conflict:** `guardarUsuarioAdmin` muestra “Error: El correo electrónico ya está registrado. Por favor, usa otro.” sin intentar parsear el body ni lanzar una excepción JS.
 - [x] **Otros estados:** 400, 401, 403 y 5xx tienen mensajes claros; los errores de red (`TypeError`) muestran un aviso de conexión en lugar del mensaje técnico.

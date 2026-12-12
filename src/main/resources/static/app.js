@@ -1916,7 +1916,7 @@ async function cargarUsuariosAdmin() {
         return;
     }
 
-    tbody.innerHTML = `<tr><td colspan="6" class="loading">Cargando usuarios desde /api/auth/usuarios...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="loading">Cargando usuarios desde /api/auth/usuarios...</td></tr>`;
 
     try {
         const res = await fetch('/api/auth/usuarios', {
@@ -1945,7 +1945,7 @@ async function cargarUsuariosAdmin() {
         renderizarTablaUsuarios(usuariosGlobal);
     } catch (err) {
         console.error(err);
-        tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="color: var(--danger-rose);">Error al cargar usuarios: ${escapeHtml(err.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-state" style="color: var(--danger-rose);">Error al cargar usuarios: ${escapeHtml(err.message)}</td></tr>`;
     }
 }
 
@@ -1954,7 +1954,7 @@ function renderizarTablaUsuarios(usuarios) {
     if (!tbody) return;
 
     if (usuarios.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="padding: 3rem 1rem;">No hay usuarios registrados.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-state" style="padding: 3rem 1rem;">No hay usuarios registrados.</td></tr>`;
         return;
     }
 
@@ -1982,6 +1982,12 @@ function renderizarTablaUsuarios(usuarios) {
                 </td>
                 <td style="padding: 0.8rem 1rem; color: var(--text-secondary); font-size: 0.85rem;">
                     ${escapeHtml(u.email)}
+                </td>
+                <td style="padding: 0.8rem 1rem; color: var(--text-main); font-size: 0.85rem;">
+                    ${escapeHtml(u.telefono || '—')}
+                </td>
+                <td style="padding: 0.8rem 1rem; color: var(--text-secondary); font-size: 0.8rem;">
+                    ${escapeHtml(u.direccion || '—')}
                 </td>
                 <td style="padding: 0.8rem 1rem;">
                     <span class="badge ${badgeRol}">${u.rol}</span>
@@ -2044,6 +2050,8 @@ async function abrirModalEditarUsuario(idUsuario) {
         document.getElementById('adminUserNombre').value = u.nombre || '';
         document.getElementById('adminUserApellido').value = u.apellido || '';
         document.getElementById('adminUserEmail').value = u.email || '';
+        document.getElementById('adminUserTelefono').value = u.telefono || '';
+        document.getElementById('adminUserDireccion').value = u.direccion || '';
         document.getElementById('adminUserRol').value = u.rol.replace('ROLE_', '');
         
         const passInput = document.getElementById('adminUserPassword');
@@ -2088,13 +2096,15 @@ async function guardarUsuarioAdmin(event) {
     const nombre = document.getElementById('adminUserNombre').value.trim();
     const apellido = document.getElementById('adminUserApellido').value.trim();
     const email = document.getElementById('adminUserEmail').value.trim();
+    const telefono = document.getElementById('adminUserTelefono').value.trim();
+    const direccion = document.getElementById('adminUserDireccion').value.trim();
     const password = document.getElementById('adminUserPassword').value;
     const rol = document.getElementById('adminUserRol').value;
 
     try {
         if (usuarioEnEdicionId) {
             // Modo Edición (PUT)
-            const dto = { nombre, apellido, email, password: password ? password : null, rol, activo: true };
+            const dto = { nombre, apellido, email, telefono, direccion, password: password ? password : null, rol, activo: true };
             const res = await fetch(`/api/auth/usuarios/${usuarioEnEdicionId}`, {
                 method: 'PUT',
                 headers: {
@@ -2111,7 +2121,7 @@ async function guardarUsuarioAdmin(event) {
             alert('¡Usuario actualizado con éxito!');
         } else {
             // Modo Creación (POST) — endpoint exclusivo de ADMIN.
-            const dto = { nombre, apellido, email, password, rol };
+            const dto = { nombre, apellido, email, telefono, direccion, password, rol };
             const res = await fetch('/api/auth/usuarios', {
                 method: 'POST',
                 headers: {

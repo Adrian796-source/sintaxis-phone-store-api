@@ -36,6 +36,13 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByResetToken(String resetToken);
 
     /**
+     * Resuelve el usuario propietario de un perfil comercial. Se usa como
+     * respaldo cuando la relación inversa Cliente.usuario no está inicializada
+     * en el contexto de persistencia actual.
+     */
+    Optional<Usuario> findByClienteIdCliente(Long idCliente);
+
+    /**
      * Usuarios ordenados del más nuevo al más antiguo.
      * El ID es secuencial, por lo que refleja el orden de alta/registro.
      */

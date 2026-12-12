@@ -30,6 +30,8 @@ function crearEntorno({ status = 201, ok = true } = {}) {
         adminUserNombre: 'Ana',
         adminUserApellido: 'Gómez',
         adminUserEmail: 'ana@example.com',
+        adminUserTelefono: '+54 9 11 1234-5678',
+        adminUserDireccion: 'Av. Corrientes 1234',
         adminUserPassword: 'secreto123',
         adminUserRol: 'EMPLEADO'
     };

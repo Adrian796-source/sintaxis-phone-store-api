@@ -39,4 +39,12 @@ public class UsuarioUpdateDTO {
 
     @Schema(description = "Estado activo del usuario", example = "true")
     private boolean activo = true;
+
+    @Schema(description = "Teléfono del cliente asociado (opcional; si se omite, conserva el valor actual)",
+            example = "+54 9 11 1234-5678")
+    private String telefono;
+
+    @Schema(description = "Dirección del cliente asociado (opcional; si se omite, conserva el valor actual)",
+            example = "Av. Corrientes 1234, CABA")
+    private String direccion;
 }
