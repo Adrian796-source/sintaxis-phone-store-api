@@ -39,8 +39,8 @@ public class SecurityConfig {
     private static final String ROLE_EMPLEADO = "ROLE_EMPLEADO";
     private static final String ROLE_CLIENTE = "ROLE_CLIENTE";
 
-    // Solo en modo reporte mientras se revisan los reportes del navegador.
-    private static final String CSP_REPORT_ONLY_POLICY =
+    // Política CSP aplicada en modo enforcing.
+    private static final String CSP_POLICY =
             "default-src 'self'; "
                     + "script-src 'self'; "
                     + "style-src 'self'; "
@@ -116,8 +116,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .headers(headers -> headers
                         .contentSecurityPolicy(csp -> csp
-                                .policyDirectives(CSP_REPORT_ONLY_POLICY)
-                                .reportOnly()))
+                                .policyDirectives(CSP_POLICY)))
                 .authorizeHttpRequests(auth -> auth
                         // Preflight CORS: no expone datos y debe resolverse antes de exigir JWT.
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()

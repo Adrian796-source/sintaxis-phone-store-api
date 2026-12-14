@@ -58,17 +58,19 @@ class SecurityConfigTest {
     }
 
     @Test
-    void shouldSendContentSecurityPolicyInReportOnlyMode() throws Exception {
+    void shouldSendContentSecurityPolicyInEnforcingMode() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
-                .andExpect(header().doesNotExist("Content-Security-Policy"))
-                .andExpect(header().string("Content-Security-Policy-Report-Only",
+                .andExpect(header().doesNotExist("Content-Security-Policy-Report-Only"))
+                .andExpect(header().string("Content-Security-Policy",
+                        containsString("default-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy",
                         containsString("script-src 'self'")))
-                .andExpect(header().string("Content-Security-Policy-Report-Only",
+                .andExpect(header().string("Content-Security-Policy",
                         containsString("style-src 'self'")))
-                .andExpect(header().string("Content-Security-Policy-Report-Only",
+                .andExpect(header().string("Content-Security-Policy",
                         containsString("img-src 'self'")))
-                .andExpect(header().string("Content-Security-Policy-Report-Only",
+                .andExpect(header().string("Content-Security-Policy",
                         containsString("connect-src 'self'")));
     }
 
