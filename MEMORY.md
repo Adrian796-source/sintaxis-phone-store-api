@@ -1,6 +1,14 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Acentos Dorados con Botones Cian y Toques Magenta
+## Última Actualización: Hallazgos de Auditoría de Seguridad (Rate Limiting, CSP y Swagger Prod)
+
+- [x] **Rate limiting (`ce2d57e`):** se agregó Bucket4j 8.10.1. `POST /api/auth/login` limita por IP (default 10/min) y `POST /api/auth/forgot-password` por email (default 3/hora, adicional al cooldown de 60 s). Al exceder responde `429 Too Many Requests` con header `Retry-After` en segundos y cuerpo JSON uniforme. Límites configurables por `app.security.rate-limit.*` con variables de entorno `AUTH_RATE_LIMIT_*`.
+- [x] **CSP (`06fa8ab`):** `SecurityConfig` emite `Content-Security-Policy-Report-Only` con `'self'` para scripts, estilos, imágenes, fuentes y conexiones (`default-src`, `script-src`, `style-src`, `img-src`, `connect-src`, `font-src`, `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`). No se envía `Content-Security-Policy` aplicada; queda solo en modo reporte.
+- [x] **Swagger:** ya estaba deshabilitado exclusivamente en `src/main/resources/application-prod.properties` con `springdoc.api-docs.enabled=false` y `springdoc.swagger-ui.enabled=false`; no se requirió diff adicional.
+- [x] **Tests:** nuevos `RateLimitIntegrationTest` (login 429 por IP y forgot-password 429 por email con `Retry-After`) y caso CSP en `SecurityConfigTest`; `AuthControllerTest` actualizado con el mock del limitador. Suite completa: **557 tests, 0 failures, 0 errors, BUILD SUCCESS** en perfil `test` (H2).
+- [x] **Restricciones respetadas:** no se modificaron `.env` ni archivos de configuración no relacionados; límites y tests usan propiedades/variables de entorno.
+
+## Actualización Anterior: Acentos Dorados con Botones Cian y Toques Magenta
 
 - [x] **Botones revertidos a cian:** los `btn-primary` de login, registro, recuperación, pago, formularios admin, recibo y confirmación de stock volvieron al cian original. Los tabs del admin y “Nueva Subcategoría” también volvieron al cian.
 - [x] **Magenta puntual:** “Cerrar Sesión” y todos los “Eliminar” (carrito, usuarios, clientes, productos, subcategorías y confirmación destructiva) usan `--accent-magenta` (`#EC4899`). “Stock Crítico” usa el mismo magenta como acento.
@@ -478,13 +486,4 @@
 - [x] **Endurecimiento de Autorización en Endpoints de Reposición de Stock (`PATCH .../stock`):**
      - Se añadieron matchers `PATCH` para `/api/celulares/**` y `/api/accesorios/**` en `SecurityConfig` exigiendo `ROLE_ADMIN` o `ROLE_EMPLEADO`, cubriendo el bypass previo por el que un `ROLE_CLIENTE` autenticado podía inflar el inventario.
      - Defensa en profundidad: se agregó `@PreAuthorize("hasAnyRole('ADMIN','EMPLEADO')")` en `CelularController.reponerStock` y `AccesorioController.reponerStock`.
-     - Tests de integración reales en `SecurityDataIntegrityIntegrationTest` con H2: CLIENTE recibe 403 (celulares y accesorios), ADMIN y EMPLEADO reponen stock correctamente, verificando que el stock no se modifica en los intentos denegados.
-     - **Suite Verificada:** 517 tests pasando exitosamente (`mvn test`, perfil `test`, H2), 0 fallos y 0 errores.
-- [x] **Dockerización de Producción y Endurecimiento de Configuración:**
-     - `Dockerfile`: etapa final sobre `eclipse-temurin:17-jre-alpine`, usuario no-root `app` (UID/GID 1000), `/app/uploads` propio y escribible, `HEALTHCHECK` liviano con `wget` sobre `/`, y copia del JAR con `--chown`.
-     - `docker-compose.yml`: `SPRING_PROFILES_ACTIVE=prod` y `MP_SIMULATION_ENABLED=false` forzados, secretos vía `env_file: .env`, sin puerto público de PostgreSQL (solo red interna), bind mount `./uploads:/app/uploads` para UID 1000, y `SPRING_JPA_HIBERNATE_DDL_AUTO` configurable para el primer arranque.
-     - `application-prod.properties`: `ddl-auto=validate`, `show-sql=false`, Swagger/OpenAPI deshabilitado y `server.forward-headers-strategy=framework`.
-     - CORS configurable por `CORS_ALLOWED_ORIGINS` (`SecurityConfig` + `application.properties`), con default seguro y sin regresión para orígenes locales.
-     - `DB_SSLMODE` configurable para permitir TLS en DB externa o tráfico interno Docker sin TLS.
-     - Nuevo `.env.example` con todos los placeholders (JWT, MP, ADMIN, DB, CORS) y `.gitignore` ajustado para versionarlo sin exponer `.env`.
-     - Verificación: `docker compose config` OK, `docker build` OK (imagen `sintaxis-api:prod`), usuario `uid=1000(app)`, `/app/uploads` escribible, healthcheck configurado, y **517 tests pasando** (0 fallos, 0 errores).
+     - Tests de integración reales en `SecurityDataIntegrityIntegrationTest` con H2: CLIENTE recibe 403 (celulares y accesorios), ADMIN y EMPLEADO re
