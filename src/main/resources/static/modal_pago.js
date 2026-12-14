@@ -8,20 +8,20 @@ function construirResumenPagoHtml() {
     if (!resumen.items) return '';
 
     return `
-        <div style="background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 0.85rem 1rem; margin-bottom: 1.25rem; font-size: 0.82rem;">
+        <div class="payment-summary" style="background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 0.85rem 1rem; margin-bottom: 1.25rem; font-size: 0.82rem;">
             <div style="display: flex; justify-content: space-between; gap: 1rem; color: var(--text-secondary);">
                 <span>Subtotal (${resumen.items} ${resumen.items === 1 ? 'artículo' : 'artículos'})</span>
                 <span style="font-family: 'JetBrains Mono', monospace; color: var(--text-main);">${formatearMoneda(resumen.subtotal)}</span>
             </div>
             ${vip ? `
-                <div style="display: flex; justify-content: space-between; gap: 1rem; color: var(--success-emerald); margin-top: 0.3rem;">
+                <div style="display: flex; justify-content: space-between; gap: 1rem; color: var(--accent-gold); margin-top: 0.3rem;">
                     <span>👑 Descuento VIP (10%)</span>
-                    <span style="font-family: 'JetBrains Mono', monospace; font-weight: 600;">-${formatearMoneda(resumen.descuento)}</span>
+                    <span style="font-family: 'JetBrains Mono', monospace; font-weight: 600; color: var(--accent-gold);">-${formatearMoneda(resumen.descuento)}</span>
                 </div>
             ` : ''}
             <div style="display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px solid var(--border-color); font-weight: 700; color: var(--text-main);">
                 <span>Total</span>
-                <span style="font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">${formatearMoneda(resumen.total)}</span>
+                <span style="font-family: 'JetBrains Mono', monospace; color: var(--accent-gold);">${formatearMoneda(resumen.total)}</span>
             </div>
         </div>
     `;

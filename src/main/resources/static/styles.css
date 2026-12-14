@@ -1,23 +1,663 @@
-/* Animaciones para Landing Page */
+/* ============================================================
+   Landing page — guía de compra (mobile-first)
+   ============================================================ */
 @keyframes landingFadeIn {
-    from { opacity: 0; transform: translateY(20px); }
+    from { opacity: 0; transform: translateY(16px); }
     to { opacity: 1; transform: translateY(0); }
 }
 
-.virtud-card:hover {
-    transform: translateY(-8px);
-    border-color: var(--accent-cyan) !important;
-    box-shadow: 0 10px 30px -10px rgba(56, 189, 248, 0.2);
-    background: var(--surface-hover) !important;
+#landingPageView {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    overflow-y: auto;
+    padding: 0 1.5rem;
+    text-align: left;
+    background:
+        radial-gradient(900px 480px at 82% -10%, rgba(56, 189, 248, 0.1), transparent 62%),
+        radial-gradient(700px 420px at -10% 38%, rgba(231, 178, 91, 0.05), transparent 60%),
+        var(--bg-canvas);
 }
 
-/* Ajustes responsivos para landing */
-@media (max-width: 768px) {
-    #landingPageView h1 {
-        font-size: 3rem !important;
+#landingPageView :focus-visible {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: 3px;
+}
+
+.landing-shell {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 1.25rem 0 2.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3.5rem;
+}
+
+/* Barra superior */
+.landing-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.landing-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+}
+
+.brand-logo {
+    width: var(--brand-logo-size);
+    height: var(--brand-logo-size);
+    min-width: var(--brand-logo-size);
+    min-height: var(--brand-logo-size);
+    max-width: var(--brand-logo-size);
+    max-height: var(--brand-logo-size);
+    flex-shrink: 0;
+    object-fit: contain;
+    border-radius: 50%;
+}
+
+.landing-brand img {
+    filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.35));
+}
+
+.landing-brand-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+    line-height: 1.05;
+}
+
+.landing-brand-name {
+    font-size: 1.625rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--text-main);
+}
+
+.landing-brand-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+}
+
+.landing-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+}
+
+.landing-btn-sm {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.8rem;
+}
+
+.landing-text-btn {
+    background: none;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    padding: 0.3rem 0;
+    font: inherit;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.landing-text-btn:hover {
+    color: var(--accent-cyan);
+    border-bottom-color: var(--accent-cyan);
+}
+
+/* Hero */
+.landing-hero {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2.25rem;
+    align-items: center;
+    animation: landingFadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.landing-kicker {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+}
+
+.landing-kicker::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--accent-cyan);
+    box-shadow: 0 0 10px var(--accent-cyan);
+}
+
+.landing-h1 {
+    font-size: clamp(2.5rem, 10vw, 4.4rem);
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.landing-h1 span {
+    color: var(--accent-cyan);
+    text-shadow: 0 0 34px rgba(56, 189, 248, 0.35);
+}
+
+.landing-lede {
+    margin-top: 1.35rem;
+    max-width: 56ch;
+    font-size: 1rem;
+    line-height: 1.7;
+    color: var(--text-secondary);
+}
+
+.landing-cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+    margin-top: 1.75rem;
+}
+
+.landing-cta {
+    flex: 1 1 190px;
+    justify-content: center;
+    padding: 0.85rem 1.5rem;
+    font-size: 0.95rem;
+}
+
+.landing-micro {
+    margin-top: 1rem;
+    max-width: 46ch;
+    font-size: 0.74rem;
+    line-height: 1.55;
+    color: var(--text-muted);
+}
+
+/* Pase de fidelidad (elemento destacado del hero) */
+.landing-pass {
+    position: relative;
+    overflow: hidden;
+    padding: 1.5rem;
+    border: 1px solid var(--accent-gold-line);
+    border-radius: 16px;
+    background: linear-gradient(160deg, #151A26 0%, #10131B 58%, #0C0E14 100%);
+    box-shadow: 0 26px 60px -34px rgba(0, 0, 0, 0.95);
+}
+
+.landing-pass::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 10%;
+    right: 10%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent-gold), transparent);
+    opacity: 0.8;
+}
+
+.landing-pass::after {
+    content: '';
+    position: absolute;
+    right: -35%;
+    bottom: -55%;
+    width: 80%;
+    aspect-ratio: 1;
+    background: radial-gradient(circle, rgba(231, 178, 91, 0.14), transparent 65%);
+    pointer-events: none;
+}
+
+.landing-pass-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.landing-pass-brand {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+}
+
+.landing-pass-tier {
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--accent-gold-line);
+    border-radius: 50px;
+    background: var(--accent-gold-soft);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    color: var(--accent-gold);
+    white-space: nowrap;
+}
+
+.landing-pass-main {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-top: 2.25rem;
+}
+
+.landing-pass-value {
+    font-size: clamp(3.2rem, 14vw, 4.5rem);
+    line-height: 0.9;
+    letter-spacing: -0.06em;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.landing-pass-caption {
+    max-width: 28ch;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.landing-pass-grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+}
+
+.landing-pass-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--accent-gold-line);
+}
+
+.landing-pass-stat strong {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent-gold);
+}
+
+.landing-pass-stat span {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+}
+
+.landing-pass-foot {
+    position: relative;
+    z-index: 1;
+    margin-top: 1.5rem;
+    font-size: 0.68rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+
+/* Secciones con riel numerado */
+.landing-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.landing-section-head {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.7rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.landing-rail {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.landing-rail-gold {
+    color: var(--accent-gold);
+}
+
+.landing-h2 {
+    font-size: clamp(1.55rem, 5.5vw, 2.3rem);
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.landing-section-intro {
+    margin-top: 0.7rem;
+    max-width: 56ch;
+    font-size: 0.92rem;
+    line-height: 1.65;
+    color: var(--text-secondary);
+}
+
+/* Cómo comprar */
+.landing-steps {
+    list-style: none;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.9rem;
+}
+
+.landing-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    padding: 1.4rem;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--surface);
+}
+
+.landing-step-number {
+    position: absolute;
+    top: 1.2rem;
+    right: 1.25rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+
+.landing-step-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-radius: 10px;
+    background: var(--accent-cyan-glow);
+    color: var(--accent-cyan);
+}
+
+.landing-step h3 {
+    padding-right: 2rem;
+    font-size: 0.98rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text-main);
+}
+
+.landing-step p {
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+
+.landing-section-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+}
+
+.landing-section-actions .btn {
+    padding: 0.75rem 1.35rem;
+}
+
+/* Puntos y beneficios */
+.landing-points {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+    padding: 1.5rem;
+    border: 1px solid var(--accent-gold-line);
+    border-radius: 16px;
+    background:
+        radial-gradient(120% 120% at 0% 0%, rgba(231, 178, 91, 0.08), transparent 55%),
+        var(--surface);
+}
+
+.landing-points-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.landing-ledger {
+    align-self: start;
+    padding: 0.2rem 1.1rem 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: rgba(9, 10, 15, 0.55);
+}
+
+.landing-ledger-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px dashed #262B38;
+}
+
+.landing-ledger-row:last-of-type {
+    border-bottom: 0;
+}
+
+.landing-ledger-row span {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.landing-ledger-row strong {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-align: right;
+    color: var(--accent-gold);
+}
+
+.landing-ledger-note {
+    padding: 0.85rem 0 0.9rem;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.7rem;
+    line-height: 1.6;
+    color: var(--text-muted);
+}
+
+.landing-ledger-note strong {
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+/* Soporte y footer */
+.landing-support {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.landing-support-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    align-content: start;
+}
+
+.landing-support-nav h3 {
+    margin-bottom: 0.65rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+
+.landing-support-nav ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.45rem;
+}
+
+.landing-support-nav button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.84rem;
+    text-align: left;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.landing-support-nav button:hover {
+    color: var(--accent-cyan);
+}
+
+.landing-footer-brand {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.landing-footer-parent {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+}
+
+.landing-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.73rem;
+    color: var(--text-muted);
+}
+
+.landing-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.landing-footer-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.73rem;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.landing-footer-link:hover {
+    color: var(--text-secondary);
+}
+
+@media (hover: hover) and (min-width: 820px) {
+    .landing-step {
+        transition: border-color 0.2s ease, transform 0.2s ease;
     }
-    #landingPageView p {
-        font-size: 1rem !important;
+
+    .landing-step:hover {
+        transform: translateY(-4px);
+        border-color: rgba(56, 189, 248, 0.35);
+    }
+}
+
+@media (min-width: 820px) {
+    #landingPageView {
+        padding: 0 2rem;
+    }
+
+    .landing-shell {
+        padding: 1.5rem 0 3rem;
+        gap: 5rem;
+    }
+
+    .landing-hero {
+        grid-template-columns: minmax(0, 1.12fr) minmax(300px, 0.88fr);
+        gap: clamp(2rem, 4vw, 3.5rem);
+    }
+
+    .landing-pass {
+        padding: 2rem;
+    }
+
+    .landing-section-head {
+        grid-template-columns: 150px minmax(0, 1fr);
+        gap: 1.5rem;
+        padding-top: 1.25rem;
+    }
+
+    .landing-steps {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+    }
+
+    .landing-points {
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        gap: clamp(1.5rem, 4vw, 3rem);
+        padding: clamp(1.75rem, 3.5vw, 2.6rem);
+        align-items: start;
+    }
+
+    .landing-support {
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 0.75fr);
+        gap: clamp(1.5rem, 4vw, 3rem);
+        padding-top: 1.75rem;
+    }
+
+    .landing-footer {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+}
+
+@media (max-width: 420px) {
+    .landing-support-nav {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .landing-hero {
+        animation: none;
+    }
+
+    .landing-step,
+    .landing-text-btn,
+    .landing-support-nav button,
+    .landing-footer-link {
+        transition: none;
     }
 }
 
@@ -81,6 +721,14 @@
     --danger-bg: rgba(244, 63, 94, 0.1);
     --success-emerald: #10B981;
     --success-bg: rgba(16, 185, 129, 0.1);
+    --accent-gold: #E7B25B;
+    --accent-gold-soft: rgba(231, 178, 91, 0.1);
+    --accent-gold-line: rgba(231, 178, 91, 0.28);
+    --accent-magenta: #EC4899;
+    --accent-magenta-soft: rgba(236, 72, 153, 0.1);
+    --accent-magenta-line: rgba(236, 72, 153, 0.32);
+    --brand-logo-size: 110px;
+    --cart-drawer-width: min(400px, 100vw);
     --radius: 8px;
     --shadow-kyu: 0 4px 20px -2px rgba(0, 0, 0, 0.5);
 }
@@ -940,16 +1588,34 @@ tr:hover td {
 .cart-drawer {
     position: fixed;
     top: 0;
-    right: -420px;
-    width: 400px;
+    right: calc(-1 * var(--cart-drawer-width) - 20px);
+    width: var(--cart-drawer-width);
+    max-width: 100vw;
     height: 100vh;
-    background: var(--surface);
-    border-left: 1px solid var(--border-color);
-    box-shadow: -10px 0 30px rgba(0, 0, 0, 0.7);
+    height: 100dvh;
+    background:
+        radial-gradient(120% 55% at 100% 100%, rgba(231, 178, 91, 0.08), transparent 62%),
+        radial-gradient(90% 50% at 0% 0%, rgba(236, 72, 153, 0.04), transparent 60%),
+        var(--surface);
+    border-left: 1px solid rgba(231, 178, 91, 0.42);
+    box-shadow: -18px 0 48px rgba(0, 0, 0, 0.75), inset 1px 0 0 rgba(231, 178, 91, 0.08);
     z-index: 1000;
     display: flex;
     flex-direction: column;
     transition: right 0.3s ease;
+}
+
+.cart-drawer::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 12%;
+    right: 12%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent-gold), transparent);
+    opacity: 0.8;
+    pointer-events: none;
+    z-index: 2;
 }
 
 .cart-drawer.open {
@@ -958,15 +1624,18 @@ tr:hover td {
 
 .cart-header {
     padding: 1.5rem;
-    border-bottom: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--accent-gold-line);
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: #0E1017;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    background: linear-gradient(180deg, rgba(231, 178, 91, 0.04), transparent 70%), #0E1017;
 }
 
 .cart-header h2 {
-    font-size: 1.125rem;
+    min-width: 0;
+    font-size: clamp(1rem, 2.8vw, 1.125rem);
     font-weight: 600;
     display: flex;
     align-items: center;
@@ -986,10 +1655,17 @@ tr:hover td {
     display: flex;
     gap: 1rem;
     align-items: center;
-    background: var(--bg-canvas);
+    background:
+        linear-gradient(160deg, rgba(231, 178, 91, 0.04), transparent 60%),
+        var(--bg-canvas);
     border: 1px solid var(--border-color);
     padding: 0.75rem;
     border-radius: var(--radius);
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.cart-item:hover {
+    border-color: var(--accent-gold-line);
 }
 
 .cart-item img {
@@ -997,7 +1673,7 @@ tr:hover td {
     height: 50px;
     object-fit: cover;
     border-radius: 4px;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--accent-gold-line);
 }
 
 .cart-item-details {
@@ -1020,6 +1696,7 @@ tr:hover td {
 .cart-item-controls {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.5rem;
     margin-top: 0.4rem;
 }
@@ -1044,8 +1721,11 @@ tr:hover td {
 
 .cart-footer {
     padding: 1.5rem;
-    border-top: 1px solid var(--border-color);
-    background: #0E1017;
+    border-top: 1px solid var(--accent-gold-line);
+    background:
+        radial-gradient(120% 120% at 100% 100%, rgba(236, 72, 153, 0.05), transparent 60%),
+        linear-gradient(180deg, rgba(231, 178, 91, 0.05), transparent 55%),
+        #0E1017;
 }
 
 .cart-total {
@@ -1054,12 +1734,13 @@ tr:hover td {
     align-items: center;
     font-size: 1.125rem;
     font-weight: 600;
-    margin-bottom: 1rem;
+    padding-top: 0.9rem;
+    margin-bottom: 0.4rem;
 }
 
 .cart-total span:last-child {
     font-family: 'JetBrains Mono', monospace;
-    color: var(--accent-cyan);
+    color: var(--accent-gold);
 }
 
 .btn-add-cart {
@@ -1259,6 +1940,13 @@ tr:hover td {
 
 .cart-summary {
     margin-bottom: 1rem;
+    padding: 0.3rem 1rem 0.5rem;
+    border: 1px solid rgba(231, 178, 91, 0.34);
+    border-radius: 12px;
+    background:
+        linear-gradient(180deg, rgba(231, 178, 91, 0.06), transparent 45%),
+        rgba(9, 10, 15, 0.55);
+    box-shadow: inset 0 1px 0 rgba(231, 178, 91, 0.07);
 }
 
 .cart-summary-line {
@@ -1268,28 +1956,34 @@ tr:hover td {
     gap: 1rem;
     font-size: 0.82rem;
     color: var(--text-secondary);
-    padding: 0.2rem 0;
+    padding: 0.65rem 0;
+    border-bottom: 1px dashed #262B38;
 }
 
 .cart-summary-line span:last-child {
     font-family: 'JetBrains Mono', monospace;
-    color: var(--text-main);
+    color: var(--accent-gold);
 }
 
 .cart-discount-row {
-    color: var(--success-emerald);
+    color: var(--accent-gold);
 }
 
 .cart-discount-row span:last-child {
-    color: var(--success-emerald);
+    color: var(--accent-gold);
     font-weight: 600;
 }
 
 .cart-vip-hint {
     margin-top: 0.35rem;
+    margin-bottom: 0.35rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--accent-gold-line);
+    border-radius: 8px;
+    background: var(--accent-gold-soft);
     font-size: 0.72rem;
-    line-height: 1.4;
-    color: var(--text-muted);
+    line-height: 1.5;
+    color: var(--accent-gold);
 }
 
 .cart-empty-actions {
@@ -1529,11 +2223,311 @@ tr:hover td {
     white-space: nowrap;
 }
 
+/* ============================================================
+   Acentos dorados — Login, Carrito, Pago y Panel Admin
+   ============================================================ */
+
+/* Superficies: borde dorado, halo cálido y una pizca de magenta */
+#loginModal > div,
+#registerModal > div,
+#forgotPasswordModal > div,
+#paymentModal > div,
+#paymentDetailModal > div,
+#userFormModal > div,
+#productFormModal > div,
+#stockModal > div,
+#clienteFormModal > div,
+#subcategoriaModal > div,
+#adminModal > div,
+#receiptModal .receipt-dialog {
+    --accent-gold-line: rgba(231, 178, 91, 0.34);
+    position: relative;
+    background-image:
+        radial-gradient(120% 80% at 100% 0%, rgba(231, 178, 91, 0.08), transparent 58%),
+        radial-gradient(90% 70% at 0% 100%, rgba(236, 72, 153, 0.04), transparent 62%);
+    border-color: var(--accent-gold-line) !important;
+    box-shadow:
+        0 26px 60px -34px rgba(0, 0, 0, 0.95),
+        inset 0 1px 0 rgba(231, 178, 91, 0.08) !important;
+}
+
+/* Hairline superior, el detalle firma de la home */
+#loginModal > div::before,
+#registerModal > div::before,
+#forgotPasswordModal > div::before,
+#paymentModal > div::before,
+#paymentDetailModal > div::before,
+#userFormModal > div::before,
+#productFormModal > div::before,
+#stockModal > div::before,
+#clienteFormModal > div::before,
+#subcategoriaModal > div::before,
+#adminModal > div::before,
+#receiptModal .receipt-dialog::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 10%;
+    right: 10%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent-gold), transparent);
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+/* Cabeceras internas y toolbar del admin */
+#userFormModal > div > div:first-child,
+#productFormModal > div > div:first-child,
+#stockModal > div > div:first-child,
+#clienteFormModal > div > div:first-child,
+#subcategoriaModal > div > div:first-child,
+#subcategoriaDeleteModal > div > div:first-child,
+#adminModal > div > div:first-child,
+#receiptModal .receipt-dialog-header {
+    background:
+        linear-gradient(180deg, rgba(231, 178, 91, 0.06), transparent 72%),
+        #0E1017 !important;
+    border-bottom-color: var(--accent-gold-line) !important;
+}
+
+#adminToolbar {
+    background:
+        linear-gradient(180deg, rgba(231, 178, 91, 0.05), transparent 70%),
+        var(--bg-canvas) !important;
+    border-bottom-color: var(--accent-gold-line) !important;
+}
+
+/* Inputs y focos dorados */
+#loginModal .search-input,
+#registerModal .search-input,
+#forgotPasswordModal .search-input,
+#paymentModal .search-input,
+#paymentDetailModal .search-input,
+#adminSearchInput,
+#userFormModal input,
+#userFormModal select,
+#productFormModal input,
+#productFormModal select,
+#productFormModal textarea,
+#stockModal input,
+#clienteFormModal input,
+#subcategoriaModal input,
+#subcategoriaModal select,
+#subcategoriaDeleteModal input,
+#subcategoriaDeleteModal select {
+    border-color: rgba(231, 178, 91, 0.3) !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#loginModal .search-input:focus,
+#registerModal .search-input:focus,
+#forgotPasswordModal .search-input:focus,
+#paymentModal .search-input:focus,
+#paymentDetailModal .search-input:focus,
+#adminSearchInput:focus,
+#userFormModal input:focus,
+#userFormModal select:focus,
+#productFormModal input:focus,
+#productFormModal select:focus,
+#productFormModal textarea:focus,
+#stockModal input:focus,
+#clienteFormModal input:focus,
+#subcategoriaModal input:focus,
+#subcategoriaModal select:focus {
+    border-color: var(--accent-gold) !important;
+    box-shadow: 0 0 0 3px var(--accent-gold-soft), 0 0 18px rgba(231, 178, 91, 0.12) !important;
+    outline: none;
+}
+
+/* Botones de sesión y eliminación: magenta puntual sobre el tema dorado */
+#loginModal .btn-session,
+#registerModal .btn-session,
+#forgotPasswordModal .btn-session,
+#adminModal .btn-session,
+#miPerfilModal .btn-session,
+#inactivityModal .btn-session,
+.purchase-confirmation-actions .btn-session,
+.cart-item .btn-remove,
+#adminModal .btn-delete,
+#userFormModal .btn-delete,
+#productFormModal .btn-delete,
+#clienteFormModal .btn-delete,
+#subcategoriaModal .btn-delete,
+#subcategoriaDeleteModal .btn-delete,
+#adminModal .btn-danger-soft,
+#userFormModal .btn-danger-soft,
+#productFormModal .btn-danger-soft,
+#clienteFormModal .btn-danger-soft,
+#subcategoriaModal .btn-danger-soft,
+#subcategoriaDeleteModal .btn-danger-soft {
+    background: var(--accent-magenta-soft);
+    border-color: var(--accent-magenta-line) !important;
+    color: var(--accent-magenta) !important;
+}
+
+#loginModal .btn-session:hover,
+#registerModal .btn-session:hover,
+#forgotPasswordModal .btn-session:hover,
+#adminModal .btn-session:hover,
+#miPerfilModal .btn-session:hover,
+#inactivityModal .btn-session:hover,
+.purchase-confirmation-actions .btn-session:hover,
+.cart-item .btn-remove:hover,
+#adminModal .btn-delete:hover,
+#userFormModal .btn-delete:hover,
+#productFormModal .btn-delete:hover,
+#clienteFormModal .btn-delete:hover,
+#subcategoriaModal .btn-delete:hover,
+#subcategoriaDeleteModal .btn-delete:hover,
+#adminModal .btn-danger-soft:hover,
+#userFormModal .btn-danger-soft:hover,
+#productFormModal .btn-danger-soft:hover,
+#clienteFormModal .btn-danger-soft:hover,
+#subcategoriaModal .btn-danger-soft:hover,
+#subcategoriaDeleteModal .btn-danger-soft:hover {
+    background: rgba(236, 72, 153, 0.18);
+    border-color: var(--accent-magenta) !important;
+    color: var(--accent-magenta) !important;
+    box-shadow: 0 0 14px rgba(236, 72, 153, 0.2);
+}
+
+/* Panel admin: tabs, métricas y tablas */
+#adminTabs .btn {
+    white-space: nowrap;
+    transition: filter 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+#adminTabs .btn:hover {
+    filter: brightness(1.15);
+}
+
+#adminModal h2 > span {
+    background: var(--accent-gold-soft) !important;
+    border-color: var(--accent-gold-line) !important;
+    color: var(--accent-gold) !important;
+}
+
+#adminVentasSection {
+    background-image:
+        radial-gradient(120% 80% at 100% 0%, rgba(231, 178, 91, 0.05), transparent 60%) !important;
+}
+
+#adminVentasSection > div {
+    border-color: var(--accent-gold-line) !important;
+}
+
+#adminModal .metric-card {
+    border-color: var(--accent-gold-line) !important;
+}
+
+#adminModal .metric-card.accent::after {
+    background: var(--accent-gold);
+    box-shadow: 0 0 12px rgba(231, 178, 91, 0.4);
+}
+
+#adminVentasTotalIngresos {
+    color: var(--accent-gold) !important;
+}
+
+#adminModal thead th {
+    border-bottom-color: var(--accent-gold-line) !important;
+}
+
+#adminModal tr:hover td {
+    background-color: rgba(231, 178, 91, 0.045) !important;
+}
+
+#adminModal .admin-price {
+    color: var(--accent-gold) !important;
+}
+
+/* Recibo (se imprime en blanco y negro) */
+#receiptModal .receipt-grand-total span:last-child {
+    color: var(--accent-gold);
+}
+
+#receiptModal .receipt-dialog-body {
+    box-shadow: inset 0 0 0 1px rgba(231, 178, 91, 0.05);
+}
+
+/* Pago: resumen y métodos */
+#paymentModal .payment-summary,
+#paymentDetailModal .payment-summary {
+    border-color: var(--accent-gold-line) !important;
+    background:
+        linear-gradient(180deg, rgba(231, 178, 91, 0.06), transparent 60%),
+        var(--bg-canvas) !important;
+    box-shadow: inset 0 1px 0 rgba(231, 178, 91, 0.07);
+}
+
+#paymentModal .pay-method-btn:hover,
+#paymentDetailModal .pay-method-btn:hover {
+    border-color: var(--accent-gold-line) !important;
+    background: rgba(231, 178, 91, 0.05) !important;
+}
+
+@media print {
+    #receiptModal .receipt-dialog {
+        background-image: none !important;
+        border-color: #dddddd !important;
+        box-shadow: none !important;
+    }
+
+    #receiptModal .receipt-dialog::before {
+        display: none !important;
+    }
+}
+
 /* ===== Responsive mobile-first (375px) ===== */
 @media (max-width: 600px) {
+    :root {
+        --brand-logo-size: 76px;
+    }
+
     body {
         padding: 1.25rem 1rem 2rem;
         overflow-x: hidden;
+    }
+
+    #landingPageView {
+        padding: 0 1rem;
+    }
+
+    .landing-shell {
+        padding: 1rem 0 2rem;
+        gap: 3rem;
+    }
+
+    .landing-topbar {
+        gap: 0.75rem;
+    }
+
+    .landing-brand {
+        flex: 1 1 auto;
+        gap: 0.75rem;
+        min-width: 0;
+    }
+
+    .landing-brand-name {
+        font-size: 1.3rem;
+    }
+
+    .landing-brand-tag {
+        font-size: 0.64rem;
+    }
+
+    .landing-topbar-actions {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .landing-topbar-actions .btn,
+    .landing-topbar-actions .landing-text-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+        text-align: center;
     }
 
     header {
@@ -1544,13 +2538,7 @@ tr:hover td {
 
     .brand {
         gap: 0.75rem;
-    }
-
-    .brand > div[onclick] img {
-        width: 76px !important;
-        height: 76px !important;
-        min-width: 76px !important;
-        min-height: 76px !important;
+        min-width: 0;
     }
 
     .brand h1 {
@@ -1625,7 +2613,7 @@ tr:hover td {
     .cart-drawer {
         width: 100vw;
         max-width: 100vw;
-        right: -100vw;
+        right: calc(-100vw - 20px);
     }
 
     .cart-drawer.open {
@@ -1638,12 +2626,49 @@ tr:hover td {
         padding: 1rem;
     }
 
+    .cart-header {
+        align-items: flex-start;
+    }
+
+    .cart-item {
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 0.65rem;
+    }
+
+    .cart-item img {
+        width: 44px;
+        height: 44px;
+        flex-shrink: 0;
+    }
+
+    .cart-footer .btn {
+        width: 100%;
+        justify-content: center;
+    }
+
     #adminModal {
         padding: 0.5rem !important;
     }
 
     #adminModal > div {
         max-height: 96vh !important;
+    }
+
+    #adminModal > div > div:first-child {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 0.85rem;
+    }
+
+    #adminHeaderActions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    #adminHeaderActions .btn {
+        flex: 1;
+        justify-content: center;
     }
 
     #adminToolbar {
@@ -1718,16 +2743,26 @@ tr:hover td {
 }
 
 @media (max-width: 420px) {
-    #landingPageView {
-        padding: 2rem 1rem !important;
+    .landing-topbar-actions {
+        flex-direction: column;
+        align-items: stretch;
     }
 
-    #landingPageView h1 {
-        font-size: 2.6rem !important;
+    .landing-topbar-actions .btn,
+    .landing-topbar-actions .landing-text-btn {
+        width: 100%;
     }
 
-    .virtudes-grid {
-        grid-template-columns: 1fr !important;
+    .cart-header {
+        align-items: stretch;
+    }
+
+    .cart-header .btn {
+        align-self: flex-start;
+    }
+
+    .cart-total {
+        font-size: 1rem;
     }
 
     .purchase-confirmation-actions .btn {

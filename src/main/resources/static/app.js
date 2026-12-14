@@ -66,6 +66,32 @@ function mostrarLandingPage(mostrar) {
     }
 }
 
+// --- Navegación desde la portada pública ---
+// Oculta la landing y reutiliza los flujos existentes (tablas, modales y auth).
+function irAlCatalogoDesdeLanding(tab = 'todos') {
+    mostrarLandingPage(false);
+    cambiarTab(tab);
+    const toolbar = document.querySelector('.toolbar');
+    if (toolbar && toolbar.scrollIntoView) {
+        requestAnimationFrame(() => toolbar.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+}
+
+function abrirRegistroDesdeLanding() {
+    mostrarLandingPage(false);
+    abrirModalRegistroPublico();
+}
+
+function abrirLoginDesdeLanding() {
+    mostrarLandingPage(false);
+    toggleLoginModal(true);
+}
+
+function abrirRecuperarPasswordDesdeLanding() {
+    mostrarLandingPage(false);
+    abrirModalForgotPassword();
+}
+
 async function cargarProductos() {
     const gridCelulares = document.getElementById('gridCelulares');
     const containerAccesoriosSubcats = document.getElementById('containerAccesoriosSubcats');
@@ -687,7 +713,7 @@ function renderizarCarrito() {
                         <button class="qty-btn" onclick="cambiarCantidad(${idProd}, -1)" aria-label="Quitar una unidad">-</button>
                         <span class="mono" style="font-size: 0.8rem; font-weight: 600;">${item.cantidad}</span>
                         <button class="qty-btn" onclick="cambiarCantidad(${idProd}, 1)" aria-label="Agregar una unidad">+</button>
-                        <button class="btn btn-secondary" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; margin-left: auto; color: var(--danger-rose); border-color: rgba(244,63,94,0.3);" onclick="eliminarDelCarrito(${idProd})">Eliminar</button>
+                        <button class="btn btn-secondary btn-remove" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; margin-left: auto; color: var(--accent-magenta); border-color: var(--accent-magenta-line);" onclick="eliminarDelCarrito(${idProd})">Eliminar</button>
                     </div>
                 </div>
             </div>
@@ -967,7 +993,7 @@ function mostrarConfirmacionCompra({ idVenta = null, estado = 'Pendiente', mensa
             <div class="purchase-confirmation-actions">
                 <button type="button" class="btn btn-primary" id="purchaseConfirmationProfile">👤 Ver mi pedido (Mi Perfil)</button>
                 <button type="button" class="btn btn-secondary" id="purchaseConfirmationContinue">🛍️ Seguir comprando</button>
-                <button type="button" class="btn btn-secondary" id="purchaseConfirmationLogout">🚪 Cerrar sesión</button>
+                <button type="button" class="btn btn-secondary btn-session" id="purchaseConfirmationLogout" style="background: var(--accent-magenta-soft); color: var(--accent-magenta); border-color: var(--accent-magenta-line);">🚪 Cerrar sesión</button>
             </div>
         </div>
     `;
@@ -1043,7 +1069,7 @@ function actualizarUIAuth() {
         `;
     } else {
         let html = `
-            <button class="btn btn-secondary" style="color: var(--danger-rose); border-color: rgba(244,63,94,0.3);" onclick="cerrarSesion()">
+            <button class="btn btn-secondary btn-session" style="background: var(--accent-magenta-soft); color: var(--accent-magenta); border-color: var(--accent-magenta-line);" onclick="cerrarSesion()">
                 🚪 Cerrar Sesión
             </button>
             <button class="btn btn-primary" style="background: rgba(56, 189, 248, 0.15); color: var(--accent-cyan); border-color: rgba(56,189,248,0.3);" onclick="abrirModalMiPerfil()">
@@ -1852,8 +1878,8 @@ async function ejecutarRegistroPublico(event) {
         });
 
         if (!res.ok) {
-            const errJson = await res.json().catch(() => ({}));
-            throw new Error(errJson.message || 'Error al registrar la cuenta.');
+            const mensajeBackend = await leerMensajeErrorBackend(res);
+            throw new Error(mensajeBackend || 'Error al registrar la cuenta.');
         }
 
         const data = await res.json();
@@ -1977,7 +2003,7 @@ function renderizarTablaUsuarios(usuarios) {
                     <div class="product-title" style="font-size: 0.85rem;">${escapeHtml(u.nombre)}</div>
                     <div style="font-size: 0.70rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">ID: #${u.idUsuario}</div>
                 </td>
-                <td style="padding: 0.8rem 1rem; color: var(--text-secondary); font-size: 0.85rem;">
+                <td style="padding: 0.8rem 1rem; color: var(--text-main); font-size: 0.85rem;">
                     ${escapeHtml(u.apellido || '—')}
                 </td>
                 <td style="padding: 0.8rem 1rem; color: var(--text-secondary); font-size: 0.85rem;">
@@ -1997,7 +2023,7 @@ function renderizarTablaUsuarios(usuarios) {
                 </td>
                 <td style="padding: 0.8rem 1rem; text-align: right; display: flex; gap: 0.5rem; justify-content: flex-end;">
                     <button class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; border-color: var(--accent-cyan); color: var(--accent-cyan);" onclick="abrirModalEditarUsuario(${u.idUsuario})">✏️ Editar</button>
-                    <button class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; border-color: var(--danger-rose); color: var(--danger-rose);" onclick="eliminarUsuarioAdmin(${u.idUsuario}, '${escapeHtml(u.email)}')">🗑️ Eliminar</button>
+                    <button class="btn btn-secondary btn-delete" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; border-color: var(--accent-magenta-line); color: var(--accent-magenta);" onclick="eliminarUsuarioAdmin(${u.idUsuario}, '${escapeHtml(u.email)}')">🗑️ Eliminar</button>
                 </td>
             </tr>
         `;
@@ -2068,7 +2094,41 @@ async function abrirModalEditarUsuario(idUsuario) {
     }
 }
 
-function mensajeErrorUsuarioAdmin(res, accion) {
+// Frases estándar que Spring usa como `error` cuando no hay un handler propio;
+// mostrarlas tal cual no aporta información útil al usuario final.
+const MENSAJES_ERROR_GENERICOS_BACKEND = new Set([
+    'bad request', 'unauthorized', 'forbidden', 'not found',
+    'conflict', 'internal server error', 'unprocessable entity'
+]);
+
+/**
+ * Lee el cuerpo JSON de una respuesta de error del backend y devuelve el mensaje
+ * que haya enviado (campo `message` o `error`). Devuelve null si el cuerpo no es
+ * JSON válido o no trae un mensaje utilizable, para permitir un fallback genérico.
+ */
+async function leerMensajeErrorBackend(res) {
+    try {
+        const cuerpo = await res.clone().json();
+        if (cuerpo && typeof cuerpo === 'object') {
+            const mensaje = cuerpo.message || cuerpo.error;
+            if (typeof mensaje === 'string' && mensaje.trim()) {
+                const limpio = mensaje.trim();
+                if (!MENSAJES_ERROR_GENERICOS_BACKEND.has(limpio.toLowerCase())) {
+                    return limpio;
+                }
+            }
+        }
+    } catch (e) {
+        // El cuerpo no es JSON válido: se usará el mensaje genérico.
+    }
+    return null;
+}
+
+async function mensajeErrorUsuarioAdmin(res, accion) {
+    const mensajeBackend = await leerMensajeErrorBackend(res);
+    if (mensajeBackend) {
+        return mensajeBackend;
+    }
     if (res.status === 409) {
         return 'Error: El correo electrónico ya está registrado. Por favor, usa otro.';
     }
@@ -2115,7 +2175,7 @@ async function guardarUsuarioAdmin(event) {
             });
 
             if (!res.ok) {
-                throw new Error(mensajeErrorUsuarioAdmin(res, 'actualizar el usuario'));
+                throw new Error(await mensajeErrorUsuarioAdmin(res, 'actualizar el usuario'));
             }
 
             alert('¡Usuario actualizado con éxito!');
@@ -2132,7 +2192,7 @@ async function guardarUsuarioAdmin(event) {
             });
 
             if (!res.ok) {
-                throw new Error(mensajeErrorUsuarioAdmin(res, 'crear el usuario'));
+                throw new Error(await mensajeErrorUsuarioAdmin(res, 'crear el usuario'));
             }
 
             alert(`¡Usuario ${rol} creado con éxito!`);
@@ -2277,9 +2337,9 @@ function cambiarAdminTab(tab) {
                 btn.style.border = 'none';
             } else {
                 btn.style.background = 'transparent';
-                btn.style.color = t === 'stock-critico' ? 'var(--accent-cyan)' : 'var(--text-secondary)';
+                btn.style.color = t === 'stock-critico' ? 'var(--accent-magenta)' : 'var(--text-secondary)';
                 btn.style.fontWeight = '400';
-                btn.style.border = t === 'stock-critico' ? '1px solid rgba(56,189,248,0.3)' : '1px solid var(--border-color)';
+                btn.style.border = t === 'stock-critico' ? '1px solid var(--accent-magenta-line)' : '1px solid var(--border-color)';
             }
         }
     });
@@ -2470,7 +2530,7 @@ function renderizarTablaClientes(clientes) {
                 </td>
                 <td style="padding: 0.8rem 1rem; text-align: right; display: flex; gap: 0.5rem; justify-content: flex-end; align-items: center;">
                     <button class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" onclick='abrirEditarCliente(${JSON.stringify(c)})'>✏️ Editar</button>
-                    <button class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; border-color: var(--danger-rose); color: var(--danger-rose);" onclick="eliminarClienteAdmin(${idCliente}, '${escapeHtml(nombreCompleto)}')">🗑️ Eliminar</button>
+                    <button class="btn btn-secondary btn-delete" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; border-color: var(--accent-magenta-line); color: var(--accent-magenta);" onclick="eliminarClienteAdmin(${idCliente}, '${escapeHtml(nombreCompleto)}')">🗑️ Eliminar</button>
                 </td>
             </tr>
         `;
@@ -2863,7 +2923,7 @@ function renderizarTablaAdmin(productos) {
                     <span style="font-size: 0.85rem; color: var(--accent-cyan); font-weight: 500;">${escapeHtml(obtenerNombreSubcategoria(p) || 'N/A')}</span>
                 </td>
                 <td style="padding: 0.8rem 1rem;">
-                    <span class="mono" style="font-weight: 600; color: var(--accent-cyan);">$${Number(p.precio || 0).toLocaleString('es-ES', { minimumFractionDigits: 2 })}</span>
+                    <span class="mono admin-price" style="font-weight: 600; color: var(--accent-gold);">$${Number(p.precio || 0).toLocaleString('es-ES', { minimumFractionDigits: 2 })}</span>
                 </td>
                 <td style="padding: 0.8rem 1rem;">
                     <span class="mono ${esStockBajo ? 'badge badge-warning' : ''}" style="${esStockBajo ? '' : 'font-weight: 500;'}">
@@ -2881,7 +2941,7 @@ function renderizarTablaAdmin(productos) {
                         <button class="btn btn-secondary" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;" onclick="prepararEditarProducto(${idProd}, '${tipo}')">
                             ✏️ Editar
                         </button>
-                        <button class="btn btn-secondary" style="padding: 0.25rem 0.6rem; font-size: 0.75rem; color: var(--danger-rose); border-color: rgba(244,63,94,0.3);" onclick="eliminarProductoAdmin(${idProd}, '${tipo}', '${escapeHtml(p.nombre)}')">
+                        <button class="btn btn-secondary btn-delete" style="padding: 0.25rem 0.6rem; font-size: 0.75rem; color: var(--accent-magenta); border-color: var(--accent-magenta-line);" onclick="eliminarProductoAdmin(${idProd}, '${tipo}', '${escapeHtml(p.nombre)}')">
                             🗑️ Eliminar
                         </button>
                     </div>
@@ -3287,7 +3347,7 @@ function renderizarTablaSubcategoriasAdmin() {
             </td>
             <td style="padding: 0.8rem 1rem; text-align: right; white-space: nowrap;">
                 <button class="btn" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; background: rgba(56, 189, 248, 0.12); color: var(--accent-cyan); border: 1px solid rgba(56, 189, 248, 0.3); margin-right: 0.35rem;" onclick="abrirModalEditarSubcategoria(${id})">✏️ Editar</button>
-                <button class="btn" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; background: rgba(244, 63, 94, 0.12); color: var(--danger-rose); border: 1px solid rgba(244, 63, 94, 0.3);" onclick="eliminarSubcategoriaAdmin(${id})">🗑️ Eliminar</button>
+                <button class="btn btn-delete" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; background: var(--accent-magenta-soft); color: var(--accent-magenta); border: 1px solid var(--accent-magenta-line);" onclick="eliminarSubcategoriaAdmin(${id})">🗑️ Eliminar</button>
             </td>
         </tr>`;
     }).join('');

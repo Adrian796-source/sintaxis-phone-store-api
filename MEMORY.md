@@ -1,6 +1,64 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Sincronización Bidireccional Usuario ↔ Cliente
+## Última Actualización: Acentos Dorados con Botones Cian y Toques Magenta
+
+- [x] **Botones revertidos a cian:** los `btn-primary` de login, registro, recuperación, pago, formularios admin, recibo y confirmación de stock volvieron al cian original. Los tabs del admin y “Nueva Subcategoría” también volvieron al cian.
+- [x] **Magenta puntual:** “Cerrar Sesión” y todos los “Eliminar” (carrito, usuarios, clientes, productos, subcategorías y confirmación destructiva) usan `--accent-magenta` (`#EC4899`). “Stock Crítico” usa el mismo magenta como acento.
+- [x] **Superficies intactas:** se conservan los bordes dorados, hairlines, inputs con foco dorado, toolbar/cabeceras admin, métricas, tablas y montos dorados; el resumen de pago y el recibo mantienen sus acentos dorados.
+- [x] **Toques magenta menores:** brillo magenta muy sutil en las superficies de modales y en el pie del carrito, sin alterar la jerarquía dorada.
+- [x] **Sin cambios funcionales ni secretos:** no se tocó lógica de negocio, autenticación, carrito ni pagos; no se modificaron `.env` ni configuración. Cache-busting actualizado a `?v=20261214-gold-magenta`.
+- [x] **Tests:** `mvn test` perfil `test` → **554 tests, 0 failures, BUILD SUCCESS**; Node → **26 tests OK**. Verificación visual en escritorio (1440 px) de login, carrito y panel admin.
+
+## Actualización Anterior: Acentos Dorados en Login, Carrito, Pago y Panel Admin
+
+- [x] **Login / Registro / Recuperación:** paneles con borde y hairline dorados, superficie con halo cálido y una pizca de magenta, inputs con foco dorado. Los CTA volvieron al cian.
+- [x] **Carrito y Pago:** se reforzó el dorado del drawer (borde, hairline superior, resumen tipo ledger, total y pista VIP) y se aplicó el mismo tratamiento al resumen y a los métodos del modal de pago.
+- [x] **Panel Admin:** cabecera, toolbar, métricas, tablas y páginas internas (productos, usuarios, clientes, subcategorías, ventas, stock, formularios y recibo) usan bordes dorados, gradientes suaves y valores monetarios dorados.
+- [x] **Responsive:** se mejoró el header del panel admin en mobile (acciones en fila propia) y los tabs quedan en una sola línea con scroll horizontal.
+- [x] **Tests:** `mvn test` perfil `test` → **554 tests, 0 failures, BUILD SUCCESS**; Node → **26 tests OK**.
+
+## Actualización Anterior: Acentos Dorados en el Carrito
+
+- [x] **Carrito:** el drawer (`cart-drawer`), header y footer usan bordes dorados suaves y gradientes radiales/lineales con `--accent-gold`, manteniendo intacta la funcionalidad de compra.
+- [x] **Ítems:** las tarjetas de producto en el carrito tienen fondo con tinte dorado sutil, borde dorado al hover y miniatura con borde `--accent-gold-line`.
+- [x] **Resumen:** el bloque `cart-summary` replica el estilo del “ledger” de la home (borde dorado, filas con separador punteado y valores en `--accent-gold`); el total y el descuento VIP también usan dorado, y la pista VIP es una tarjeta dorada suave.
+- [x] **Sin cambios funcionales:** no se tocó `app.js`, el HTML del carrito ni el flujo de checkout; solo CSS. No se tocaron `.env` ni configuración.
+- [x] **Verificación visual:** revisado en escritorio (1440 px) y mobile (390 px) con datos simulados en el DOM, sin overflow horizontal.
+- [x] **Tests:** `mvn test` perfil `test` → **554 tests, 0 failures, BUILD SUCCESS**; Node → **26 tests OK**.
+
+## Actualización Anterior: Remoción del Contacto en la Sección Soporte
+
+- [x] **Home:** se eliminaron del bloque de soporte las líneas informativas `Soporte: soporte@terrahsa.com` e `Instagram: @terrahsa`.
+- [x] **Limpieza:** se retiraron las clases sin uso `landing-support-info`, `landing-support-label` y `landing-support-value` de `styles.css`.
+- [x] **Sin cambios colaterales:** se mantienen la sección “¿Necesitás una mano?”, el riel `03 / Soporte`, los enlaces internos de cuenta/tienda y el footer de Terrahsa. No se tocaron `.env` ni configuración.
+- [x] **Tests:** `mvn test` perfil `test` → **554 tests, 0 failures, BUILD SUCCESS**; `node --check app.js` OK.
+
+## Actualización Anterior: Identidad Terrahsa y Soporte No Interactivo
+
+- [x] **Branding:** “Sintaxis” se mantiene como nombre principal en el logo, topbar y hero. El footer ahora indica `© 2026 Terrahsa. Todos los derechos reservados.` con la línea secundaria `Sintaxis es una plataforma de Terrahsa.`
+- [x] **Soporte sin salidas:** se eliminaron el `mailto:` y el enlace externo de Instagram. El email y el usuario se muestran como texto plano (`Soporte: soporte@terrahsa.com`, `Instagram: @terrahsa`), sin hover, `cursor: pointer` ni comportamiento clickeable.
+- [x] **Estilos:** nuevas clases `landing-support-info/label/value` y `landing-footer-brand/parent`; se retiró la regla `.landing-support-links`. Sin cambios de layout, colores ni responsive.
+- [x] **Verificación visual:** revisado en escritorio (1440 px) y mobile (390 px), sin overflow horizontal y con alineación correcta de las líneas informativas y del footer.
+- [x] **Tests:** `mvn test` perfil `test` → **554 tests, 0 failures, BUILD SUCCESS**; Node → **26 tests OK**.
+
+## Actualización Anterior: Rediseño de la Landing Page (Guía de Compra y Puntos)
+
+- [x] **Nuevo enfoque visual:** portada tipo “guía de campo” técnica, alineada a la izquierda, con rieles numerados (`01 / Cómo comprar`, `02 / Programa de puntos`, `03 / Soporte`), tipografía Inter + JetBrains Mono y la paleta existente. Se sumó un acento dorado (`--accent-gold: #E7B25B`) exclusivo para fidelización.
+- [x] **Hero:** titular “Comprá. Sumá. Subí de nivel.”, propuesta de valor, CTAs “Crear mi cuenta” / “Iniciar sesión” y pase “Sintaxis · Club” con el beneficio VIP. Todos los accesos reutilizan los modales existentes y ocultan la portada antes de abrirlos (evita conflictos de z-index).
+- [x] **Cómo comprar:** tres pasos con iconos SVG y numeración real (cuenta → catálogo → pago), acciones para registrarse o ir al catálogo.
+- [x] **Puntos y beneficios:** sección destacada en dorado con ledger de la lógica real: 1 punto por cada $10, 100 puntos para VIP, 10% de descuento; aclaración de acreditación en `Pagada`/`Entregada` y ajuste en cancelaciones/reembolsos.
+- [x] **Soporte y footer:** email de soporte e Instagram, enlaces funcionales a cuenta y catálogo, términos/privacidad informativos y copyright. Se añadieron `meta description` y `theme-color`.
+- [x] **Frontend (`app.js`):** nuevos helpers `irAlCatalogoDesdeLanding`, `abrirRegistroDesdeLanding`, `abrirLoginDesdeLanding` y `abrirRecuperarPasswordDesdeLanding`; no se modificó ningún endpoint ni flujo de negocio.
+- [x] **Responsive/a11y:** diseño mobile-first, sin overflow horizontal a 390 px, foco visible, `prefers-reduced-motion`, `main` landmark y contraste verificado con Lighthouse (94 accesibilidad; solo quedan avisos previos de labels en los selects del catálogo).
+- [x] **Tests:** `mvn test` perfil `test` → **554 tests, 0 failures, BUILD SUCCESS**; `node --test src/test/js/*.test.js` → **26 tests OK**. Se actualizó el ancla de `admin-user-errors.test.js` para incluir el helper async `leerMensajeErrorBackend` ya presente en el árbol de trabajo.
+
+## Actualización Anterior: Color del Apellido en la Tabla Usuarios (Panel Admin)
+
+- [x] **Frontend (`app.js`):** en `renderizarTablaUsuarios`, la celda de Apellido pasó de `color: var(--text-secondary)` a `color: var(--text-main)`, igualando el estilo de la tabla Clientes (`.product-title` → `--text-main`, blanco `#F3F4F6`).
+- [x] **Sin cambios estructurales:** se conservaron la columna Apellido, el `padding`, el `font-size` y el resto de la fila; solo se modificó el color del texto.
+- [x] **Verificación:** `mvn test` con perfil `test` (H2) → **554 tests, 0 failures, 0 errors, BUILD SUCCESS**.
+
+## Actualización Anterior: Sincronización Bidireccional Usuario ↔ Cliente
 
 - [x] **Modelo:** `Usuario` (lado propietario del `@OneToOne` vía `cliente_id_cliente`) comparte `nombre`, `apellido` y `email` con `Cliente`; `telefono` y `direccion` viven solo en `Cliente` como fuente de verdad, sin duplicar columnas en `Usuario`.
 - [x] **Edición de Cliente → Usuario:** `ClienteService.actualizar` ahora es `@Transactional` y sincroniza nombre/apellido/email al `Usuario` vinculado en la misma transacción. Si la relación inversa no está inicializada, resuelve el usuario por `UsuarioRepository.findByClienteIdCliente`. Valida además que el nuevo email no pertenezca a otro usuario (409).

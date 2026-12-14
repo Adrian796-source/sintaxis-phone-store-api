@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const APP_JS = path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'app.js');
 const FUENTE = fs.readFileSync(APP_JS, 'utf8');
 
-const INICIO = 'function mensajeErrorUsuarioAdmin(res, accion)';
+const INICIO = 'const MENSAJES_ERROR_GENERICOS_BACKEND';
 const FIN = 'async function eliminarUsuarioAdmin';
 
 function extraerGuardarUsuarioAdmin() {
