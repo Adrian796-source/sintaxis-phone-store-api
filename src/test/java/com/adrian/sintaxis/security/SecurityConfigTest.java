@@ -14,7 +14,9 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -53,6 +55,21 @@ class SecurityConfigTest {
     void shouldAllowPublicAccessToSimulatedCheckoutPage() throws Exception {
         mockMvc.perform(get("/simulated-checkout.html"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldSendContentSecurityPolicyInReportOnlyMode() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Content-Security-Policy"))
+                .andExpect(header().string("Content-Security-Policy-Report-Only",
+                        containsString("script-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy-Report-Only",
+                        containsString("style-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy-Report-Only",
+                        containsString("img-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy-Report-Only",
+                        containsString("connect-src 'self'")));
     }
 
     @Test

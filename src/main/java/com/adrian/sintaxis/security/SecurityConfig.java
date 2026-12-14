@@ -39,6 +39,18 @@ public class SecurityConfig {
     private static final String ROLE_EMPLEADO = "ROLE_EMPLEADO";
     private static final String ROLE_CLIENTE = "ROLE_CLIENTE";
 
+    // Solo en modo reporte mientras se revisan los reportes del navegador.
+    private static final String CSP_REPORT_ONLY_POLICY =
+            "default-src 'self'; "
+                    + "script-src 'self'; "
+                    + "style-src 'self'; "
+                    + "img-src 'self'; "
+                    + "connect-src 'self'; "
+                    + "font-src 'self'; "
+                    + "object-src 'none'; "
+                    + "base-uri 'self'; "
+                    + "frame-ancestors 'none'";
+
     private final JwtAuthFilter jwtAuthFilter;
     private final UserDetailsServiceImpl userDetailsService;
 
@@ -102,6 +114,10 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp
+                                .policyDirectives(CSP_REPORT_ONLY_POLICY)
+                                .reportOnly()))
                 .authorizeHttpRequests(auth -> auth
                         // Preflight CORS: no expone datos y debe resolverse antes de exigir JWT.
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
