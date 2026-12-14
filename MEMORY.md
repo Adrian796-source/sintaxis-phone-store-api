@@ -486,4 +486,13 @@
 - [x] **Endurecimiento de Autorización en Endpoints de Reposición de Stock (`PATCH .../stock`):**
      - Se añadieron matchers `PATCH` para `/api/celulares/**` y `/api/accesorios/**` en `SecurityConfig` exigiendo `ROLE_ADMIN` o `ROLE_EMPLEADO`, cubriendo el bypass previo por el que un `ROLE_CLIENTE` autenticado podía inflar el inventario.
      - Defensa en profundidad: se agregó `@PreAuthorize("hasAnyRole('ADMIN','EMPLEADO')")` en `CelularController.reponerStock` y `AccesorioController.reponerStock`.
-     - Tests de integración reales en `SecurityDataIntegrityIntegrationTest` con H2: CLIENTE recibe 403 (celulares y accesorios), ADMIN y EMPLEADO re
+     - Tests de integración reales en `SecurityDataIntegrityIntegrationTest` con H2: CLIENTE recibe 403 (celulares y accesorios), ADMIN y EMPLEADO reponen stock correctamente, verificando que el stock no se modifica en los intentos denegados.
+     - **Suite Verificada:** 517 tests pasando exitosamente (`mvn test`, perfil `test`, H2), 0 fallos y 0 errores.
+- [x] **Dockerización de Producción y Endurecimiento de Configuración:**
+     - `Dockerfile`: etapa final sobre `eclipse-temurin:17-jre-alpine`, usuario no-root `app` (UID/GID 1000), `/app/uploads` propio y escribible, `HEALTHCHECK` liviano con `wget` sobre `/`, y copia del JAR con `--chown`.
+     - `docker-compose.yml`: `SPRING_PROFILES_ACTIVE=prod` y `MP_SIMULATION_ENABLED=false` forzados, secretos vía `env_file: .env`, sin puerto público de PostgreSQL (solo red interna), bind mount `./uploads:/app/uploads` para UID 1000, y `SPRING_JPA_HIBERNATE_DDL_AUTO` configurable para el primer arranque.
+     - `application-prod.properties`: `ddl-auto=validate`, `show-sql=false`, Swagger/OpenAPI deshabilitado y `server.forward-headers-strategy=framework`.
+     - CORS configurable por `CORS_ALLOWED_ORIGINS` (`SecurityConfig` + `application.properties`), con default seguro y sin regresión para orígenes locales.
+     - `DB_SSLMODE` configurable para permitir TLS en DB externa o tráfico interno Docker sin TLS.
+     - Nuevo `.env.example` con todos los placeholders (JWT, MP, ADMIN, DB, CORS) y `.gitignore` ajustado para versionarlo sin exponer `.env`.
+     - Verificación: `docker compose config` OK, `docker build` OK (imagen `sintaxis-api:prod`), usuario `uid=1000(app)`, `/app/uploads` escribible, healthcheck configurado, y **517 tests pasando** (0 fallos, 0 errores).
