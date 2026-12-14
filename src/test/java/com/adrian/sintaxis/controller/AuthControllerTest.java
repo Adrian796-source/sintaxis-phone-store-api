@@ -8,6 +8,7 @@ import com.adrian.sintaxis.dto.RegisterRequestDTO;
 import com.adrian.sintaxis.dto.UsuarioResponseDTO;
 import com.adrian.sintaxis.exception.EmailYaExistenteException;
 import com.adrian.sintaxis.exception.RolInvalidoException;
+import com.adrian.sintaxis.security.AuthRateLimitService;
 import com.adrian.sintaxis.security.JwtService;
 import com.adrian.sintaxis.security.TokenBlacklistService;
 import com.adrian.sintaxis.service.AuthService;
@@ -47,6 +48,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private AuthRateLimitService authRateLimitService;
 
     @MockitoBean
     private JwtService jwtService;

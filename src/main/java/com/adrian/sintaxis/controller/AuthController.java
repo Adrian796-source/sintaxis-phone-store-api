@@ -1,6 +1,7 @@
 package com.adrian.sintaxis.controller;
 
 import com.adrian.sintaxis.dto.*;
+import com.adrian.sintaxis.security.AuthRateLimitService;
 import com.adrian.sintaxis.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -23,6 +24,7 @@ import java.util.List;
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthRateLimitService authRateLimitService;
 
     @Operation(summary = "Registrar cliente", description = "Registro público. Siempre crea un usuario con rol CLIENTE y un cliente nuevo; "
             + "cualquier rol o idCliente enviado por el navegador se ignora.")
@@ -68,9 +70,12 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Login", description = "Autentica al usuario y devuelve un token JWT para usar en los endpoints protegidos.")
+    @Operation(summary = "Login", description = "Autentica al usuario y devuelve un token JWT para usar en los endpoints protegidos. "
+            + "Limitado por IP (por defecto 10 peticiones por minuto); al excederlo responde 429 con Retry-After.")
     @PostMapping("/login")
-    public ResponseEntity<AuthResponseDTO> login(@Valid @RequestBody LoginRequestDTO dto) {
+    public ResponseEntity<AuthResponseDTO> login(@Valid @RequestBody LoginRequestDTO dto,
+                                                 HttpServletRequest request) {
+        authRateLimitService.checkLogin(request.getRemoteAddr());
         return ResponseEntity.ok(authService.login(dto));
     }
 
@@ -88,9 +93,11 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Solicitar recuperación de contraseña", description = "Genera un token temporal de recuperación enviado (simulado en logs del servidor) para restablecer la contraseña.")
+    @Operation(summary = "Solicitar recuperación de contraseña", description = "Genera un token temporal de recuperación enviado (simulado en logs del servidor) para restablecer la contraseña. "
+            + "Limitado por email (por defecto 3 peticiones por hora) además del cooldown de 60 segundos; al excederlo responde 429 con Retry-After.")
     @PostMapping("/forgot-password")
     public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequestDTO dto) {
+        authRateLimitService.checkForgotPassword(dto.getEmail());
         authService.forgotPassword(dto);
         return ResponseEntity.noContent().build();
     }
