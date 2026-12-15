@@ -322,7 +322,7 @@ function renderizarProductos(productos) {
             <div style="font-size: 2rem; margin-bottom: 0.5rem;">📱</div>
             <strong style="color: var(--text-main); display: block; margin-bottom: 0.35rem;">No encontramos celulares</strong>
             <p style="margin-bottom: 1rem;">Probá con otra búsqueda, quitá el filtro de stock o limpiá los filtros.</p>
-            <button class="btn btn-secondary" onclick="limpiarFiltrosCatalogo()">Limpiar filtros</button>
+            <button type="button" class="btn btn-secondary" data-action="limpiar-filtros">Limpiar filtros</button>
         </div>`;
     } else {
         gridCelulares.innerHTML = celularesList.map(p => crearTarjetaProducto(p)).join('');
@@ -334,7 +334,7 @@ function renderizarProductos(productos) {
             <div style="font-size: 2rem; margin-bottom: 0.5rem;">🎧</div>
             <strong style="color: var(--text-main); display: block; margin-bottom: 0.35rem;">No encontramos accesorios</strong>
             <p style="margin-bottom: 1rem;">Probá con otra búsqueda, quitá el filtro de stock o limpiá los filtros.</p>
-            <button class="btn btn-secondary" onclick="limpiarFiltrosCatalogo()">Limpiar filtros</button>
+            <button type="button" class="btn btn-secondary" data-action="limpiar-filtros">Limpiar filtros</button>
         </div>`;
     } else {
         // Agrupar accesorios por subcategoría
@@ -395,15 +395,20 @@ function crearTarjetaProducto(p) {
         badgeHtml += ` <span class="badge badge-warning" style="margin-left: 0.25rem;">Stock Bajo</span>`;
     }
 
+    const idProd = p.idProducto ?? p.id;
+    const tipoProducto = p._tipo || '';
+    const idAttr = escapeHtml(String(idProd));
+    const tipoAttr = escapeHtml(String(tipoProducto));
+
     const botonAgregarHtml = esAgotado 
-        ? `<button class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.75rem; opacity: 0.5; cursor: not-allowed;" disabled>🚫 Agotado</button>`
-        : `<button class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.75rem;" onclick='agregarAlCarrito(${JSON.stringify(p).replace(/'/g, "&#39;")})'>🛒 Agregar</button>`;
+        ? `<button type="button" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.75rem; opacity: 0.5; cursor: not-allowed;" disabled>🚫 Agotado</button>`
+        : `<button type="button" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.75rem;" data-action="agregar-carrito" data-product-id="${idAttr}" data-product-tipo="${tipoAttr}">🛒 Agregar</button>`;
 
     return `
-        <div class="product-card" ${esAgotado ? 'style="opacity: 0.85; cursor: pointer;"' : 'style="cursor: pointer;"'} onclick='abrirModalDetalleProducto(${JSON.stringify(p).replace(/'/g, "&#39;")})'>
+        <div class="product-card" data-action="abrir-detalle-producto" data-product-id="${idAttr}" data-product-tipo="${tipoAttr}" ${esAgotado ? 'style="opacity: 0.85; cursor: pointer;"' : 'style="cursor: pointer;"'}>
             <div class="product-card-img-container">
                 <div class="product-card-badge">${badgeHtml}</div>
-                <img src="${imagenDefault}" alt="${escapeHtml(p.nombre)}" class="product-card-img" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop&q=80';">
+                <img src="${escapeHtml(imagenDefault)}" alt="${escapeHtml(p.nombre)}" class="product-card-img" data-img-fallback="product-card">
             </div>
             <div class="product-card-body">
                 <div class="product-card-brand">${escapeHtml(p.marca || 'Genérica')}</div>
@@ -411,7 +416,7 @@ function crearTarjetaProducto(p) {
                 <div class="product-card-desc" title="${escapeHtml(p.descripcion || '')}">${escapeHtml(p.descripcion || 'Sin descripción disponible.')}</div>
                 <div class="product-card-footer">
                     <div class="product-card-price">$${Number(p.precio || 0).toLocaleString('es-ES', { minimumFractionDigits: 2 })}</div>
-                    <div onclick="event.stopPropagation()">
+                    <div>
                         ${botonAgregarHtml}
                     </div>
                 </div>
@@ -446,6 +451,35 @@ function escapeHtml(str) {
     return str.replace(/[&<>'"]/g, 
         tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
     );
+}
+
+
+function normalizarIdDataset(valor) {
+    if (valor === undefined || valor === null) return valor;
+    const texto = String(valor).trim();
+    return /^-?\d+$/.test(texto) ? Number(texto) : texto;
+}
+
+function obtenerProductoPorIdTipo(id, tipo) {
+    const idTexto = String(normalizarIdDataset(id));
+    const celulares = (typeof celularesGlobal !== 'undefined' && Array.isArray(celularesGlobal)) ? celularesGlobal : [];
+    const accesorios = (typeof accesoriosGlobal !== 'undefined' && Array.isArray(accesoriosGlobal)) ? accesoriosGlobal : [];
+    const coleccion = tipo === 'celular'
+        ? celulares
+        : (tipo === 'accesorio' ? accesorios : [...celulares, ...accesorios]);
+    return coleccion.find(p => String(p.idProducto ?? p.id) === idTexto);
+}
+
+function obtenerUsuarioPorId(id) {
+    const idTexto = String(normalizarIdDataset(id));
+    const usuarios = (typeof usuariosGlobal !== 'undefined' && Array.isArray(usuariosGlobal)) ? usuariosGlobal : [];
+    return usuarios.find(u => String(u.idUsuario ?? u.id) === idTexto);
+}
+
+function obtenerClientePorId(id) {
+    const idTexto = String(normalizarIdDataset(id));
+    const clientes = (typeof clientesGlobal !== 'undefined' && Array.isArray(clientesGlobal)) ? clientesGlobal : [];
+    return clientes.find(c => String(c.idCliente ?? c.id) === idTexto);
 }
 
 // --- Control de acceso a la compra (solo ROLE_CLIENTE) ---
@@ -687,7 +721,7 @@ function renderizarCarrito() {
                 <strong style="display: block; color: var(--text-main); margin-bottom: 0.35rem;">Tu carrito está vacío</strong>
                 <p style="margin: 0 auto; max-width: 260px;">Explorá el catálogo y sumá tus productos favoritos para comenzar.</p>
                 <div class="cart-empty-actions">
-                    <button class="btn btn-primary" onclick="cerrarCarritoYVerCatalogo()">🛍️ Ver catálogo</button>
+                    <button type="button" class="btn btn-primary" data-action="cerrar-carrito-ver-catalogo">🛍️ Ver catálogo</button>
                 </div>
             </div>
         `;
@@ -704,16 +738,16 @@ function renderizarCarrito() {
 
         return `
             <div class="cart-item">
-                <img src="${img}" alt="${escapeHtml(item.nombre)}" onerror="this.style.display='none'">
+                <img src="${escapeHtml(img)}" alt="${escapeHtml(item.nombre)}" data-img-fallback="hide">
 
                 <div class="cart-item-details">
                     <div class="cart-item-title">${escapeHtml(item.nombre)}</div>
                     <div class="cart-item-price">$${Number(item.precio).toLocaleString('es-ES', { minimumFractionDigits: 2 })} c/u</div>
                     <div class="cart-item-controls">
-                        <button class="qty-btn" onclick="cambiarCantidad(${idProd}, -1)" aria-label="Quitar una unidad">-</button>
+                        <button type="button" class="qty-btn" data-action="cart-cantidad" data-id="${escapeHtml(String(idProd))}" data-delta="-1" aria-label="Quitar una unidad">-</button>
                         <span class="mono" style="font-size: 0.8rem; font-weight: 600;">${item.cantidad}</span>
-                        <button class="qty-btn" onclick="cambiarCantidad(${idProd}, 1)" aria-label="Agregar una unidad">+</button>
-                        <button class="btn btn-secondary btn-remove" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; margin-left: auto; color: var(--accent-magenta); border-color: var(--accent-magenta-line);" onclick="eliminarDelCarrito(${idProd})">Eliminar</button>
+                        <button type="button" class="qty-btn" data-action="cart-cantidad" data-id="${escapeHtml(String(idProd))}" data-delta="1" aria-label="Agregar una unidad">+</button>
+                        <button type="button" class="btn btn-secondary btn-remove" style="padding: 0.1rem 0.4rem; font-size: 0.7rem; margin-left: auto; color: var(--accent-magenta); border-color: var(--accent-magenta-line);" data-action="cart-eliminar" data-id="${escapeHtml(String(idProd))}">Eliminar</button>
                     </div>
                 </div>
             </div>
@@ -786,86 +820,108 @@ async function procesarCompraConMetodo(metodoPago) {
         return;
     }
 
-    const token = localStorage.getItem('sintaxis_token');
-
-    let metodoNorm = metodoPago ? metodoPago.toUpperCase() : 'EFECTIVO';
-    if (metodoNorm.includes('QR') || metodoNorm === 'QR' || metodoNorm === 'PAGO_QR') {
-        metodoNorm = 'MERCADO_PAGO_QR';
+    // Evita dobles envíos (doble clic / doble Enter) que crearían dos ventas.
+    if (procesarCompraConMetodo.enCurso) {
+        return;
     }
+    procesarCompraConMetodo.enCurso = true;
 
-    const metodosPermitidos = [
-        'EFECTIVO',
-        'MERCADO_PAGO_CREDITO',
-        'MERCADO_PAGO_DEBITO',
-        'MERCADO_PAGO_TRANSFERENCIA',
-        'MERCADO_PAGO_QR'
-    ];
-    const metodoFinal = metodosPermitidos.includes(metodoNorm) ? metodoNorm : 'EFECTIVO';
-    const esPagoOnline = METODOS_MERCADO_PAGO_ONLINE.includes(metodoFinal);
-
-    // Preflight: no crear una venta pendiente si Mercado Pago no está configurado.
-    if (esPagoOnline) {
-        const estadoMp = await consultarEstadoMercadoPago(token);
-        if (!estadoMp.configurado) {
-            alert('Mercado Pago no está configurado en este entorno.\n\n' +
-                'Para probar tarjeta o QR en local, activá MP_SIMULATION_ENABLED=true, ' +
-                'asegurate de que el perfil "dev" esté activo (spring.profiles.default=dev) y reiniciá el backend.\n' +
-                'También podés usar Efectivo o Transferencia.');
-            return;
-        }
+    const botonesCompra = (typeof document !== 'undefined'
+        && document
+        && typeof document.querySelectorAll === 'function')
+        ? document.querySelectorAll('[data-action="finalizar-compra"]')
+        : [];
+    if (botonesCompra && typeof botonesCompra.forEach === 'function') {
+        botonesCompra.forEach(btn => { btn.disabled = true; });
     }
-
-    const detallesRequest = carrito.map(item => ({
-        idProducto: item.idProducto || item.id,
-        cantidad: item.cantidad
-    }));
-
-    // Para ROLE_CLIENTE el backend ignora el idCliente y usa el perfil del JWT.
-    const ventaPayload = {
-        metodoPago: metodoFinal,
-        estado: 'Pendiente',
-        detalles: detallesRequest
-    };
 
     try {
-        const response = await fetch('/api/ventas', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': 'Bearer ' + token
-            },
-            body: JSON.stringify(ventaPayload)
-        });
+        const token = localStorage.getItem('sintaxis_token');
 
-        if (!response.ok) {
-            const errData = await response.json().catch(() => ({}));
-            throw new Error(errData.message || errData.error || 'Error al procesar la venta en el servidor.');
+        let metodoNorm = metodoPago ? metodoPago.toUpperCase() : 'EFECTIVO';
+        if (metodoNorm.includes('QR') || metodoNorm === 'QR' || metodoNorm === 'PAGO_QR') {
+            metodoNorm = 'MERCADO_PAGO_QR';
         }
 
-        const ventaCreada = await response.json();
+        const metodosPermitidos = [
+            'EFECTIVO',
+            'MERCADO_PAGO_CREDITO',
+            'MERCADO_PAGO_DEBITO',
+            'MERCADO_PAGO_TRANSFERENCIA',
+            'MERCADO_PAGO_QR'
+        ];
+        const metodoFinal = metodosPermitidos.includes(metodoNorm) ? metodoNorm : 'EFECTIVO';
+        const esPagoOnline = METODOS_MERCADO_PAGO_ONLINE.includes(metodoFinal);
 
-        // Vaciado inmediato y limpio del carrito tras crear la venta.
-        vaciarCarrito();
-
+        // Preflight: no crear una venta pendiente si Mercado Pago no está configurado.
         if (esPagoOnline) {
-            await iniciarCheckoutMercadoPago(ventaCreada.idVenta, token);
-            return;
+            const estadoMp = await consultarEstadoMercadoPago(token);
+            if (!estadoMp.configurado) {
+                alert('Mercado Pago no está configurado en este entorno.\n\n' +
+                    'Para probar tarjeta o QR en local, activá MP_SIMULATION_ENABLED=true, ' +
+                    'asegurate de que el perfil "dev" esté activo (spring.profiles.default=dev) y reiniciá el backend.\n' +
+                    'También podés usar Efectivo o Transferencia.');
+                return;
+            }
         }
 
-        // EFECTIVO y TRANSFERENCIA conservan el flujo offline: la venta queda
-        // Pendiente y el Admin/Empleado la confirma manualmente.
-        const total = ventaCreada.total
-            ? ventaCreada.total.toLocaleString('es-ES', { minimumFractionDigits: 2 })
-            : '0.00';
-        mostrarConfirmacionCompra({
-            idVenta: ventaCreada.idVenta,
-            estado: ventaCreada.estado || 'Pendiente',
-            venta: ventaCreada,
-            mensaje: `Compra registrada con éxito.\n\nTotal: $${total}\n\nEl pago se confirma al retirar o transferir.`
-        });
-    } catch (err) {
-        console.error(err);
-        alert('Error al finalizar compra: ' + err.message);
+        const detallesRequest = carrito.map(item => ({
+            idProducto: item.idProducto || item.id,
+            cantidad: item.cantidad
+        }));
+
+        // Para ROLE_CLIENTE el backend ignora el idCliente y usa el perfil del JWT.
+        const ventaPayload = {
+            metodoPago: metodoFinal,
+            estado: 'Pendiente',
+            detalles: detallesRequest
+        };
+
+        try {
+            const response = await fetch('/api/ventas', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify(ventaPayload)
+            });
+
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(errData.message || errData.error || 'Error al procesar la venta en el servidor.');
+            }
+
+            const ventaCreada = await response.json();
+
+            // Vaciado inmediato y limpio del carrito tras crear la venta.
+            vaciarCarrito();
+
+            if (esPagoOnline) {
+                await iniciarCheckoutMercadoPago(ventaCreada.idVenta, token);
+                return;
+            }
+
+            // EFECTIVO y TRANSFERENCIA conservan el flujo offline: la venta queda
+            // Pendiente y el Admin/Empleado la confirma manualmente.
+            const total = ventaCreada.total
+                ? ventaCreada.total.toLocaleString('es-ES', { minimumFractionDigits: 2 })
+                : '0.00';
+            mostrarConfirmacionCompra({
+                idVenta: ventaCreada.idVenta,
+                estado: ventaCreada.estado || 'Pendiente',
+                venta: ventaCreada,
+                mensaje: `Compra registrada con éxito.\n\nTotal: $${total}\n\nEl pago se confirma al retirar o transferir.`
+            });
+        } catch (err) {
+            console.error(err);
+            alert('Error al finalizar compra: ' + err.message);
+        }
+    } finally {
+        procesarCompraConMetodo.enCurso = false;
+        if (botonesCompra && typeof botonesCompra.forEach === 'function') {
+            botonesCompra.forEach(btn => { btn.disabled = false; });
+        }
     }
 }
 
@@ -1051,7 +1107,7 @@ function actualizarUIAuth() {
         if (token && (rol === 'ROLE_ADMIN' || rol === 'ROLE_EMPLEADO')) {
             syncContainer.style.display = 'flex';
             syncContainer.innerHTML = `
-                <button class="btn btn-secondary" onclick="cargarProductos()">
+                <button type="button" class="btn btn-secondary" data-action="actualizar-catalogo">
                     ⚡ Actualizar catálogo
                 </button>
             `;
@@ -1063,22 +1119,22 @@ function actualizarUIAuth() {
 
     if (!token) {
         container.innerHTML = `
-            <button class="btn btn-secondary" onclick="toggleLoginModal(true)">
+            <button type="button" class="btn btn-secondary" data-action="login-abrir">
                 🔑 Iniciar Sesión
             </button>
         `;
     } else {
         let html = `
-            <button class="btn btn-secondary btn-session" style="background: var(--accent-magenta-soft); color: var(--accent-magenta); border-color: var(--accent-magenta-line);" onclick="cerrarSesion()">
+            <button type="button" class="btn btn-secondary btn-session" style="background: var(--accent-magenta-soft); color: var(--accent-magenta); border-color: var(--accent-magenta-line);" data-action="cerrar-sesion">
                 🚪 Cerrar Sesión
             </button>
-            <button class="btn btn-primary" style="background: rgba(56, 189, 248, 0.15); color: var(--accent-cyan); border-color: rgba(56,189,248,0.3);" onclick="abrirModalMiPerfil()">
+            <button type="button" class="btn btn-primary" style="background: rgba(56, 189, 248, 0.15); color: var(--accent-cyan); border-color: rgba(56,189,248,0.3);" data-action="abrir-perfil">
                 👤 Mi Perfil
             </button>
         `;
         if (rol === 'ROLE_ADMIN' || rol === 'ROLE_EMPLEADO') {
             html += `
-                <button class="btn btn-primary" style="background: rgba(16, 185, 129, 0.15); color: var(--success-emerald); border-color: rgba(16, 185, 129, 0.3);" onclick="irPanelAdmin()">
+                <button type="button" class="btn btn-primary" style="background: rgba(16, 185, 129, 0.15); color: var(--success-emerald); border-color: rgba(16, 185, 129, 0.3);" data-action="abrir-panel-admin">
                     ⚙️ Panel Admin
                 </button>
             `;
@@ -1293,7 +1349,7 @@ async function abrirModalMiPerfil() {
                 <div style="font-size: 2rem; margin-bottom: 0.4rem;">🛍️</div>
                 <strong style="display: block; color: var(--text-main); margin-bottom: 0.3rem;">Todavía no realizaste compras</strong>
                 <p style="margin-bottom: 1rem;">Tu primer pedido aparecerá acá con su comprobante descargable.</p>
-                <button class="btn btn-primary" onclick="irAlCatalogoDesdePerfil()">Explorar catálogo</button>
+                <button type="button" class="btn btn-primary" data-action="explorar-catalogo">Explorar catálogo</button>
             </div>`;
         } else {
             historialHtml = `<div style="display: flex; flex-direction: column; gap: 0.75rem; max-height: 250px; overflow-y: auto; padding-right: 0.25rem;">`;
@@ -1318,7 +1374,7 @@ async function abrirModalMiPerfil() {
                             <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
                                 <span style="font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid; font-weight: 600; ${estadoCol}">${v.estado}</span>
                                 <span style="font-size: 0.95rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">$${Number(v.total || 0).toFixed(2)}</span>
-                                <button class="btn btn-secondary receipt-history-btn" style="padding: 0.25rem 0.6rem; font-size: 0.72rem;" onclick="abrirReciboVenta(${v.idVenta})">🧾 Recibo</button>
+                                <button type="button" class="btn btn-secondary receipt-history-btn" style="padding: 0.25rem 0.6rem; font-size: 0.72rem;" data-action="abrir-recibo" data-venta-id="${v.idVenta}">🧾 Recibo</button>
                             </div>
                         </div>
                         ${detalleOrdenHtml}
@@ -1377,7 +1433,7 @@ async function abrirModalMiPerfil() {
                     <h4 style="font-size: 0.95rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.4rem;">
                         🔐 Seguridad & Cambio de Contraseña
                     </h4>
-                    <form id="cambiarPasswordForm" onsubmit="ejecutarCambiarPassword(event)" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <form id="cambiarPasswordForm" data-submit-action="cambiar-password" style="display: flex; flex-direction: column; gap: 0.75rem;">
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;">
                             <div>
                                 <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Contraseña Actual *</label>
@@ -1491,7 +1547,7 @@ async function abrirModalMisCompras() {
                     <div style="font-size: 2.5rem; margin-bottom: 0.75rem;">🛍️</div>
                     <div style="font-size: 1rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.25rem;">Aún no tienes compras realizadas</div>
                     <p style="font-size: 0.85rem; margin-bottom: 1.5rem;">Explora nuestros celulares y accesorios para realizar tu primer pedido.</p>
-                    <button class="btn btn-primary" onclick="irAlCatalogoDesdePerfil()">Ir a Ver Catálogo</button>
+                    <button type="button" class="btn btn-primary" data-action="explorar-catalogo">Ir a Ver Catálogo</button>
                 </div>
             `;
             return;
@@ -1536,7 +1592,7 @@ async function abrirModalMisCompras() {
                         <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem;">
                             <span style="font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 4px; border: 1px solid; font-weight: 600; ${estadoColor}">${v.estado}</span>
                             <div style="font-size: 1.1rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">$${Number(v.total || 0).toFixed(2)}</div>
-                            <button class="btn btn-secondary receipt-history-btn" style="padding: 0.3rem 0.7rem; font-size: 0.75rem;" onclick="abrirReciboVenta(${v.idVenta})">🧾 Ver recibo</button>
+                            <button type="button" class="btn btn-secondary receipt-history-btn" style="padding: 0.3rem 0.7rem; font-size: 0.75rem;" data-action="abrir-recibo" data-venta-id="${v.idVenta}">🧾 Ver recibo</button>
                         </div>
                     </div>
                     ${detallesHtml}
@@ -1851,8 +1907,22 @@ function abrirModalRegistroPublico() {
 
 async function ejecutarRegistroPublico(event) {
     event.preventDefault();
+    if (ejecutarRegistroPublico.enCurso) {
+        return;
+    }
+    ejecutarRegistroPublico.enCurso = true;
+
     const errorMsg = document.getElementById('registerErrorMsg');
     errorMsg.style.display = 'none';
+    const form = event && event.target && typeof event.target.querySelector === 'function'
+        ? event.target
+        : null;
+    const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+    const textoOriginalBtn = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Registrando...';
+    }
 
     const nombre = document.getElementById('regNombre').value.trim();
     const apellido = document.getElementById('regApellido').value.trim();
@@ -1908,6 +1978,12 @@ async function ejecutarRegistroPublico(event) {
         console.error(err);
         errorMsg.textContent = err.message || 'Error al registrarse.';
         errorMsg.style.display = 'block';
+    } finally {
+        ejecutarRegistroPublico.enCurso = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = textoOriginalBtn || 'Registrarse como Cliente';
+        }
     }
 }
 
@@ -2022,8 +2098,8 @@ function renderizarTablaUsuarios(usuarios) {
                     ${u.activo !== false ? '<span class="badge badge-active">Activo</span>' : '<span class="badge badge-inactive">Inactivo</span>'}
                 </td>
                 <td style="padding: 0.8rem 1rem; text-align: right; display: flex; gap: 0.5rem; justify-content: flex-end;">
-                    <button class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; border-color: var(--accent-cyan); color: var(--accent-cyan);" onclick="abrirModalEditarUsuario(${u.idUsuario})">✏️ Editar</button>
-                    <button class="btn btn-secondary btn-delete" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; border-color: var(--accent-magenta-line); color: var(--accent-magenta);" onclick="eliminarUsuarioAdmin(${u.idUsuario}, '${escapeHtml(u.email)}')">🗑️ Eliminar</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; border-color: var(--accent-cyan); color: var(--accent-cyan);" data-action="editar-usuario" data-user-id="${u.idUsuario}">✏️ Editar</button>
+                    <button type="button" class="btn btn-secondary btn-delete" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; border-color: var(--accent-magenta-line); color: var(--accent-magenta);" data-action="eliminar-usuario" data-user-id="${u.idUsuario}">🗑️ Eliminar</button>
                 </td>
             </tr>
         `;
@@ -2149,9 +2225,23 @@ async function mensajeErrorUsuarioAdmin(res, accion) {
 
 async function guardarUsuarioAdmin(event) {
     event.preventDefault();
+    if (guardarUsuarioAdmin.enCurso) {
+        return;
+    }
+    guardarUsuarioAdmin.enCurso = true;
+
     const token = localStorage.getItem('sintaxis_token');
     const errorMsg = document.getElementById('userFormErrorMsg');
     errorMsg.style.display = 'none';
+    const form = event && event.target && typeof event.target.querySelector === 'function'
+        ? event.target
+        : null;
+    const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+    const textoOriginalBtn = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Guardando...';
+    }
 
     const nombre = document.getElementById('adminUserNombre').value.trim();
     const apellido = document.getElementById('adminUserApellido').value.trim();
@@ -2206,6 +2296,12 @@ async function guardarUsuarioAdmin(event) {
             ? 'Error: No se pudo conectar con el servidor. Verifica tu conexión e intenta nuevamente.'
             : (err.message || 'Error al guardar usuario.');
         errorMsg.style.display = 'block';
+    } finally {
+        guardarUsuarioAdmin.enCurso = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = textoOriginalBtn || 'Guardar Cambios';
+        }
     }
 }
 
@@ -2362,7 +2458,7 @@ function cambiarAdminTab(tab) {
             newBtn.id = 'btnAdminAccionPrincipal';
             newBtn.className = 'btn btn-primary';
             newBtn.innerHTML = '➕ Nuevo Usuario';
-            newBtn.onclick = abrirModalNuevoUsuarioAdmin;
+            newBtn.addEventListener('click', abrirModalNuevoUsuarioAdmin);
             headerActionsContainer.prepend(newBtn);
         }
 
@@ -2394,7 +2490,7 @@ function cambiarAdminTab(tab) {
             newBtn.style.color = 'var(--accent-cyan)';
             newBtn.style.borderColor = 'rgba(56, 189, 248, 0.3)';
             newBtn.innerHTML = '+ Nueva Subcategoría';
-            newBtn.onclick = abrirModalNuevaSubcategoria;
+            newBtn.addEventListener('click', abrirModalNuevaSubcategoria);
             headerActionsContainer.prepend(newBtn);
         }
 
@@ -2426,7 +2522,7 @@ function cambiarAdminTab(tab) {
             newBtn.id = 'btnAdminAccionPrincipal';
             newBtn.className = 'btn btn-primary';
             newBtn.innerHTML = '➕ Nuevo Producto';
-            newBtn.onclick = () => abrirModalFormProducto('crear');
+            newBtn.addEventListener('click', () => abrirModalFormProducto('crear'));
             headerActionsContainer.prepend(newBtn);
         }
 
@@ -2529,8 +2625,8 @@ function renderizarTablaClientes(clientes) {
                     🌟 ${puntos} pts
                 </td>
                 <td style="padding: 0.8rem 1rem; text-align: right; display: flex; gap: 0.5rem; justify-content: flex-end; align-items: center;">
-                    <button class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" onclick='abrirEditarCliente(${JSON.stringify(c)})'>✏️ Editar</button>
-                    <button class="btn btn-secondary btn-delete" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; border-color: var(--accent-magenta-line); color: var(--accent-magenta);" onclick="eliminarClienteAdmin(${idCliente}, '${escapeHtml(nombreCompleto)}')">🗑️ Eliminar</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" data-action="editar-cliente" data-cliente-id="${idCliente}">✏️ Editar</button>
+                    <button type="button" class="btn btn-secondary btn-delete" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; border-color: var(--accent-magenta-line); color: var(--accent-magenta);" data-action="eliminar-cliente" data-cliente-id="${idCliente}">🗑️ Eliminar</button>
                 </td>
             </tr>
         `;
@@ -2562,9 +2658,23 @@ function abrirEditarCliente(cliente) {
 
 async function guardarClienteAdmin(event) {
     event.preventDefault();
+    if (guardarClienteAdmin.enCurso) {
+        return;
+    }
+    guardarClienteAdmin.enCurso = true;
+
     const token = localStorage.getItem('sintaxis_token');
     const errorMsg = document.getElementById('clienteFormErrorMsg');
     if (errorMsg) errorMsg.style.display = 'none';
+    const form = event && event.target && typeof event.target.querySelector === 'function'
+        ? event.target
+        : null;
+    const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+    const textoOriginalBtn = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Guardando...';
+    }
 
     const id = document.getElementById('formClienteId').value;
     const nombre = document.getElementById('formClienteNombre').value.trim();
@@ -2614,6 +2724,12 @@ async function guardarClienteAdmin(event) {
             errorMsg.style.display = 'block';
         } else {
             alert('Error: ' + err.message);
+        }
+    } finally {
+        guardarClienteAdmin.enCurso = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = textoOriginalBtn || 'Guardar Cambios';
         }
     }
 }
@@ -2760,8 +2876,8 @@ function renderizarTablaVentas(ventas) {
                 </td>
                 <td style="padding: 0.8rem 1rem; text-align: right;">
                     <div style="display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; flex-wrap: wrap;">
-                        <button class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.72rem; white-space: nowrap;" onclick="abrirDetalleVentaAdmin(${v.idVenta})">🔍 Ver detalle</button>
-                        <select onchange="cambiarEstadoVentaAdmin(${v.idVenta}, this.value)" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.3rem 0.5rem; border-radius: var(--radius); font-size: 0.75rem;">
+                        <button type="button" class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.72rem; white-space: nowrap;" data-action="ver-detalle-venta" data-venta-id="${v.idVenta}">🔍 Ver detalle</button>
+                        <select data-change-action="cambiar-estado-venta" data-venta-id="${v.idVenta}" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.3rem 0.5rem; border-radius: var(--radius); font-size: 0.75rem;">
                             <option value="" disabled selected>Cambiar estado...</option>
                             <option value="Pendiente">Pendiente</option>
                             <option value="Pagada">Pagada</option>
@@ -2908,7 +3024,7 @@ function renderizarTablaAdmin(productos) {
             <tr>
                 <td style="padding: 0.8rem 1rem;">
                     <div class="product-cell">
-                        <img src="${imagenDefault}" alt="${p.nombre}" class="product-img" style="width: 36px; height: 36px;">
+                        <img src="${escapeHtml(imagenDefault)}" alt="${escapeHtml(p.nombre || 'Producto')}" class="product-img" style="width: 36px; height: 36px;">
                         <div>
                             <div class="product-title" style="font-size: 0.85rem;">${escapeHtml(p.nombre)}</div>
                             <div style="font-size: 0.70rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">ID: #${idProd}</div>
@@ -2935,13 +3051,13 @@ function renderizarTablaAdmin(productos) {
                 </td>
                 <td style="padding: 0.8rem 1rem; text-align: right;">
                     <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
-                        <button class="btn btn-secondary" style="padding: 0.25rem 0.6rem; font-size: 0.75rem; color: var(--accent-cyan); border-color: rgba(6,182,212,0.3);" onclick="abrirModalAgregarStock(${idProd}, '${tipo}', '${escapeHtml(p.nombre).replace(/'/g, "\\'")}', ${p.stock})">
+                        <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.6rem; font-size: 0.75rem; color: var(--accent-cyan); border-color: rgba(6,182,212,0.3);" data-action="agregar-stock-producto" data-product-id="${idProd}" data-product-tipo="${tipo}">
                             📦 + Stock
                         </button>
-                        <button class="btn btn-secondary" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;" onclick="prepararEditarProducto(${idProd}, '${tipo}')">
+                        <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;" data-action="editar-producto" data-product-id="${idProd}" data-product-tipo="${tipo}">
                             ✏️ Editar
                         </button>
-                        <button class="btn btn-secondary btn-delete" style="padding: 0.25rem 0.6rem; font-size: 0.75rem; color: var(--accent-magenta); border-color: var(--accent-magenta-line);" onclick="eliminarProductoAdmin(${idProd}, '${tipo}', '${escapeHtml(p.nombre)}')">
+                        <button type="button" class="btn btn-secondary btn-delete" style="padding: 0.25rem 0.6rem; font-size: 0.75rem; color: var(--accent-magenta); border-color: var(--accent-magenta-line);" data-action="eliminar-producto" data-product-id="${idProd}" data-product-tipo="${tipo}">
                             🗑️ Eliminar
                         </button>
                     </div>
@@ -3346,8 +3462,8 @@ function renderizarTablaSubcategoriasAdmin() {
                 <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 999px; background: ${badgeColor}; color: ${badgeText};">${cantidad}</span>
             </td>
             <td style="padding: 0.8rem 1rem; text-align: right; white-space: nowrap;">
-                <button class="btn" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; background: rgba(56, 189, 248, 0.12); color: var(--accent-cyan); border: 1px solid rgba(56, 189, 248, 0.3); margin-right: 0.35rem;" onclick="abrirModalEditarSubcategoria(${id})">✏️ Editar</button>
-                <button class="btn btn-delete" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; background: var(--accent-magenta-soft); color: var(--accent-magenta); border: 1px solid var(--accent-magenta-line);" onclick="eliminarSubcategoriaAdmin(${id})">🗑️ Eliminar</button>
+                <button type="button" class="btn" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; background: rgba(56, 189, 248, 0.12); color: var(--accent-cyan); border: 1px solid rgba(56, 189, 248, 0.3); margin-right: 0.35rem;" data-action="editar-subcategoria" data-subcategoria-id="${id}">✏️ Editar</button>
+                <button type="button" class="btn btn-delete" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; background: var(--accent-magenta-soft); color: var(--accent-magenta); border: 1px solid var(--accent-magenta-line);" data-action="eliminar-subcategoria" data-subcategoria-id="${id}">🗑️ Eliminar</button>
             </td>
         </tr>`;
     }).join('');
@@ -3635,7 +3751,7 @@ function abrirModalAgregarStock(id, tipo, nombre, stockActual) {
     document.getElementById('stockProdId').value = id;
     document.getElementById('stockProdTipo').value = tipo;
     document.getElementById('stockCantidadInput').value = 10;
-    document.getElementById('stockProdInfo').innerHTML = `Producto: <strong>${nombre}</strong> (Tipo: <span style="color: var(--accent-cyan);">${tipo === 'celular' ? 'Celular' : 'Accesorio'}</span>)<br>Stock actual: <span style="font-family: 'JetBrains Mono', monospace; font-weight: 600; color: var(--accent-cyan);">${stockActual} unidades</span>`;
+    document.getElementById('stockProdInfo').innerHTML = `Producto: <strong>${escapeHtml(nombre)}</strong> (Tipo: <span style="color: var(--accent-cyan);">${tipo === 'celular' ? 'Celular' : 'Accesorio'}</span>)<br>Stock actual: <span style="font-family: 'JetBrains Mono', monospace; font-weight: 600; color: var(--accent-cyan);">${Number(stockActual) || 0} unidades</span>`;
     toggleStockModal(true);
 }
 
@@ -4089,6 +4205,7 @@ if (localStorage.getItem('sintaxis_token')) {
 // La regla de negocio login-before-cart se aplica únicamente al agregar al carrito.
 const IMAGEN_PRODUCTO_FALLBACK = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80';
 let detalleGaleriaActual = { imagenes: [], indice: 0, zoomFijado: false };
+let detalleProductoActual = null;
 
 function normalizarUrlImagenProducto(url) {
     if (!url) return '';
@@ -4197,6 +4314,7 @@ function seleccionarImagenDetalle(indice) {
     const frame = document.getElementById('detailZoomFrame');
     const img = document.getElementById('detailMainImage');
     if (img) {
+        delete img.dataset.fallbackApplied;
         img.src = galeria.imagenes[indice];
         img.style.transformOrigin = 'center center';
     }
@@ -4221,6 +4339,7 @@ function abrirModalDetalleProducto(p) {
 
     const imagenes = obtenerImagenesProducto(p);
     detalleGaleriaActual = { imagenes, indice: 0, zoomFijado: false };
+    detalleProductoActual = p;
 
     titleEl.textContent = `🔍 ${p.nombre || 'Detalle del Producto'}`;
 
@@ -4283,8 +4402,8 @@ function abrirModalDetalleProducto(p) {
     const thumbnailsHtml = imagenes.length > 1
         ? `<div class="detail-thumbnails" role="tablist" aria-label="Imágenes del producto">
                 ${imagenes.map((src, i) => `
-                    <button type="button" class="detail-thumb ${i === 0 ? 'active' : ''}" role="tab" aria-selected="${i === 0}" aria-label="Ver imagen ${i + 1}" onclick="seleccionarImagenDetalle(${i})">
-                        <img src="${escapeHtml(src)}" alt="${escapeHtml(p.nombre)} - imagen ${i + 1}" onerror="this.onerror=null; this.src='${IMAGEN_PRODUCTO_FALLBACK}';">
+                    <button type="button" class="detail-thumb ${i === 0 ? 'active' : ''}" role="tab" aria-selected="${i === 0}" aria-label="Ver imagen ${i + 1}" data-action="detalle-thumb" data-index="${i}">
+                        <img src="${escapeHtml(src)}" alt="${escapeHtml(p.nombre)} - imagen ${i + 1}" data-img-fallback="product-detail">
                     </button>
                 `).join('')}
             </div>`
@@ -4297,13 +4416,9 @@ function abrirModalDetalleProducto(p) {
     content.innerHTML = `
         <div class="detail-gallery">
             <div id="detailZoomFrame" class="detail-zoom-frame"
-                 onmouseenter="activarZoomDetalle(event)"
-                 onmousemove="moverZoomDetalle(event)"
-                 onmouseleave="desactivarZoomDetalle(event)"
-                 onclick="alternarZoomDetalle(event)"
                  role="button" tabindex="0"
                  aria-label="Imagen de ${escapeHtml(p.nombre)}. Pasá el mouse o tocá para ampliar.">
-                <img id="detailMainImage" class="detail-main-image" src="${escapeHtml(imagenes[0])}" alt="${escapeHtml(p.nombre)}" draggable="false" onerror="this.onerror=null; this.src='${IMAGEN_PRODUCTO_FALLBACK}';">
+                <img id="detailMainImage" class="detail-main-image" src="${escapeHtml(imagenes[0])}" alt="${escapeHtml(p.nombre)}" draggable="false" data-img-fallback="product-detail">
                 ${contadorHtml}
                 <div class="detail-zoom-hint">🔍 Pasá el mouse para ampliar${esEntornoTactil() ? ' · Tocá para zoom' : ''}</div>
             </div>
@@ -4326,12 +4441,20 @@ function abrirModalDetalleProducto(p) {
                 <div>
                     ${esAgotado
                         ? `<button class="btn btn-secondary detail-add-btn" style="opacity: 0.5; cursor: not-allowed;" disabled>🚫 Agotado</button>`
-                        : `<button class="btn btn-primary detail-add-btn" onclick='agregarAlCarritoDesdeDetalle(${JSON.stringify(p).replace(/'/g, "&#39;")})'>🛒 Agregar al carrito</button>`
+                        : `<button type="button" class="btn btn-primary detail-add-btn" data-action="agregar-carrito-detalle">🛒 Agregar al carrito</button>`
                     }
                 </div>
             </div>
         </div>
     `;
+
+    const zoomFrame = content.querySelector('#detailZoomFrame');
+    if (zoomFrame) {
+        zoomFrame.addEventListener('mouseenter', activarZoomDetalle);
+        zoomFrame.addEventListener('mousemove', moverZoomDetalle);
+        zoomFrame.addEventListener('mouseleave', desactivarZoomDetalle);
+        zoomFrame.addEventListener('click', alternarZoomDetalle);
+    }
 
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
@@ -4343,6 +4466,7 @@ function cerrarModalDetalleProducto() {
     const frame = document.getElementById('detailZoomFrame');
     if (frame) frame.classList.remove('zoomed');
     detalleGaleriaActual.zoomFijado = false;
+    detalleProductoActual = null;
     document.body.style.overflow = '';
 }
 
@@ -4359,3 +4483,344 @@ window.addEventListener('keydown', (e) => {
         cerrarReciboVenta();
     }
 });
+
+// ==================== DELEGACIÓN DE EVENTOS (CSP script-src 'self') ====================
+const IMAGEN_PRODUCTO_FALLBACK_CARD = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop&q=80';
+
+function manejarErrorImagen(event) {
+    const img = event.target;
+    if (!img || img.tagName !== 'IMG' || !img.dataset) return;
+    const tipo = img.dataset.imgFallback;
+    if (!tipo) return;
+    if (tipo === 'hide') {
+        img.style.display = 'none';
+        return;
+    }
+    if (img.dataset.fallbackApplied === 'true') return;
+    img.dataset.fallbackApplied = 'true';
+    img.src = tipo === 'product-card' ? IMAGEN_PRODUCTO_FALLBACK_CARD : IMAGEN_PRODUCTO_FALLBACK;
+}
+
+function resolverIdProductoCarrito(idCrudo) {
+    const idTexto = String(idCrudo);
+    const item = carrito.find(it => String(it.idProducto ?? it.id) === idTexto);
+    return item ? (item.idProducto ?? item.id) : normalizarIdDataset(idCrudo);
+}
+
+function ejecutarAccionClick(objetivo) {
+    const accion = objetivo.dataset.action;
+    const tab = objetivo.dataset.tab;
+
+    switch (accion) {
+        case 'landing-catalogo':
+            irAlCatalogoDesdeLanding(tab || 'todos');
+            break;
+        case 'landing-login':
+            abrirLoginDesdeLanding();
+            break;
+        case 'landing-registro':
+            abrirRegistroDesdeLanding();
+            break;
+        case 'landing-recuperar':
+            abrirRecuperarPasswordDesdeLanding();
+            break;
+        case 'toast':
+            mostrarToast(objetivo.dataset.message || '', objetivo.dataset.type || 'info');
+            break;
+        case 'mostrar-landing':
+            mostrarLandingPage(true);
+            break;
+        case 'toggle-cart':
+            toggleCartDrawer();
+            break;
+        case 'cambiar-tab':
+            cambiarTab(tab || 'todos');
+            break;
+        case 'finalizar-compra':
+            finalizarCompra();
+            break;
+        case 'toggle-forgot-modal':
+            toggleForgotPasswordModal(false);
+            break;
+        case 'alternar-reset':
+            alternarModalResetPasswordDirecto();
+            break;
+        case 'toggle-login-modal-off':
+            toggleLoginModal(false);
+            break;
+        case 'abrir-forgot-modal':
+            abrirModalForgotPassword();
+            break;
+        case 'abrir-registro-modal':
+            abrirModalRegistroPublico();
+            break;
+        case 'toggle-register-modal-off':
+            toggleRegisterModal(false);
+            break;
+        case 'toggle-user-form-off':
+            toggleUserFormModal(false);
+            break;
+        case 'reset-inactivity':
+            resetInactivityTimer();
+            break;
+        case 'logout-inactivity':
+            cerrarSesionPorInactividad();
+            break;
+        case 'toggle-admin-off':
+            toggleAdminModal(false);
+            break;
+        case 'cambiar-admin-tab':
+            cambiarAdminTab(tab || 'todos');
+            break;
+        case 'cerrar-detalle':
+            cerrarModalDetalleProducto();
+            break;
+        case 'toggle-product-form-off':
+            toggleProductFormModal(false);
+            break;
+        case 'toggle-stock-modal-off':
+            toggleStockModal(false);
+            break;
+        case 'cerrar-recibo':
+            cerrarReciboVenta();
+            break;
+        case 'imprimir-recibo':
+            imprimirReciboVenta();
+            break;
+        case 'descargar-recibo':
+            descargarReciboVenta();
+            break;
+        case 'toggle-cliente-form-off':
+            toggleClienteFormModal(false);
+            break;
+        case 'toggle-mis-compras-off':
+            toggleMisComprasModal(false);
+            break;
+        case 'toggle-mi-perfil-off':
+            toggleMiPerfilModal(false);
+            break;
+        case 'toggle-subcategoria-modal-off':
+            toggleSubcategoriaModal(false);
+            break;
+        case 'toggle-eliminar-subcategoria-modal-off':
+            toggleEliminarSubcategoriaModal(false);
+            break;
+        case 'confirmar-eliminar-subcategoria':
+            confirmarEliminacionSubcategoria();
+            break;
+        case 'limpiar-filtros':
+            limpiarFiltrosCatalogo();
+            break;
+        case 'abrir-detalle-producto': {
+            const producto = obtenerProductoPorIdTipo(objetivo.dataset.productId, objetivo.dataset.productTipo);
+            if (producto) abrirModalDetalleProducto(producto);
+            break;
+        }
+        case 'agregar-carrito': {
+            const producto = obtenerProductoPorIdTipo(objetivo.dataset.productId, objetivo.dataset.productTipo);
+            if (producto) agregarAlCarrito(producto);
+            break;
+        }
+        case 'cerrar-carrito-ver-catalogo':
+            cerrarCarritoYVerCatalogo();
+            break;
+        case 'cart-cantidad':
+            cambiarCantidad(resolverIdProductoCarrito(objetivo.dataset.id), Number(objetivo.dataset.delta) || 0);
+            break;
+        case 'cart-eliminar':
+            eliminarDelCarrito(resolverIdProductoCarrito(objetivo.dataset.id));
+            break;
+        case 'actualizar-catalogo':
+            cargarProductos();
+            break;
+        case 'login-abrir':
+            toggleLoginModal(true);
+            break;
+        case 'cerrar-sesion':
+            cerrarSesion();
+            break;
+        case 'abrir-perfil':
+            abrirModalMiPerfil();
+            break;
+        case 'abrir-panel-admin':
+            irPanelAdmin();
+            break;
+        case 'explorar-catalogo':
+            irAlCatalogoDesdePerfil();
+            break;
+        case 'abrir-recibo':
+            abrirReciboVenta(normalizarIdDataset(objetivo.dataset.ventaId));
+            break;
+        case 'editar-usuario':
+            abrirModalEditarUsuario(normalizarIdDataset(objetivo.dataset.userId));
+            break;
+        case 'eliminar-usuario': {
+            const id = normalizarIdDataset(objetivo.dataset.userId);
+            const usuario = obtenerUsuarioPorId(id);
+            eliminarUsuarioAdmin(id, usuario ? (usuario.email || '') : '');
+            break;
+        }
+        case 'editar-cliente': {
+            const cliente = obtenerClientePorId(objetivo.dataset.clienteId);
+            if (cliente) {
+                abrirEditarCliente(cliente);
+            } else {
+                mostrarToast('No se encontró el cliente seleccionado.', 'error');
+            }
+            break;
+        }
+        case 'eliminar-cliente': {
+            const id = normalizarIdDataset(objetivo.dataset.clienteId);
+            const cliente = obtenerClientePorId(id);
+            const nombreCompleto = cliente
+                ? `${cliente.nombre || ''} ${cliente.apellido || ''}`.trim() || 'Sin Nombre'
+                : 'Sin Nombre';
+            eliminarClienteAdmin(id, nombreCompleto);
+            break;
+        }
+        case 'ver-detalle-venta':
+            abrirDetalleVentaAdmin(normalizarIdDataset(objetivo.dataset.ventaId));
+            break;
+        case 'agregar-stock-producto': {
+            const producto = obtenerProductoPorIdTipo(objetivo.dataset.productId, objetivo.dataset.productTipo);
+            if (!producto) {
+                mostrarToast('No se encontró el producto seleccionado.', 'error');
+                break;
+            }
+            abrirModalAgregarStock(producto.idProducto ?? producto.id, producto._tipo || objetivo.dataset.productTipo, producto.nombre || '', producto.stock ?? 0);
+            break;
+        }
+        case 'editar-producto': {
+            const producto = obtenerProductoPorIdTipo(objetivo.dataset.productId, objetivo.dataset.productTipo);
+            if (producto) {
+                prepararEditarProducto(producto.idProducto ?? producto.id, producto._tipo || objetivo.dataset.productTipo);
+            } else {
+                mostrarToast('No se encontró la información del producto.', 'error');
+            }
+            break;
+        }
+        case 'eliminar-producto': {
+            const producto = obtenerProductoPorIdTipo(objetivo.dataset.productId, objetivo.dataset.productTipo);
+            if (!producto) {
+                mostrarToast('No se encontró el producto seleccionado.', 'error');
+                break;
+            }
+            eliminarProductoAdmin(producto.idProducto ?? producto.id, producto._tipo || objetivo.dataset.productTipo, producto.nombre || '');
+            break;
+        }
+        case 'editar-subcategoria':
+            abrirModalEditarSubcategoria(normalizarIdDataset(objetivo.dataset.subcategoriaId));
+            break;
+        case 'eliminar-subcategoria':
+            eliminarSubcategoriaAdmin(normalizarIdDataset(objetivo.dataset.subcategoriaId));
+            break;
+        case 'detalle-thumb':
+            seleccionarImagenDetalle(Number(objetivo.dataset.index));
+            break;
+        case 'agregar-carrito-detalle':
+            if (detalleProductoActual) agregarAlCarritoDesdeDetalle(detalleProductoActual);
+            break;
+        default:
+            break;
+    }
+}
+
+function manejarClickDelegado(event) {
+    const objetivo = event.target && typeof event.target.closest === 'function'
+        ? event.target.closest('[data-action]')
+        : null;
+    if (!objetivo) return;
+    if (objetivo.dataset.selfOnly === 'true' && event.target !== objetivo) return;
+    if (objetivo.tagName === 'A' || objetivo.tagName === 'BUTTON') {
+        event.preventDefault();
+    }
+    ejecutarAccionClick(objetivo);
+}
+
+function manejarSubmitDelegado(event) {
+    const form = event.target && typeof event.target.closest === 'function'
+        ? event.target.closest('[data-submit-action]')
+        : null;
+    if (!form) return;
+    event.preventDefault();
+    switch (form.dataset.submitAction) {
+        case 'solicitud-forgot':
+            ejecutarSolicitudForgotPassword(event);
+            break;
+        case 'reset-password':
+            ejecutarResetPassword(event);
+            break;
+        case 'login':
+            ejecutarLogin(event);
+            break;
+        case 'registro-publico':
+            ejecutarRegistroPublico(event);
+            break;
+        case 'guardar-usuario-admin':
+            guardarUsuarioAdmin(event);
+            break;
+        case 'guardar-producto-admin':
+            guardarProductoAdmin(event);
+            break;
+        case 'agregar-stock':
+            ejecutarAgregarStock(event);
+            break;
+        case 'guardar-cliente-admin':
+            guardarClienteAdmin(event);
+            break;
+        case 'guardar-subcategoria-admin':
+            guardarSubcategoriaAdmin(event);
+            break;
+        case 'cambiar-password':
+            ejecutarCambiarPassword(event);
+            break;
+        default:
+            break;
+    }
+}
+
+function manejarChangeDelegado(event) {
+    const elemento = event.target && typeof event.target.closest === 'function'
+        ? event.target.closest('[data-change-action]')
+        : null;
+    if (!elemento) return;
+    switch (elemento.dataset.changeAction) {
+        case 'filtrar-productos':
+            filtrarProductos();
+            break;
+        case 'actualizar-campos-tipo':
+            actualizarCamposTipoForm();
+            break;
+        case 'cambiar-estado-venta':
+            if (elemento.value) {
+                cambiarEstadoVentaAdmin(normalizarIdDataset(elemento.dataset.ventaId), elemento.value);
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+function manejarInputDelegado(event) {
+    const elemento = event.target && typeof event.target.closest === 'function'
+        ? event.target.closest('[data-input-action]')
+        : null;
+    if (!elemento) return;
+    switch (elemento.dataset.inputAction) {
+        case 'filtrar-productos':
+            filtrarProductos();
+            break;
+        case 'filtrar-productos-admin':
+            filtrarProductosAdmin();
+            break;
+        default:
+            break;
+    }
+}
+
+document.addEventListener('click', manejarClickDelegado);
+document.addEventListener('submit', manejarSubmitDelegado);
+document.addEventListener('change', manejarChangeDelegado);
+document.addEventListener('input', manejarInputDelegado);
+document.addEventListener('error', manejarErrorImagen, true);
+// ==================== FIN DELEGACIÓN DE EVENTOS ====================

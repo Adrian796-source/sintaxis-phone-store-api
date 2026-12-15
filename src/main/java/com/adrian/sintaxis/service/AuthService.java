@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -142,26 +143,36 @@ public class AuthService {
         usuario.setRol(rol);
         usuario.setActivo(true);
 
-        // Solo los clientes tienen perfil comercial. Siempre se crea uno nuevo:
-        // el idCliente enviado por el navegador nunca se usa para apropiarse de
-        // un perfil existente (esa asociación solo se hace desde el endpoint ADMIN).
-        if (rol == Rol.CLIENTE) {
-            Cliente nuevoCliente = new Cliente();
-            nuevoCliente.setNombre(dto.getNombre());
-            nuevoCliente.setApellido(dto.getApellido() != null ? dto.getApellido() : "");
-            nuevoCliente.setEmail(email);
-            nuevoCliente.setTelefono(dto.getTelefono() != null ? dto.getTelefono() : "");
-            nuevoCliente.setDireccion(dto.getDireccion() != null ? dto.getDireccion() : "");
-            nuevoCliente.setFechaRegistro(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
-            nuevoCliente.setEsVip(false);
-            nuevoCliente.setPuntosAcumulados(0);
-            nuevoCliente.setActivo(true);
+        try {
+            // Solo los clientes tienen perfil comercial. Siempre se crea uno nuevo:
+            // el idCliente enviado por el navegador nunca se usa para apropiarse de
+            // un perfil existente (esa asociación solo se hace desde el endpoint ADMIN).
+            if (rol == Rol.CLIENTE) {
+                Cliente nuevoCliente = new Cliente();
+                nuevoCliente.setNombre(dto.getNombre());
+                nuevoCliente.setApellido(dto.getApellido() != null ? dto.getApellido() : "");
+                nuevoCliente.setEmail(email);
+                nuevoCliente.setTelefono(dto.getTelefono() != null ? dto.getTelefono() : "");
+                nuevoCliente.setDireccion(dto.getDireccion() != null ? dto.getDireccion() : "");
+                nuevoCliente.setFechaRegistro(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
+                nuevoCliente.setEsVip(false);
+                nuevoCliente.setPuntosAcumulados(0);
+                nuevoCliente.setActivo(true);
 
-            clienteRepository.save(nuevoCliente);
-            usuario.setCliente(nuevoCliente);
+                clienteRepository.save(nuevoCliente);
+                clienteRepository.flush();
+                usuario.setCliente(nuevoCliente);
+            }
+
+            Usuario guardado = usuarioRepository.save(usuario);
+            usuarioRepository.flush();
+            return guardado;
+        } catch (DataIntegrityViolationException ex) {
+            // La restricción única de email (Cliente y Usuario) resuelve carreras
+            // concurrentes: el alta perdedora se traduce a 409 sin emitir un
+            // token para la cuenta que ganó.
+            throw new EmailYaExistenteException("El email ya está registrado");
         }
-
-        return usuarioRepository.save(usuario);
     }
 
     /**

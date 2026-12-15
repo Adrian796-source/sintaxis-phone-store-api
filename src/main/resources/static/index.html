@@ -29,8 +29,8 @@
                     </div>
                 </div>
                 <div class="landing-topbar-actions">
-                    <button type="button" class="landing-text-btn" onclick="irAlCatalogoDesdeLanding()">Ver catálogo</button>
-                    <button type="button" class="btn btn-secondary landing-btn-sm" onclick="abrirLoginDesdeLanding()">Iniciar sesión</button>
+                    <button type="button" class="landing-text-btn" data-action="landing-catalogo">Ver catálogo</button>
+                    <button type="button" class="btn btn-secondary landing-btn-sm" data-action="landing-login">Iniciar sesión</button>
                 </div>
             </div>
 
@@ -41,8 +41,8 @@
                     <h1 class="landing-h1" id="landingTitle">Comprá. Sumá.<br><span>Subí de nivel.</span></h1>
                     <p class="landing-lede">Tecnología original con stock real y un programa de puntos que premia cada compra. Creá tu cuenta en menos de un minuto y empezá a acumular desde el primer pedido.</p>
                     <div class="landing-cta-row">
-                        <button type="button" class="btn btn-primary landing-cta" onclick="abrirRegistroDesdeLanding()">Crear mi cuenta</button>
-                        <button type="button" class="btn btn-secondary landing-cta" onclick="abrirLoginDesdeLanding()">Iniciar sesión</button>
+                        <button type="button" class="btn btn-primary landing-cta" data-action="landing-registro">Crear mi cuenta</button>
+                        <button type="button" class="btn btn-secondary landing-cta" data-action="landing-login">Iniciar sesión</button>
                     </div>
                     <p class="landing-micro">Tu historial, tus puntos y tu nivel VIP quedan siempre asociados a tu perfil.</p>
                 </div>
@@ -119,8 +119,8 @@
                 </ol>
 
                 <div class="landing-section-actions">
-                    <button type="button" class="btn btn-primary" onclick="abrirRegistroDesdeLanding()">Empezar ahora</button>
-                    <button type="button" class="landing-text-btn" onclick="irAlCatalogoDesdeLanding()">Explorar catálogo</button>
+                    <button type="button" class="btn btn-primary" data-action="landing-registro">Empezar ahora</button>
+                    <button type="button" class="landing-text-btn" data-action="landing-catalogo">Explorar catálogo</button>
                 </div>
             </section>
 
@@ -131,8 +131,8 @@
                     <h2 class="landing-h2" id="landingPointsTitle">Cada compra te acerca al nivel VIP.</h2>
                     <p class="landing-section-intro">No necesitás cupones ni códigos: tus puntos se acumulan solos cuando una venta se confirma como pagada. Al llegar a 100, el nivel VIP se activa y el 10% de descuento se aplica en cada compra.</p>
                     <div class="landing-points-actions">
-                        <button type="button" class="btn btn-primary" onclick="abrirRegistroDesdeLanding()">Quiero sumar puntos</button>
-                        <button type="button" class="landing-text-btn" onclick="abrirLoginDesdeLanding()">Ya tengo cuenta</button>
+                        <button type="button" class="btn btn-primary" data-action="landing-registro">Quiero sumar puntos</button>
+                        <button type="button" class="landing-text-btn" data-action="landing-login">Ya tengo cuenta</button>
                     </div>
                 </div>
 
@@ -169,17 +169,17 @@
                     <div>
                         <h3>Tu cuenta</h3>
                         <ul>
-                            <li><button type="button" onclick="abrirRegistroDesdeLanding()">Crear cuenta</button></li>
-                            <li><button type="button" onclick="abrirLoginDesdeLanding()">Iniciar sesión</button></li>
-                            <li><button type="button" onclick="abrirRecuperarPasswordDesdeLanding()">Recuperar contraseña</button></li>
+                            <li><button type="button" data-action="landing-registro">Crear cuenta</button></li>
+                            <li><button type="button" data-action="landing-login">Iniciar sesión</button></li>
+                            <li><button type="button" data-action="landing-recuperar">Recuperar contraseña</button></li>
                         </ul>
                     </div>
                     <div>
                         <h3>Tienda</h3>
                         <ul>
-                            <li><button type="button" onclick="irAlCatalogoDesdeLanding('celulares')">Celulares</button></li>
-                            <li><button type="button" onclick="irAlCatalogoDesdeLanding('accesorios')">Accesorios</button></li>
-                            <li><button type="button" onclick="irAlCatalogoDesdeLanding()">Todo el catálogo</button></li>
+                            <li><button type="button" data-action="landing-catalogo" data-tab="celulares">Celulares</button></li>
+                            <li><button type="button" data-action="landing-catalogo" data-tab="accesorios">Accesorios</button></li>
+                            <li><button type="button" data-action="landing-catalogo">Todo el catálogo</button></li>
                         </ul>
                     </div>
                 </nav>
@@ -192,8 +192,8 @@
                     <p class="landing-footer-parent">Sintaxis es una plataforma de Terrahsa.</p>
                 </div>
                 <div class="landing-footer-links">
-                    <button type="button" class="landing-footer-link" onclick="mostrarToast('Los términos y condiciones estarán disponibles próximamente.', 'info')">Términos y condiciones</button>
-                    <button type="button" class="landing-footer-link" onclick="mostrarToast('La política de privacidad estará disponible próximamente.', 'info')">Política de privacidad</button>
+                    <button type="button" class="landing-footer-link" data-action="toast" data-message="Los términos y condiciones estarán disponibles próximamente." data-type="info">Términos y condiciones</button>
+                    <button type="button" class="landing-footer-link" data-action="toast" data-message="La política de privacidad estará disponible próximamente." data-type="info">Política de privacidad</button>
                 </div>
             </div>
         </main>
@@ -201,8 +201,8 @@
 
     <header>
         <div class="brand" style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;" onclick="mostrarLandingPage(true)" title="Volver al Inicio">
-                <img src="images/LogoOriginalSintaxis.png" alt="Sintaxis Tech Store" class="brand-logo" style="filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.4)); transition: transform 0.2s ease;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+            <div style="display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;" data-action="mostrar-landing" title="Volver al Inicio">
+                <img src="images/LogoOriginalSintaxis.png" alt="Sintaxis Tech Store" class="brand-logo brand-logo-hover" style="filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.4)); transition: transform 0.2s ease;">
             </div>
             <div>
                 <h1>Sintaxis <span>TECH STORE</span></h1>
@@ -210,7 +210,7 @@
             </div>
         </div>
         <div class="actions" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
-            <button class="btn btn-secondary" style="border-color: rgba(56,189,248,0.3); color: var(--accent-cyan);" onclick="mostrarLandingPage(true)">
+            <button class="btn btn-secondary" style="border-color: rgba(56,189,248,0.3); color: var(--accent-cyan);" data-action="mostrar-landing">
                 🏠 Inicio
             </button>
             <div id="sync-action-container" style="display: flex; gap: 0.5rem; align-items: center;">
@@ -219,7 +219,7 @@
             <div id="auth-action-container" style="display: flex; gap: 0.5rem; align-items: center;">
                 <!-- Se llena dinámicamente según sesión (Login / Cerrar Sesión / Panel Admin) -->
             </div>
-            <button class="btn btn-primary" onclick="toggleCartDrawer()">
+            <button class="btn btn-primary" data-action="toggle-cart">
                 🛒 Carrito <span id="cart-badge" class="badge" style="background: #0f172a; color: #ffffff; border: 1px solid rgba(56, 189, 248, 0.4); margin-left: 0.25rem;">0</span>
             </button>
         </div>
@@ -239,18 +239,18 @@
     <div class="toolbar">
         <div class="filters">
             <div class="search-container">
-                <input type="text" id="searchInput" class="search-input" placeholder="Buscar por nombre, marca..." oninput="filtrarProductos()" autocomplete="off">
+                <input type="text" id="searchInput" class="search-input" placeholder="Buscar por nombre, marca..." data-input-action="filtrar-productos" autocomplete="off">
             </div>
-            <select id="filterEstado" class="select-filter" onchange="filtrarProductos()">
+            <select id="filterEstado" class="select-filter" data-change-action="filtrar-productos">
                 <option value="todos">Todos los estados</option>
                 <option value="activos">Solo activos</option>
                 <option value="stock-bajo">Stock bajo / crítico</option>
             </select>
             <label class="availability-toggle" title="Mostrar únicamente productos con stock disponible">
-                <input type="checkbox" id="filterInStock" onchange="filtrarProductos()" style="accent-color: var(--accent-cyan); width: 16px; height: 16px;">
+                <input type="checkbox" id="filterInStock" data-change-action="filtrar-productos" style="accent-color: var(--accent-cyan); width: 16px; height: 16px;">
                 <span>Solo con stock</span>
             </label>
-            <select id="filterSort" class="select-filter" onchange="filtrarProductos()">
+            <select id="filterSort" class="select-filter" data-change-action="filtrar-productos">
                 <option value="default">Ordenar por: Relevancia</option>
                 <option value="precio-asc">Precio: Menor a Mayor</option>
                 <option value="precio-desc">Precio: Mayor a Menor</option>
@@ -259,9 +259,9 @@
             </select>
         </div>
         <div class="category-tabs" style="display: flex; gap: 0.5rem; background: var(--bg-canvas); padding: 0.25rem; border: 1px solid var(--border-color); border-radius: var(--radius);">
-            <button class="btn" id="tab-todos" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; background: var(--accent-cyan); color: #090A0F; border: none; font-weight: 600;" onclick="cambiarTab('todos')">Todos</button>
-            <button class="btn" id="tab-celulares" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; background: transparent; color: var(--text-secondary); border: none;" onclick="cambiarTab('celulares')">Celulares</button>
-            <button class="btn" id="tab-accesorios" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; background: transparent; color: var(--text-secondary); border: none;" onclick="cambiarTab('accesorios')">Accesorios</button>
+            <button class="btn" id="tab-todos" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; background: var(--accent-cyan); color: #090A0F; border: none; font-weight: 600;" data-action="cambiar-tab" data-tab="todos">Todos</button>
+            <button class="btn" id="tab-celulares" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; background: transparent; color: var(--text-secondary); border: none;" data-action="cambiar-tab" data-tab="celulares">Celulares</button>
+            <button class="btn" id="tab-accesorios" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; background: transparent; color: var(--text-secondary); border: none;" data-action="cambiar-tab" data-tab="accesorios">Accesorios</button>
         </div>
     </div>
 
@@ -321,7 +321,7 @@
     <div id="cartDrawer" class="cart-drawer">
         <div class="cart-header">
             <h2>🛒 Carrito de Compras</h2>
-            <button class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" onclick="toggleCartDrawer()">✕ Cerrar</button>
+            <button class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" data-action="toggle-cart">✕ Cerrar</button>
         </div>
         <div class="cart-body" id="cartItemsContainer">
             <div class="empty-state" style="padding: 2rem 1rem;">
@@ -344,7 +344,7 @@
                 </div>
                 <div id="cartVipHint" class="cart-vip-hint" style="display: none;"></div>
             </div>
-            <button class="btn btn-primary" style="width: 100%; justify-content: center;" onclick="finalizarCompra()">
+            <button id="finalizarCompraBtn" class="btn btn-primary" style="width: 100%; justify-content: center;" data-action="finalizar-compra">
                 💳 Finalizar Compra
             </button>
         </div>
@@ -353,7 +353,7 @@
     <!-- Modal Recuperación de Contraseña -->
     <div id="forgotPasswordModal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(9, 10, 15, 0.85); z-index: 2300; justify-content: center; align-items: center; backdrop-filter: blur(8px);">
         <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 2.25rem; width: 100%; max-width: 420px; box-shadow: var(--shadow-kyu); position: relative;">
-            <button class="btn btn-secondary" style="position: absolute; top: 1.25rem; right: 1.25rem; padding: 0.25rem 0.6rem; font-size: 0.75rem; z-index: 10;" onclick="toggleForgotPasswordModal(false)">✕</button>
+            <button class="btn btn-secondary" style="position: absolute; top: 1.25rem; right: 1.25rem; padding: 0.25rem 0.6rem; font-size: 0.75rem; z-index: 10;" data-action="toggle-forgot-modal">✕</button>
             
             <div style="display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 1.75rem;">
                 <img src="images/LogoOriginalSintaxis.png" alt="Sintaxis Tech Store" style="width: 80px; height: 80px; object-fit: contain; border-radius: 50%; display: block; margin-bottom: 0.75rem; margin-left: auto; margin-right: auto; filter: drop-shadow(0 0 15px rgba(56, 189, 248, 0.4));">
@@ -362,13 +362,13 @@
             </div>
             
             <!-- Paso 1: Solicitar Token -->
-            <form id="forgotForm" onsubmit="ejecutarSolicitudForgotPassword(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form id="forgotForm" data-submit-action="solicitud-forgot" style="display: flex; flex-direction: column; gap: 1rem;">
                 <p style="font-size: 0.825rem; color: var(--text-secondary); line-height: 1.4;">
                     Ingresa tu correo electrónico registrado. Te enviaremos un código de verificación de 6 dígitos (visible en los logs del servidor para pruebas).
                 </p>
                 <div>
                     <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Email</label>
-                    <input type="email" id="forgotEmail" class="search-input" required placeholder="ejemplo@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%;">
+                    <input type="email" id="forgotEmail" class="search-input" required autocomplete="email" placeholder="ejemplo@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%;">
                 </div>
                 <div id="forgotErrorMsg" style="color: var(--danger-rose); font-size: 0.8rem; display: none;"></div>
                 <div id="forgotSuccessMsg" style="color: var(--success-emerald); font-size: 0.8rem; display: none;"></div>
@@ -376,12 +376,12 @@
                     Enviar Código de Verificación
                 </button>
                 <div style="text-align: center; margin-top: 0.5rem; font-size: 0.85rem;">
-                    <a href="javascript:void(0)" onclick="alternarModalResetPasswordDirecto()" style="color: var(--accent-cyan); text-decoration: none; font-size: 0.8rem;">¿Ya tienes tu código de 6 dígitos? Ingresar aquí</a>
+                    <a href="#" data-action="alternar-reset" style="color: var(--accent-cyan); text-decoration: none; font-size: 0.8rem;">¿Ya tienes tu código de 6 dígitos? Ingresar aquí</a>
                 </div>
             </form>
 
             <!-- Paso 2: Restablecer Contraseña (Oculto inicialmente o accesible) -->
-            <form id="resetForm" onsubmit="ejecutarResetPassword(event)" style="display: none; flex-direction: column; gap: 1rem;">
+            <form id="resetForm" data-submit-action="reset-password" style="display: none; flex-direction: column; gap: 1rem;">
                 <p style="font-size: 0.825rem; color: var(--text-secondary); line-height: 1.4;">
                     Ingresa el código OTP de 6 dígitos recibido y tu nueva contraseña (mínimo 6 caracteres).
                 </p>
@@ -391,7 +391,7 @@
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Código OTP (6 Dígitos)</label>
-                    <input type="text" id="resetTokenInput" class="search-input" required maxlength="6" placeholder="123456" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%; font-family: 'JetBrains Mono', monospace; font-size: 1.25rem; text-align: center; letter-spacing: 0.3em;">
+                    <input type="text" id="resetTokenInput" class="search-input" required maxlength="6" autocomplete="one-time-code" inputmode="numeric" placeholder="123456" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%; font-family: 'JetBrains Mono', monospace; font-size: 1.25rem; text-align: center; letter-spacing: 0.3em;">
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nueva Contraseña (mín 6 car.)</label>
@@ -403,7 +403,7 @@
                     Actualizar Contraseña
                 </button>
                 <div style="text-align: center; margin-top: 0.5rem; font-size: 0.85rem;">
-                    <a href="javascript:void(0)" onclick="alternarModalResetPasswordDirecto()" style="color: var(--text-secondary); text-decoration: none; font-size: 0.8rem;">← Volver a solicitar código</a>
+                    <a href="#" data-action="alternar-reset" style="color: var(--text-secondary); text-decoration: none; font-size: 0.8rem;">← Volver a solicitar código</a>
                 </div>
             </form>
         </div>
@@ -412,7 +412,7 @@
     <!-- Login Modal -->
     <div id="loginModal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(9, 10, 15, 0.85); z-index: 2000; justify-content: center; align-items: center; backdrop-filter: blur(8px);">
         <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 2.25rem; width: 100%; max-width: 420px; box-shadow: var(--shadow-kyu); position: relative;">
-            <button class="btn btn-secondary" style="position: absolute; top: 1.25rem; right: 1.25rem; padding: 0.25rem 0.6rem; font-size: 0.75rem; z-index: 10;" onclick="toggleLoginModal(false)">✕</button>
+            <button class="btn btn-secondary" style="position: absolute; top: 1.25rem; right: 1.25rem; padding: 0.25rem 0.6rem; font-size: 0.75rem; z-index: 10;" data-action="toggle-login-modal-off">✕</button>
             
             <div style="display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 1.75rem;">
                 <img src="images/LogoOriginalSintaxis.png" alt="Sintaxis Tech Store" style="width: 90px; height: 90px; object-fit: contain; border-radius: 50%; display: block; margin-bottom: 1rem; margin-left: auto; margin-right: auto; filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.45));">
@@ -420,10 +420,10 @@
                 <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.3rem;">Accede a tu cuenta de Sintaxis</p>
             </div>
 
-            <form id="loginForm" onsubmit="ejecutarLogin(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+            <form id="loginForm" data-submit-action="login" style="display: flex; flex-direction: column; gap: 1rem;">
                 <div>
                     <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Email</label>
-                    <input type="email" id="loginEmail" class="search-input" required placeholder="ejemplo@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%;">
+                    <input type="email" id="loginEmail" class="search-input" required autocomplete="username" placeholder="ejemplo@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%;">
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Contraseña</label>
@@ -434,10 +434,10 @@
                     Ingresar al Sistema
                 </button>
                 <div style="text-align: center; margin-top: 0.75rem; font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                    <a href="javascript:void(0)" onclick="abrirModalForgotPassword()" style="color: var(--text-secondary); text-decoration: none; font-size: 0.8rem;">¿Olvidaste tu contraseña?</a>
+                    <a href="#" data-action="abrir-forgot-modal" style="color: var(--text-secondary); text-decoration: none; font-size: 0.8rem;">¿Olvidaste tu contraseña?</a>
                     <div>
                         <span style="color: var(--text-secondary);">¿No tienes cuenta?</span> 
-                        <a href="javascript:void(0)" onclick="abrirModalRegistroPublico()" style="color: var(--accent-cyan); text-decoration: none; font-weight: 600; margin-left: 0.3rem;">Crear cuenta</a>
+                        <a href="#" data-action="abrir-registro-modal" style="color: var(--accent-cyan); text-decoration: none; font-weight: 600; margin-left: 0.3rem;">Crear cuenta</a>
                     </div>
                 </div>
             </form>
@@ -447,27 +447,27 @@
     <!-- Public Register Modal -->
     <div id="registerModal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(9, 10, 15, 0.85); z-index: 2200; justify-content: center; align-items: center; backdrop-filter: blur(8px);">
         <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 2.25rem; width: 100%; max-width: 450px; box-shadow: var(--shadow-kyu); position: relative;">
-            <button class="btn btn-secondary" style="position: absolute; top: 1.25rem; right: 1.25rem; padding: 0.25rem 0.6rem; font-size: 0.75rem; z-index: 10;" onclick="toggleRegisterModal(false)">✕</button>
+            <button class="btn btn-secondary" style="position: absolute; top: 1.25rem; right: 1.25rem; padding: 0.25rem 0.6rem; font-size: 0.75rem; z-index: 10;" data-action="toggle-register-modal-off">✕</button>
             
             <div style="display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 1.75rem;">
                 <img src="images/LogoOriginalSintaxis.png" alt="Sintaxis Tech Store" style="width: 80px; height: 80px; object-fit: contain; border-radius: 50%; display: block; margin-bottom: 0.75rem; margin-left: auto; margin-right: auto; filter: drop-shadow(0 0 15px rgba(56, 189, 248, 0.4));">
                 <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.02em;">📝 Crear Cuenta</h2>
                 <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.3rem;">Únete a Sintaxis y disfruta beneficios VIP</p>
             </div>
-            <form id="registerForm" onsubmit="ejecutarRegistroPublico(event)" style="display: flex; flex-direction: column; gap: 0.85rem;">
+            <form id="registerForm" data-submit-action="registro-publico" style="display: flex; flex-direction: column; gap: 0.85rem;">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                     <div>
                         <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Nombre *</label>
-                        <input type="text" id="regNombre" required class="search-input" placeholder="Juan" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                        <input type="text" id="regNombre" required autocomplete="given-name" class="search-input" placeholder="Juan" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Apellido *</label>
-                        <input type="text" id="regApellido" required class="search-input" placeholder="Pérez" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                        <input type="text" id="regApellido" required autocomplete="family-name" class="search-input" placeholder="Pérez" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Email *</label>
-                    <input type="email" id="regEmail" required class="search-input" placeholder="juan@email.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                    <input type="email" id="regEmail" required autocomplete="email" class="search-input" placeholder="juan@email.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Contraseña (mín 6 car.) *</label>
@@ -475,14 +475,14 @@
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Teléfono</label>
-                    <input type="text" id="regTelefono" class="search-input" placeholder="+54 11 1234-5678" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                    <input type="text" id="regTelefono" autocomplete="tel" class="search-input" placeholder="+54 11 1234-5678" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Dirección</label>
-                    <input type="text" id="regDireccion" class="search-input" placeholder="Av. Corrientes 1234" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                    <input type="text" id="regDireccion" autocomplete="street-address" class="search-input" placeholder="Av. Corrientes 1234" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                 </div>
                 <div id="registerErrorMsg" style="color: var(--danger-rose); font-size: 0.8rem; display: none;"></div>
-                <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 0.25rem; padding: 0.7rem;">
+                <button type="submit" id="registerSubmitBtn" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 0.25rem; padding: 0.7rem;">
                     Registrarse como Cliente
                 </button>
             </form>
@@ -494,31 +494,31 @@
         <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); width: 100%; max-width: 500px; box-shadow: var(--shadow-kyu); overflow: hidden;">
             <div style="padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #0E1017;">
                 <h3 id="userModalTitle" style="font-size: 1.125rem; font-weight: 600; color: var(--text-main);">➕ Registrar Nuevo Usuario (Admin)</h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="toggleUserFormModal(false)">✕</button>
+                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" data-action="toggle-user-form-off">✕</button>
             </div>
-            <form id="userForm" onsubmit="guardarUsuarioAdmin(event)" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 0.85rem;">
+            <form id="userForm" data-submit-action="guardar-usuario-admin" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 0.85rem;">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                     <div>
                         <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Nombre *</label>
-                        <input type="text" id="adminUserNombre" required class="search-input" placeholder="Nombre" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                        <input type="text" id="adminUserNombre" required autocomplete="given-name" class="search-input" placeholder="Nombre" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Apellido *</label>
-                        <input type="text" id="adminUserApellido" class="search-input" required maxlength="50" placeholder="Apellido" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                        <input type="text" id="adminUserApellido" autocomplete="family-name" class="search-input" required maxlength="50" placeholder="Apellido" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Email *</label>
-                    <input type="email" id="adminUserEmail" required class="search-input" placeholder="empleado@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                    <input type="email" id="adminUserEmail" required autocomplete="email" class="search-input" placeholder="empleado@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                     <div>
                         <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Teléfono</label>
-                        <input type="text" id="adminUserTelefono" maxlength="15" class="search-input" placeholder="+54 9 11 1234-5678" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                        <input type="text" id="adminUserTelefono" autocomplete="tel" maxlength="15" class="search-input" placeholder="+54 9 11 1234-5678" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Dirección</label>
-                        <input type="text" id="adminUserDireccion" class="search-input" placeholder="Av. Corrientes 1234, CABA" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                        <input type="text" id="adminUserDireccion" autocomplete="street-address" class="search-input" placeholder="Av. Corrientes 1234, CABA" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                 </div>
                 <p style="font-size: 0.68rem; color: var(--text-muted); margin: -0.25rem 0 0;">Teléfono y dirección solo se guardan en el perfil comercial de los usuarios con rol CLIENTE.</p>
@@ -536,7 +536,7 @@
                 </div>
                 <div id="userFormErrorMsg" style="color: var(--danger-rose); font-size: 0.8rem; display: none;"></div>
                 <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 0.5rem;">
-                    <button type="button" class="btn btn-secondary" onclick="toggleUserFormModal(false)">Cancelar</button>
+                    <button type="button" class="btn btn-secondary" data-action="toggle-user-form-off">Cancelar</button>
                     <button type="submit" id="userModalSubmitBtn" class="btn btn-primary">Crear Usuario</button>
                 </div>
             </form>
@@ -554,8 +554,8 @@
                 No se ha detectado actividad en los últimos <strong style="color: var(--text-main);">4 minutos y 30 segundos</strong>. Por seguridad, su sesión se cerrará en <span id="inactivityCountdown" style="color: var(--accent-cyan); font-weight: 700; font-family: 'JetBrains Mono', monospace; font-size: 1.1rem;">30</span> segundos.
             </p>
             <div style="display: flex; gap: 1rem; justify-content: center;">
-                <button class="btn btn-primary" style="flex: 1; background: var(--accent-cyan); color: #090A0F; font-weight: 600; padding: 0.75rem;" onclick="resetInactivityTimer()">Continuar Trabajando</button>
-                <button class="btn btn-session" style="flex: 1; background: var(--accent-magenta-soft); border: 1px solid var(--accent-magenta-line); color: var(--accent-magenta); padding: 0.75rem;" onclick="cerrarSesionPorInactividad()">Cerrar Sesión</button>
+                <button class="btn btn-primary" style="flex: 1; background: var(--accent-cyan); color: #090A0F; font-weight: 600; padding: 0.75rem;" data-action="reset-inactivity">Continuar Trabajando</button>
+                <button class="btn btn-session" style="flex: 1; background: var(--accent-magenta-soft); border: 1px solid var(--accent-magenta-line); color: var(--accent-magenta); padding: 0.75rem;" data-action="logout-inactivity">Cerrar Sesión</button>
             </div>
         </div>
     </div>
@@ -571,22 +571,22 @@
                     <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">Gestión completa de Celulares y Accesorios con autenticación activa</p>
                 </div>
                 <div id="adminHeaderActions" style="display: flex; gap: 0.75rem; align-items: center;">
-                    <button class="btn btn-secondary" style="padding: 0.4rem 0.8rem;" onclick="toggleAdminModal(false)">✕ Cerrar</button>
+                    <button class="btn btn-secondary" style="padding: 0.4rem 0.8rem;" data-action="toggle-admin-off">✕ Cerrar</button>
                 </div>
             </div>
 
             <!-- Admin Toolbar -->
             <div id="adminToolbar" style="padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); background: var(--bg-canvas); display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
-                <input type="text" id="adminSearchInput" class="search-input" placeholder="Buscar producto en panel admin..." oninput="filtrarProductosAdmin()" style="background: var(--surface); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.5rem 0.8rem; border-radius: var(--radius); width: 320px; font-size: 0.85rem;">
+                <input type="text" id="adminSearchInput" class="search-input" autocomplete="off" placeholder="Buscar producto en panel admin..." data-input-action="filtrar-productos-admin" style="background: var(--surface); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.5rem 0.8rem; border-radius: var(--radius); width: 320px; font-size: 0.85rem;">
                 <div id="adminTabs" style="display: flex; gap: 0.5rem;">
-                    <button class="btn" id="admin-tab-todos" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: var(--accent-cyan); color: #090A0F; border: none; font-weight: 600;" onclick="cambiarAdminTab('todos')">Todos</button>
-                    <button class="btn" id="admin-tab-celulares" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="cambiarAdminTab('celulares')">Celulares</button>
-                    <button class="btn" id="admin-tab-accesorios" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="cambiarAdminTab('accesorios')">Accesorios</button>
-                    <button class="btn" id="admin-tab-stock-critico" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--accent-magenta); border: 1px solid var(--accent-magenta-line);" onclick="cambiarAdminTab('stock-critico')">⚠️ Stock Crítico (<span id="adminStockCriticoCount">0</span>)</button>
-                    <button class="btn" id="admin-tab-usuarios" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="cambiarAdminTab('usuarios')">👥 Usuarios</button>
-                    <button class="btn" id="admin-tab-clientes" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="cambiarAdminTab('clientes')">🏷️ Clientes</button>
-                    <button class="btn" id="admin-tab-subcategorias" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="cambiarAdminTab('subcategorias')">📂 Subcategorías</button>
-                    <button class="btn" id="admin-tab-ventas" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="cambiarAdminTab('ventas')">📦 Ventas</button>
+                    <button class="btn" id="admin-tab-todos" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: var(--accent-cyan); color: #090A0F; border: none; font-weight: 600;" data-action="cambiar-admin-tab" data-tab="todos">Todos</button>
+                    <button class="btn" id="admin-tab-celulares" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" data-action="cambiar-admin-tab" data-tab="celulares">Celulares</button>
+                    <button class="btn" id="admin-tab-accesorios" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" data-action="cambiar-admin-tab" data-tab="accesorios">Accesorios</button>
+                    <button class="btn" id="admin-tab-stock-critico" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--accent-magenta); border: 1px solid var(--accent-magenta-line);" data-action="cambiar-admin-tab" data-tab="stock-critico">⚠️ Stock Crítico (<span id="adminStockCriticoCount">0</span>)</button>
+                    <button class="btn" id="admin-tab-usuarios" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" data-action="cambiar-admin-tab" data-tab="usuarios">👥 Usuarios</button>
+                    <button class="btn" id="admin-tab-clientes" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" data-action="cambiar-admin-tab" data-tab="clientes">🏷️ Clientes</button>
+                    <button class="btn" id="admin-tab-subcategorias" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" data-action="cambiar-admin-tab" data-tab="subcategorias">📂 Subcategorías</button>
+                    <button class="btn" id="admin-tab-ventas" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" data-action="cambiar-admin-tab" data-tab="ventas">📦 Ventas</button>
                 </div>
             </div>
 
@@ -716,13 +716,13 @@
     </div>
 
     <!-- Product Quick View / Detail Modal -->
-    <div id="productDetailModal" class="product-detail-modal" onclick="if (event.target === this) cerrarModalDetalleProducto();">
+    <div id="productDetailModal" class="product-detail-modal" data-action="cerrar-detalle" data-self-only="true">
         <div class="product-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
             <div class="product-detail-header">
                 <h3 id="detailModalTitle" class="product-detail-title">
                     🔍 Detalle del Producto
                 </h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.75rem; flex-shrink: 0;" onclick="cerrarModalDetalleProducto()" aria-label="Cerrar detalle del producto">✕ Cerrar</button>
+                <button class="btn btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.75rem; flex-shrink: 0;" data-action="cerrar-detalle" aria-label="Cerrar detalle del producto">✕ Cerrar</button>
             </div>
             <div class="product-detail-body" id="detailModalContent">
                 <!-- Se llena dinámicamente -->
@@ -735,14 +735,14 @@
         <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); width: 100%; max-width: 680px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: var(--shadow-kyu); overflow: hidden;">
             <div style="padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #0E1017;">
                 <h3 id="productFormTitle" style="font-size: 1.125rem; font-weight: 600; color: var(--text-main);">➕ Registrar Nuevo Producto</h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="toggleProductFormModal(false)">✕</button>
+                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" data-action="toggle-product-form-off">✕</button>
             </div>
-            <form id="productForm" onsubmit="guardarProductoAdmin(event)" style="padding: 1.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem;">
+            <form id="productForm" data-submit-action="guardar-producto-admin" autocomplete="off" style="padding: 1.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem;">
                 <input type="hidden" id="formProductId">
                 
                 <div>
                     <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Tipo de Producto *</label>
-                    <select id="formTipoProducto" onchange="actualizarCamposTipoForm()" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
+                    <select id="formTipoProducto" data-change-action="actualizar-campos-tipo" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         <option value="celular">Celular</option>
                         <option value="accesorio">Accesorio</option>
                     </select>
@@ -884,7 +884,7 @@
                 <div id="productFormErrorMsg" style="color: var(--danger-rose); font-size: 0.85rem; display: none;"></div>
 
                 <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 0.5rem;">
-                    <button type="button" class="btn btn-secondary" onclick="toggleProductFormModal(false)">Cancelar</button>
+                    <button type="button" class="btn btn-secondary" data-action="toggle-product-form-off">Cancelar</button>
                     <button type="submit" class="btn btn-primary" id="btnSubmitForm">Guardar Producto</button>
                 </div>
             </form>
@@ -896,9 +896,9 @@
         <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); width: 100%; max-width: 440px; box-shadow: var(--shadow-kyu); overflow: hidden;">
             <div style="padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #0E1017;">
                 <h3 id="stockModalTitle" style="font-size: 1.125rem; font-weight: 600; color: var(--text-main);">📦 Agregar Stock</h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="toggleStockModal(false)">✕</button>
+                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" data-action="toggle-stock-modal-off">✕</button>
             </div>
-            <form id="stockForm" onsubmit="ejecutarAgregarStock(event)" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
+            <form id="stockForm" data-submit-action="agregar-stock" autocomplete="off" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
                 <input type="hidden" id="stockProdId">
                 <input type="hidden" id="stockProdTipo">
 
@@ -911,7 +911,7 @@
                 <div id="stockFormErrorMsg" style="color: var(--danger-rose); font-size: 0.85rem; display: none;"></div>
 
                 <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 0.5rem;">
-                    <button type="button" class="btn btn-secondary" onclick="toggleStockModal(false)">Cancelar</button>
+                    <button type="button" class="btn btn-secondary" data-action="toggle-stock-modal-off">Cancelar</button>
                     <button type="submit" class="btn btn-primary" style="background: var(--accent-cyan); color: #090A0F; font-weight: 600;">Confirmar Ingreso</button>
                 </div>
             </form>
@@ -919,19 +919,19 @@
     </div>
 
     <!-- Modal Recibo / Factura del Cliente -->
-    <div id="receiptModal" class="receipt-modal" onclick="if (event.target === this) cerrarReciboVenta();">
+    <div id="receiptModal" class="receipt-modal" data-action="cerrar-recibo" data-self-only="true">
         <div class="receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle">
             <div class="receipt-dialog-header">
                 <h3 id="receiptModalTitle">🧾 Recibo Sintaxis</h3>
-                <button class="btn btn-secondary" style="padding: 0.3rem 0.65rem; font-size: 0.75rem;" onclick="cerrarReciboVenta()">✕ Cerrar</button>
+                <button class="btn btn-secondary" style="padding: 0.3rem 0.65rem; font-size: 0.75rem;" data-action="cerrar-recibo">✕ Cerrar</button>
             </div>
             <div class="receipt-dialog-body" id="receiptModalContent">
                 <!-- Se llena dinámicamente -->
             </div>
             <div class="receipt-dialog-actions">
-                <button class="btn btn-secondary" onclick="imprimirReciboVenta()">🖨️ Imprimir</button>
-                <button class="btn btn-secondary" onclick="descargarReciboVenta()">⬇️ Descargar</button>
-                <button class="btn btn-primary" onclick="cerrarReciboVenta()">Cerrar</button>
+                <button class="btn btn-secondary" data-action="imprimir-recibo">🖨️ Imprimir</button>
+                <button class="btn btn-secondary" data-action="descargar-recibo">⬇️ Descargar</button>
+                <button class="btn btn-primary" data-action="cerrar-recibo">Cerrar</button>
             </div>
         </div>
     </div>
@@ -947,39 +947,39 @@
         <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); width: 100%; max-width: 520px; box-shadow: var(--shadow-kyu); overflow: hidden;">
             <div style="padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #0E1017;">
                 <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--text-main);">✏️ Editar Datos del Cliente</h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="toggleClienteFormModal(false)">✕</button>
+                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" data-action="toggle-cliente-form-off">✕</button>
             </div>
-            <form id="clienteForm" onsubmit="guardarClienteAdmin(event)" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
+            <form id="clienteForm" data-submit-action="guardar-cliente-admin" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
                 <input type="hidden" id="formClienteId">
                 <input type="hidden" id="formClienteEmail">
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div>
                         <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nombre *</label>
-                        <input type="text" id="formClienteNombre" required style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
+                        <input type="text" id="formClienteNombre" required autocomplete="given-name" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Apellido *</label>
-                        <input type="text" id="formClienteApellido" required style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
+                        <input type="text" id="formClienteApellido" required autocomplete="family-name" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                     </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div>
                         <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Teléfono *</label>
-                        <input type="text" id="formClienteTelefono" required placeholder="Ej: 3514856789" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
+                        <input type="text" id="formClienteTelefono" required autocomplete="tel" placeholder="Ej: 3514856789" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Dirección *</label>
-                        <input type="text" id="formClienteDireccion" required placeholder="Ej: Av. Colón 1234" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
+                        <input type="text" id="formClienteDireccion" required autocomplete="street-address" placeholder="Ej: Av. Colón 1234" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                     </div>
                 </div>
 
                 <div id="clienteFormErrorMsg" style="color: var(--danger-rose); font-size: 0.85rem; display: none;"></div>
 
                 <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 0.5rem;">
-                    <button type="button" class="btn btn-secondary" onclick="toggleClienteFormModal(false)">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+                    <button type="button" class="btn btn-secondary" data-action="toggle-cliente-form-off">Cancelar</button>
+                    <button type="submit" id="clienteSubmitBtn" class="btn btn-primary">Guardar Cambios</button>
                 </div>
             </form>
         </div>
@@ -992,13 +992,13 @@
                 <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
                     📦 Historial de Mis Compras
                 </h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="toggleMisComprasModal(false)">✕</button>
+                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" data-action="toggle-mis-compras-off">✕</button>
             </div>
             <div style="flex: 1; overflow-y: auto; padding: 1.5rem;" id="misComprasContainer">
                 <div style="text-align: center; color: var(--text-secondary); padding: 2rem;">Cargando tus compras...</div>
             </div>
             <div style="padding: 1rem 1.5rem; border-top: 1px solid var(--border-color); background: #0E1017; display: flex; justify-content: flex-end;">
-                <button class="btn btn-secondary" onclick="toggleMisComprasModal(false)">Cerrar</button>
+                <button class="btn btn-secondary" data-action="toggle-mis-compras-off">Cerrar</button>
             </div>
         </div>
     </div>
@@ -1010,13 +1010,13 @@
                 <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
                     👤 Mi Perfil de Cliente
                 </h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="toggleMiPerfilModal(false)">✕</button>
+                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" data-action="toggle-mi-perfil-off">✕</button>
             </div>
             <div style="flex: 1; overflow-y: auto; padding: 1.5rem;" id="miPerfilContainer">
                 <div style="text-align: center; color: var(--text-secondary); padding: 2rem;">Cargando perfil...</div>
             </div>
             <div style="padding: 1rem 1.5rem; border-top: 1px solid var(--border-color); background: #0E1017; display: flex; justify-content: flex-end;">
-                <button class="btn btn-secondary" onclick="toggleMiPerfilModal(false)">Cerrar</button>
+                <button class="btn btn-secondary" data-action="toggle-mi-perfil-off">Cerrar</button>
             </div>
         </div>
     </div>
@@ -1027,9 +1027,9 @@
                 <h3 id="subcatModalTitle" style="font-size: 1.125rem; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
                     📂 Nueva Subcategoría
                 </h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="toggleSubcategoriaModal(false)">✕</button>
+                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" data-action="toggle-subcategoria-modal-off">✕</button>
             </div>
-            <form id="subcategoriaForm" onsubmit="guardarSubcategoriaAdmin(event)" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
+            <form id="subcategoriaForm" data-submit-action="guardar-subcategoria-admin" autocomplete="off" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
                 <input type="hidden" id="subcatId">
                 <div>
                     <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Tipo de Subcategoría *</label>
@@ -1045,7 +1045,7 @@
                 <p id="subcatModalHint" style="font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4; display: none;"></p>
                 <div id="subcatFormErrorMsg" style="color: var(--danger-rose); font-size: 0.85rem; display: none;"></div>
                 <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 0.5rem;">
-                    <button type="button" class="btn btn-secondary" onclick="toggleSubcategoriaModal(false)">Cancelar</button>
+                    <button type="button" class="btn btn-secondary" data-action="toggle-subcategoria-modal-off">Cancelar</button>
                     <button type="submit" id="subcatSubmitBtn" class="btn btn-primary">Guardar</button>
                 </div>
             </form>
@@ -1059,7 +1059,7 @@
                 <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--danger-rose); display: flex; align-items: center; gap: 0.5rem;">
                     🗑️ Eliminar Subcategoría
                 </h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="toggleEliminarSubcategoriaModal(false)">✕</button>
+                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" data-action="toggle-eliminar-subcategoria-modal-off">✕</button>
             </div>
             <div style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
                 <p style="font-size: 0.9rem; color: var(--text-main); line-height: 1.5;">
@@ -1072,8 +1072,8 @@
                 </p>
                 <div id="subcatDeleteErrorMsg" style="color: var(--danger-rose); font-size: 0.85rem; display: none;"></div>
                 <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 0.25rem;">
-                    <button type="button" class="btn btn-secondary" onclick="toggleEliminarSubcategoriaModal(false)">Cancelar</button>
-                    <button type="button" id="subcatDeleteConfirmBtn" class="btn btn-primary btn-delete" style="background: rgba(236, 72, 153, 0.12); color: var(--accent-magenta); border: 1px solid var(--accent-magenta-line); font-weight: 600;" onclick="confirmarEliminacionSubcategoria()">Eliminar definitivamente</button>
+                    <button type="button" class="btn btn-secondary" data-action="toggle-eliminar-subcategoria-modal-off">Cancelar</button>
+                    <button type="button" id="subcatDeleteConfirmBtn" class="btn btn-primary btn-delete" style="background: rgba(236, 72, 153, 0.12); color: var(--accent-magenta); border: 1px solid var(--accent-magenta-line); font-weight: 600;" data-action="confirmar-eliminar-subcategoria">Eliminar definitivamente</button>
                 </div>
             </div>
         </div>

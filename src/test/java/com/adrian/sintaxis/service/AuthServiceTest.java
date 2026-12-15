@@ -29,6 +29,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
@@ -407,6 +408,22 @@ class AuthServiceTest {
 
         verify(usuarioRepository, never()).save(any(Usuario.class));
         verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
+    void register_ShouldTranslateDuplicateKeyRaceToEmailYaExistente() {
+        when(usuarioRepository.existsByEmail("juan@test.com")).thenReturn(false);
+        when(clienteRepository.existsByEmailIgnoreCase("juan@test.com")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("encodedPassword");
+        when(clienteRepository.save(any(Cliente.class)))
+                .thenThrow(new DuplicateKeyException("email duplicado"));
+
+        assertThatThrownBy(() -> authService.register(registerRequestDTO))
+                .isInstanceOf(EmailYaExistenteException.class)
+                .hasMessageContaining("El email ya está registrado");
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+        verifyNoInteractions(jwtService);
     }
 
     @Test

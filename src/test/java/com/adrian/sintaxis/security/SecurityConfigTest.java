@@ -14,7 +14,11 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.util.Arrays;
+
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -67,11 +71,55 @@ class SecurityConfigTest {
                 .andExpect(header().string("Content-Security-Policy",
                         containsString("script-src 'self'")))
                 .andExpect(header().string("Content-Security-Policy",
-                        containsString("style-src 'self'")))
+                        containsString("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com")))
                 .andExpect(header().string("Content-Security-Policy",
-                        containsString("img-src 'self'")))
+                        containsString("img-src 'self' data: blob: https://images.unsplash.com https://encrypted-tbn0.gstatic.com https://encrypted-tbn1.gstatic.com https://encrypted-tbn2.gstatic.com https://encrypted-tbn3.gstatic.com;")))
+                .andExpect(header().string("Content-Security-Policy",
+                        containsString("font-src 'self' https://fonts.gstatic.com")))
                 .andExpect(header().string("Content-Security-Policy",
                         containsString("connect-src 'self'")));
+    }
+
+    @Test
+    void shouldKeepScriptSrcStrictWithoutUnsafeInline() throws Exception {
+        String csp = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getHeader("Content-Security-Policy");
+
+        String scriptSrcDirective = Arrays.stream(csp.split(";"))
+                .map(String::trim)
+                .filter(directive -> directive.startsWith("script-src "))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals("script-src 'self'", scriptSrcDirective);
+        assertFalse(scriptSrcDirective.contains("'unsafe-inline'"));
+    }
+
+    @Test
+    void shouldKeepImgSrcAsExplicitAllowlistWithoutBroadHttpsOrWildcards() throws Exception {
+        String csp = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getHeader("Content-Security-Policy");
+
+        String imgSrcDirective = Arrays.stream(csp.split(";"))
+                .map(String::trim)
+                .filter(directive -> directive.startsWith("img-src "))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals("img-src 'self' data: blob: "
+                + "https://images.unsplash.com "
+                + "https://encrypted-tbn0.gstatic.com "
+                + "https://encrypted-tbn1.gstatic.com "
+                + "https://encrypted-tbn2.gstatic.com "
+                + "https://encrypted-tbn3.gstatic.com", imgSrcDirective);
+        assertFalse(imgSrcDirective.contains("https: "));
+        assertFalse(imgSrcDirective.contains("*"));
     }
 
     @Test

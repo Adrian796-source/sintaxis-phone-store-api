@@ -157,5 +157,5 @@ test('la confirmación post-compra y el panel admin usan el detalle itemizado', 
     const inicioAdmin = FUENTE.indexOf('function renderizarTablaVentas');
     const finAdmin = FUENTE.indexOf('async function abrirDetalleVentaAdmin');
     const bloqueAdmin = FUENTE.slice(inicioAdmin, finAdmin);
-    assert.match(bloqueAdmin, /abrirDetalleVentaAdmin\(\$\{v\.idVenta\}\)/);
+    assert.match(bloqueAdmin, /data-action="ver-detalle-venta" data-venta-id="\$\{v\.idVenta\}"/);
 });

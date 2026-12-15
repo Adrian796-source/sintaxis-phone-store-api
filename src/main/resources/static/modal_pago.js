@@ -58,42 +58,42 @@ function mostrarModalPago() {
                 <h3 style="font-size: 1.25rem; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
                     💳 Selecciona Método de Pago
                 </h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="cerrarModalPago()">✕</button>
+                <button type="button" class="btn btn-secondary" data-pay-action="cerrar-pago" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;">✕</button>
             </div>
             <p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 1.25rem;">
                 Elige cómo deseas abonar tu pedido en Sintaxis Store. Todas las transacciones son seguras.
             </p>
             ${construirResumenPagoHtml()}
             <div style="display: flex; flex-direction: column; gap: 0.85rem;">
-                <button class="btn btn-secondary pay-method-btn" onclick="seleccionarMetodoPago('EFECTIVO')" style="justify-content: flex-start; padding: 1rem; border-color: var(--border-color); background: var(--bg-canvas);">
+                <button type="button" class="btn btn-secondary pay-method-btn" data-pay-method="EFECTIVO" style="justify-content: flex-start; padding: 1rem; border-color: var(--border-color); background: var(--bg-canvas);">
                     <span style="font-size: 1.25rem; margin-right: 0.75rem;">💵</span>
                     <div style="text-align: left;">
                         <div style="font-weight: 600; color: var(--text-main);">Efectivo</div>
                         <div style="font-size: 0.75rem; color: var(--text-secondary);">Pago al retirar en tienda o contra entrega</div>
                     </div>
                 </button>
-                <button class="btn btn-secondary pay-method-btn" onclick="seleccionarMetodoPago('MERCADO_PAGO_CREDITO')" style="justify-content: flex-start; padding: 1rem; border-color: var(--border-color); background: var(--bg-canvas);">
+                <button type="button" class="btn btn-secondary pay-method-btn" data-pay-method="MERCADO_PAGO_CREDITO" style="justify-content: flex-start; padding: 1rem; border-color: var(--border-color); background: var(--bg-canvas);">
                     <span style="font-size: 1.25rem; margin-right: 0.75rem;">💳</span>
                     <div style="text-align: left;">
                         <div style="font-weight: 600; color: var(--text-main);">Tarjeta de Crédito</div>
                         <div style="font-size: 0.75rem; color: var(--text-secondary);">Visa, Mastercard, Amex, en cuotas</div>
                     </div>
                 </button>
-                <button class="btn btn-secondary pay-method-btn" onclick="seleccionarMetodoPago('MERCADO_PAGO_DEBITO')" style="justify-content: flex-start; padding: 1rem; border-color: var(--border-color); background: var(--bg-canvas);">
+                <button type="button" class="btn btn-secondary pay-method-btn" data-pay-method="MERCADO_PAGO_DEBITO" style="justify-content: flex-start; padding: 1rem; border-color: var(--border-color); background: var(--bg-canvas);">
                     <span style="font-size: 1.25rem; margin-right: 0.75rem;">💳</span>
                     <div style="text-align: left;">
                         <div style="font-weight: 600; color: var(--text-main);">Tarjeta de Débito</div>
                         <div style="font-size: 0.75rem; color: var(--text-secondary);">Débito inmediato online</div>
                     </div>
                 </button>
-                <button class="btn btn-secondary pay-method-btn" onclick="seleccionarMetodoPago('MERCADO_PAGO_TRANSFERENCIA')" style="justify-content: flex-start; padding: 1rem; border-color: var(--border-color); background: var(--bg-canvas);">
+                <button type="button" class="btn btn-secondary pay-method-btn" data-pay-method="MERCADO_PAGO_TRANSFERENCIA" style="justify-content: flex-start; padding: 1rem; border-color: var(--border-color); background: var(--bg-canvas);">
                     <span style="font-size: 1.25rem; margin-right: 0.75rem;">🏦</span>
                     <div style="text-align: left;">
                         <div style="font-weight: 600; color: var(--text-main);">Transferencia Bancaria</div>
                         <div style="font-size: 0.75rem; color: var(--text-secondary);">Acreditación instantánea 24/7 (CVU / Alias)</div>
                     </div>
                 </button>
-                <button class="btn btn-secondary pay-method-btn" onclick="seleccionarMetodoPago('MERCADO_PAGO_QR')" style="justify-content: flex-start; padding: 1rem; border-color: var(--border-color); background: var(--bg-canvas);">
+                <button type="button" class="btn btn-secondary pay-method-btn" data-pay-method="MERCADO_PAGO_QR" style="justify-content: flex-start; padding: 1rem; border-color: var(--border-color); background: var(--bg-canvas);">
                     <span style="font-size: 1.25rem; margin-right: 0.75rem;">📱</span>
                     <div style="text-align: left;">
                         <div style="font-weight: 600; color: var(--text-main);">Billetera Digital / QR</div>
@@ -106,9 +106,20 @@ function mostrarModalPago() {
 
     document.body.appendChild(modal);
 
-    // Cerrar al hacer clic fuera del contenido
     modal.addEventListener('click', (e) => {
         if (e.target === modal) {
+            cerrarModalPago();
+            return;
+        }
+        const accion = e.target && typeof e.target.closest === 'function'
+            ? e.target.closest('[data-pay-action], [data-pay-method]')
+            : null;
+        if (!accion || !modal.contains(accion)) return;
+        if (accion.dataset.payMethod) {
+            seleccionarMetodoPago(accion.dataset.payMethod);
+            return;
+        }
+        if (accion.dataset.payAction === 'cerrar-pago') {
             cerrarModalPago();
         }
     });
@@ -234,17 +245,17 @@ function mostrarModalDetallePago(metodo) {
                 <h3 style="font-size: 1.2rem; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
                     ${iconoMetodo} ${tituloMetodo}
                 </h3>
-                <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="cerrarModalDetallePago()">✕</button>
+                <button type="button" class="btn btn-secondary" data-pay-action="cerrar-detalle-pago" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;">✕</button>
             </div>
             <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.25rem;">
                 ${descripcionMetodo}
             </p>
             ${construirResumenPagoHtml()}
-            <form id="formDetallePago" onsubmit="confirmarPagoConDatos(event, '${metodo}')" style="display: flex; flex-direction: column; gap: 0.85rem;">
+            <form id="formDetallePago" style="display: flex; flex-direction: column; gap: 0.85rem;">
                 ${formularioHtml}
                 <div style="display: flex; gap: 0.75rem; margin-top: 0.75rem;">
-                    <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="cerrarModalDetallePago(); mostrarModalPago();">← Volver</button>
-                    <button type="submit" class="btn btn-primary" style="flex: 1;">Confirmar y Pagar</button>
+                    <button type="button" class="btn btn-secondary" data-pay-action="volver-pago" style="flex: 1;">← Volver</button>
+                    <button type="submit" id="confirmarPagoBtn" class="btn btn-primary" style="flex: 1;">Confirmar y Pagar</button>
                 </div>
             </form>
         </div>
@@ -252,9 +263,25 @@ function mostrarModalDetallePago(metodo) {
 
     document.body.appendChild(modal);
 
+    const formDetalle = modal.querySelector('#formDetallePago');
+    if (formDetalle) {
+        formDetalle.addEventListener('submit', (e) => confirmarPagoConDatos(e, metodo));
+    }
+
     modal.addEventListener('click', (e) => {
         if (e.target === modal) {
             cerrarModalDetallePago();
+            return;
+        }
+        const accion = e.target && typeof e.target.closest === 'function'
+            ? e.target.closest('[data-pay-action]')
+            : null;
+        if (!accion || !modal.contains(accion)) return;
+        if (accion.dataset.payAction === 'cerrar-detalle-pago') {
+            cerrarModalDetallePago();
+        } else if (accion.dataset.payAction === 'volver-pago') {
+            cerrarModalDetallePago();
+            mostrarModalPago();
         }
     });
 }
@@ -266,8 +293,34 @@ function cerrarModalDetallePago() {
     }
 }
 
-function confirmarPagoConDatos(event, metodo) {
-    event.preventDefault();
-    cerrarModalDetallePago();
-    procesarCompraConMetodo(metodo);
+async function confirmarPagoConDatos(event, metodo) {
+    if (event && typeof event.preventDefault === 'function') {
+        event.preventDefault();
+    }
+    if (confirmarPagoConDatos.enCurso) {
+        return;
+    }
+    confirmarPagoConDatos.enCurso = true;
+
+    const form = event && event.target && typeof event.target.querySelector === 'function'
+        ? event.target
+        : null;
+    const submitBtn = (event && event.submitter)
+        || (form ? form.querySelector('button[type="submit"]') : null);
+    const textoOriginalBtn = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Procesando...';
+    }
+
+    try {
+        await procesarCompraConMetodo(metodo);
+    } finally {
+        confirmarPagoConDatos.enCurso = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = textoOriginalBtn || 'Confirmar y Pagar';
+        }
+        cerrarModalDetallePago();
+    }
 }

@@ -148,3 +148,15 @@ test('procesarCompraConMetodo nunca ejecuta POST /api/ventas sin sesión de clie
     assert.equal(env.estado.fetch.length, 0);
     assert.equal(env.estado.carritoVaciado, 0);
 });
+
+test('procesarCompraConMetodo bloquea envíos concurrentes para no duplicar ventas', async () => {
+    const env = crearEntorno({ carrito: [{ idProducto: 5, cantidad: 1 }] });
+
+    const primero = env.ejecutar('EFECTIVO');
+    const segundo = env.ejecutar('EFECTIVO');
+    await Promise.all([primero, segundo]);
+
+    const ventas = env.estado.fetch.filter(f => f.url === '/api/ventas');
+    assert.equal(ventas.length, 1);
+    assert.equal(env.estado.carritoVaciado, 1);
+});

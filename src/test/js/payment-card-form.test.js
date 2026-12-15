@@ -6,6 +6,7 @@ const path = require('node:path');
 const STATIC = path.join(__dirname, '..', '..', 'main', 'resources', 'static');
 const MODAL = fs.readFileSync(path.join(STATIC, 'modal_pago.js'), 'utf8');
 const SIMULATED = fs.readFileSync(path.join(STATIC, 'simulated-checkout.html'), 'utf8');
+const SIMULATED_JS = fs.readFileSync(path.join(STATIC, 'simulated-checkout.js'), 'utf8');
 
 test('crédito y débito NO recolectan datos de tarjeta en la tienda', () => {
     const inicio = MODAL.indexOf('function mostrarModalDetallePago');
@@ -35,16 +36,17 @@ test('la confirmación sigue delegando en procesarCompraConMetodo sin tocar la s
     const inicio = MODAL.indexOf('function confirmarPagoConDatos');
     const bloque = MODAL.slice(inicio);
     assert.match(bloque, /procesarCompraConMetodo\(metodo\)/);
-    assert.match(SIMULATED, /simular\('aprobar'\)/);
-    assert.match(SIMULATED, /simular\('rechazar'\)/);
+    assert.match(SIMULATED_JS, /simular\('aprobar'\)/);
+    assert.match(SIMULATED_JS, /simular\('rechazar'\)/);
 });
 
 test('el checkout simulado muestra el error real del backend', () => {
-    assert.match(SIMULATED, /leerMensajeError/);
-    assert.match(SIMULATED, /data\.error \|\| data\.message/);
-    assert.match(SIMULATED, /JSON\.parse\(texto\)/);
-    assert.match(SIMULATED, /perfil/);
-    assert.match(SIMULATED, /MP_SIMULATION_ENABLED=true/);
-    assert.match(SIMULATED, /HTTP 404/);
-    assert.match(SIMULATED, /Sesión inválida o expirada/);
+    assert.match(SIMULATED, /<script src="simulated-checkout\.js[^"]*" defer><\/script>/);
+    assert.match(SIMULATED_JS, /leerMensajeError/);
+    assert.match(SIMULATED_JS, /data\.error \|\| data\.message/);
+    assert.match(SIMULATED_JS, /JSON\.parse\(texto\)/);
+    assert.match(SIMULATED_JS, /perfil/);
+    assert.match(SIMULATED_JS, /MP_SIMULATION_ENABLED=true/);
+    assert.match(SIMULATED_JS, /HTTP 404/);
+    assert.match(SIMULATED_JS, /Sesión inválida o expirada/);
 });

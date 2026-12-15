@@ -13,6 +13,7 @@ import com.adrian.sintaxis.repository.UsuarioRepository;
 import com.adrian.sintaxis.repository.VentaRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.adrian.sintaxis.exception.*;
@@ -227,7 +228,18 @@ public class ClienteService implements IClienteService {
         cliente.setEsVip(false);
         cliente.setPuntosAcumulados(0);
         cliente.setActivo(true);
-        return toDTO(clienteRepository.save(cliente));
+        try {
+            Cliente guardado = clienteRepository.save(cliente);
+            clienteRepository.flush();
+            return toDTO(guardado);
+        } catch (DataIntegrityViolationException ex) {
+            // Otra petición concurrente ganó la carrera del alta (el email
+            // tiene restricción única). Devolvemos el cliente ya persistido en
+            // lugar de crear un duplicado o propagar un 500.
+            return clienteRepository.findFirstByEmail(email)
+                    .map(this::toDTO)
+                    .orElseThrow(() -> new EmailYaExistenteException("El email ya está registrado"));
+        }
     }
 
     @Override

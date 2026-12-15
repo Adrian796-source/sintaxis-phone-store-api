@@ -20,6 +20,8 @@ public class Cliente {
     private Long idCliente;
     private String nombre;
     private String apellido;
+
+    @Column(unique = true, nullable = false)
     private String email;
     private String telefono;
     private String direccion;

@@ -67,6 +67,14 @@
     border-radius: 50%;
 }
 
+.brand-logo-hover {
+    transition: transform 0.2s ease;
+}
+
+.brand-logo-hover:hover {
+    transform: scale(1.05);
+}
+
 .landing-brand img {
     filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.35));
 }

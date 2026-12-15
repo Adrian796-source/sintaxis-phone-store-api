@@ -20,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -162,6 +163,52 @@ class ClienteServiceTest {
         assertThat(result.getEmail()).isEqualTo("juan@test.com");
         verify(clienteRepository).findFirstByEmail("juan@test.com");
         verify(clienteRepository).save(argThat(c -> "juan@test.com".equals(c.getEmail())));
+    }
+
+    @Test
+    void guardar_ShouldReturnExistingCliente_WhenDuplicateKeyRaceOccurs() {
+        Cliente existente = new Cliente();
+        existente.setIdCliente(25L);
+        existente.setNombre("Juan");
+        existente.setApellido("Perez");
+        existente.setEmail("juan@test.com");
+        existente.setActivo(true);
+
+        when(clienteRepository.findFirstByEmail("juan@test.com"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(existente));
+        when(usuarioRepository.existsByEmail("juan@test.com")).thenReturn(false);
+        when(clienteRepository.save(any(Cliente.class)))
+                .thenThrow(new DuplicateKeyException("email duplicado"));
+
+        ClienteResponseDTO result = clienteService.guardar(clienteRequestDTO);
+
+        assertThat(result.getIdCliente()).isEqualTo(25L);
+        assertThat(result.getEmail()).isEqualTo("juan@test.com");
+        verify(clienteRepository, times(2)).findFirstByEmail("juan@test.com");
+        verify(clienteRepository, times(1)).save(any(Cliente.class));
+    }
+
+    @Test
+    void guardar_ShouldReturnExistingCliente_WhenFlushDetectsDuplicateEmail() {
+        Cliente existente = new Cliente();
+        existente.setIdCliente(26L);
+        existente.setNombre("Juan");
+        existente.setEmail("juan@test.com");
+        existente.setActivo(true);
+
+        when(clienteRepository.findFirstByEmail("juan@test.com"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(existente));
+        when(usuarioRepository.existsByEmail("juan@test.com")).thenReturn(false);
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        doThrow(new DuplicateKeyException("email duplicado"))
+                .when(clienteRepository).flush();
+
+        ClienteResponseDTO result = clienteService.guardar(clienteRequestDTO);
+
+        assertThat(result.getIdCliente()).isEqualTo(26L);
+        verify(clienteRepository).flush();
     }
 
     @Test

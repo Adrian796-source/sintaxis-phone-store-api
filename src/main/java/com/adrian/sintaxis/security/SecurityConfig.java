@@ -43,10 +43,10 @@ public class SecurityConfig {
     private static final String CSP_POLICY =
             "default-src 'self'; "
                     + "script-src 'self'; "
-                    + "style-src 'self'; "
-                    + "img-src 'self'; "
+                    + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                    + "img-src 'self' data: blob: https://images.unsplash.com https://encrypted-tbn0.gstatic.com https://encrypted-tbn1.gstatic.com https://encrypted-tbn2.gstatic.com https://encrypted-tbn3.gstatic.com; "
                     + "connect-src 'self'; "
-                    + "font-src 'self'; "
+                    + "font-src 'self' https://fonts.gstatic.com; "
                     + "object-src 'none'; "
                     + "base-uri 'self'; "
                     + "frame-ancestors 'none'";

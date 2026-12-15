@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @DataJpaTest
 @ActiveProfiles("test")
@@ -122,28 +124,14 @@ class ClienteRepositoryTest {
     }
 
     @Test
-    void findByEmail_ShouldPreferActiveCliente_WhenDuplicateEmailExists() {
-        // Activo creado primero (id menor) e inactivo después (id mayor):
-        // el activo debe ganar aunque el inactivo sea más reciente.
-        Cliente activo = new Cliente();
-        activo.setNombre("Activo");
-        activo.setEmail("duplicado@test.com");
-        activo.setActivo(true);
-        entityManager.persist(activo);
+    void saveAndFlush_ShouldRejectDuplicateEmail_ByUniqueConstraint() {
+        Cliente duplicado = new Cliente();
+        duplicado.setNombre("Duplicado");
+        duplicado.setEmail("juan@test.com");
+        duplicado.setActivo(true);
 
-        Cliente inactivo = new Cliente();
-        inactivo.setNombre("Inactivo");
-        inactivo.setEmail("duplicado@test.com");
-        inactivo.setActivo(false);
-        entityManager.persist(inactivo);
-
-        entityManager.flush();
-
-        Optional<Cliente> result = clienteRepository.findFirstByEmail("duplicado@test.com");
-
-        assertThat(result).isPresent();
-        assertThat(result.get().getNombre()).isEqualTo("Activo");
-        assertThat(result.get().isActivo()).isTrue();
+        assertThatThrownBy(() -> clienteRepository.saveAndFlush(duplicado))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
