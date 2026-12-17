@@ -20,6 +20,12 @@
 		<maven.compiler.source>17</maven.compiler.source>
 		<maven.compiler.target>17</maven.compiler.target>
 
+		<!-- Codificación explícita para Maven -->
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+		<maven.compiler.encoding>UTF-8</maven.compiler.encoding>
+
+
 		<!-- VERSIONES SEGURAS -->
 		<logback.version>1.5.20</logback.version>
 		<tomcat.version>10.1.44</tomcat.version>

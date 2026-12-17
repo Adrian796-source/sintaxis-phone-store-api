@@ -6,7 +6,8 @@ services:
     environment:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: sintaxisdb
+      # Base distinta de la local (sintaxisdb_dev) para impedir crossover silencioso.
+      POSTGRES_DB: sintaxisdb_docker
     # Sin `ports`: PostgreSQL solo es accesible desde la red interna de Docker.
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -34,15 +35,14 @@ services:
       #   sudo chown -R 1000:1000 uploads
       - ./uploads:/app/uploads
     environment:
+      # El host queda fijo en application-docker.properties (jdbc:postgresql://postgres:...).
       DB_HOST: postgres
       # Red interna de Docker sin TLS: el tráfico no sale del host.
       DB_SSLMODE: ${DB_SSLMODE:-disable}
-      SPRING_PROFILES_ACTIVE: "prod"
+      # Perfil docker: conecta SOLO al servicio 'postgres'. El guard
+      # EnvironmentGuard falla si apunta a localhost o si se mezcla con dev.
+      SPRING_PROFILES_ACTIVE: "docker"
       MP_SIMULATION_ENABLED: "false"
-      # WARNING: Change to "validate" after the first successful database initialization.
-      # Primer arranque sobre una DB vacía: crea/actualiza el esquema
-      # automáticamente.
-      SPRING_JPA_HIBERNATE_DDL_AUTO: "update"
       # Credenciales obligatorias y secretos: se interpolan desde .env.
       # `:?` evita arrancar con un ADMIN de email/password vacíos.
       ADMIN_EMAIL: ${ADMIN_EMAIL:?ADMIN_EMAIL is required in .env}
