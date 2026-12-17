@@ -8,7 +8,11 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       # Base distinta de la local (sintaxisdb_dev) para impedir crossover silencioso.
       POSTGRES_DB: sintaxisdb_docker
-    # Sin `ports`: PostgreSQL solo es accesible desde la red interna de Docker.
+    ports:
+      # Host 5433 -> contenedor 5432: PostgreSQL sigue en el puerto estándar
+      # dentro de la red Docker, y se expone al host SOLO en 5433 para no
+      # colisionar con el PostgreSQL local de dev (localhost:5432).
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
