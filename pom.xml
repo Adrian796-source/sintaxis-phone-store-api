@@ -19,6 +19,9 @@
 		<java.version>17</java.version>
 		<maven.compiler.source>17</maven.compiler.source>
 		<maven.compiler.target>17</maven.compiler.target>
+		<!-- `release` es la opción preferida: fija el bytecode y la API de la
+		     plataforma a 17, independiente de source/target. -->
+		<maven.compiler.release>17</maven.compiler.release>
 
 		<!-- Codificación explícita para Maven -->
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
