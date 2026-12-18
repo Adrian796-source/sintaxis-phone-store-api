@@ -333,6 +333,49 @@ class BackofficeStorefrontEndToEndIntegrationTest {
     }
 
     @Test
+    void compraConCelularYAccesorioDecrementaStockDeAmbosProductosEnLaMismaTransaccion() throws Exception {
+        String clienteEmail = "cliente.mixta." + System.nanoTime() + "@sintaxis.test";
+        String clienteToken = registrarClientePublico(clienteEmail);
+
+        String payload = """
+                {
+                  "metodoPago": "EFECTIVO",
+                  "estado": "Pendiente",
+                  "detalles": [
+                    { "idProducto": %d, "cantidad": 1 },
+                    { "idProducto": %d, "cantidad": 1 }
+                  ]
+                }
+                """.formatted(idCelular, idAccesorio);
+
+        MvcResult compra = mockMvc.perform(post("/api/ventas")
+                        .header("Authorization", "Bearer " + clienteToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estado").value("Pendiente"))
+                .andExpect(jsonPath("$.total").value(PRECIO_CELULAR + PRECIO_ACCESORIO))
+                .andReturn();
+
+        Long idVenta = objectMapper.readTree(compra.getResponse().getContentAsString())
+                .get("idVenta").asLong();
+
+        // Ambos productos reservan stock al crear la venta Pendiente, dentro de la
+        // misma transacción que persiste la venta y sus detalles.
+        refrescar();
+        assertThat(stockCelular()).as("Stock del celular tras la compra").isEqualTo(STOCK_INICIAL - 1);
+        assertThat(stockAccesorio()).as("Stock del accesorio tras la compra").isEqualTo(STOCK_INICIAL - 1);
+
+        // Confirmar el pago en efectivo no vuelve a decrementar ni restaura el stock.
+        String adminToken = loginAdmin();
+        confirmar(adminToken, idVenta, "Pagada");
+
+        refrescar();
+        assertThat(stockCelular()).isEqualTo(STOCK_INICIAL - 1);
+        assertThat(stockAccesorio()).isEqualTo(STOCK_INICIAL - 1);
+    }
+
+    @Test
     void registroPublicoFuerzaClienteIgnoraPrecioFalsoYCalculaPuntosConPrecioDeBaseDeDatos() throws Exception {
         String email = "cliente.zero.trust." + System.nanoTime() + "@sintaxis.test";
 
@@ -463,6 +506,10 @@ class BackofficeStorefrontEndToEndIntegrationTest {
 
     private int stockCelular() {
         return celularRepository.findById(idCelular).orElseThrow().getStock();
+    }
+
+    private int stockAccesorio() {
+        return accesorioRepository.findById(idAccesorio).orElseThrow().getStock();
     }
 
     private void refrescar() {

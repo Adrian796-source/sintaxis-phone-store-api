@@ -102,8 +102,8 @@ async function cargarProductos() {
 
     try {
         const [resCelulares, resAccesorios] = await Promise.all([
-            fetch('/api/celulares'),
-            fetch('/api/accesorios')
+            fetch('/api/celulares', { cache: 'no-store' }),
+            fetch('/api/accesorios', { cache: 'no-store' })
         ]);
 
         let dataCelulares = [];
@@ -1231,6 +1231,10 @@ async function procesarCompraConMetodo(metodoPago) {
                 venta: ventaCreada,
                 mensaje: `Compra registrada con éxito.\n\nTotal: $${total}\n\nEl pago se confirma al retirar o transferir.`
             });
+
+            // Refresca el catálogo tras la venta para reflejar el stock reservado
+            // sin necesidad de recargar la página (Ctrl+F5).
+            await cargarProductos();
         } catch (err) {
             console.error(err);
             alert('Error al finalizar compra: ' + err.message);

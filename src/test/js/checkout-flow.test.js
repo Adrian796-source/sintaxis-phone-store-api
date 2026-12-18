@@ -25,7 +25,8 @@ function crearEntorno({ rol = 'ROLE_CLIENTE', token = 'jwt-cliente', carrito = [
         carritoVaciado: 0,
         alertas: [],
         confirmaciones: [],
-        checkoutOnline: []
+        checkoutOnline: [],
+        refrescosCatalogo: 0
     };
     if (token !== null) estado.storage.set('sintaxis_token', token);
     if (rol !== null) estado.storage.set('sintaxis_rol', rol);
@@ -56,6 +57,7 @@ function crearEntorno({ rol = 'ROLE_CLIENTE', token = 'jwt-cliente', carrito = [
             && sessionStorage.getItem('sintaxis_rol') === 'ROLE_CLIENTE',
         exigirClienteParaComprar: () => false,
         vaciarCarrito: () => { estado.carritoVaciado++; },
+        cargarProductos: async () => { estado.refrescosCatalogo++; },
         mostrarConfirmacionCompra: datos => estado.confirmaciones.push(datos),
         iniciarCheckoutMercadoPago: async (idVenta, authToken) => {
             estado.checkoutOnline.push({ idVenta, token: authToken });
@@ -110,6 +112,7 @@ test('procesarCompraConMetodo envía el payload exacto esperado por POST /api/ve
     assert.equal(env.estado.carritoVaciado, 1);
     assert.equal(env.estado.confirmaciones.length, 1);
     assert.equal(env.estado.confirmaciones[0].idVenta, 77);
+    assert.equal(env.estado.refrescosCatalogo, 1);
 });
 
 test('procesarCompraConMetodo redirige los métodos online al checkout de Mercado Pago', async () => {
@@ -126,6 +129,8 @@ test('procesarCompraConMetodo redirige los métodos online al checkout de Mercad
     assert.ok(postVenta, 'Debe existir POST /api/ventas');
     assert.equal(JSON.parse(postVenta.opciones.body).metodoPago, 'MERCADO_PAGO_CREDITO');
     assert.deepEqual(env.estado.checkoutOnline, [{ idVenta: 77, token: 'jwt-cliente' }]);
+    // El flujo online redirige a Mercado Pago (recarga al volver); no refresca en página.
+    assert.equal(env.estado.refrescosCatalogo, 0);
 });
 
 test('la confirmación post-compra abre Mi Perfil por encima de la landing', () => {

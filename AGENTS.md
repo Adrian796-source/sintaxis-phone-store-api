@@ -136,3 +136,9 @@ When planning, writing, or refactoring code, you MUST act as an active security 
 2. **Mínimo Privilegio (RBAC Estricto):** Todo endpoint debe tener una anotación explícita (`@PreAuthorize`). Un `ROLE_CLIENTE` no puede tocar rutas de admin (`/admin/**`). Un `ROLE_EMPLEADO` no puede modificar roles ni eliminar registros críticos. Si falta la anotación, el endpoint debe denegar el acceso por defecto.
 3. **Inmutabilidad del Historial:** Las ventas, pagos y movimientos de puntos NUNCA se eliminan físicamente de la base de datos. Se cancelan o reembolsan mediante cambio de estado (soft-delete). Queda prohibido el `DELETE` físico en entidades transaccionales (`Venta`, `Pago`, `MovimientoPuntos`).
 4. **Validación de Entradas y Archivos:** Todo DTO debe usar `@Valid` con restricciones (`@NotNull`, `@Size`, `@Email`). Prohibido SQL nativo concatenado (usar JPA). La subida de archivos (imágenes) debe validar estrictamente la extensión (solo `.jpg`, `.png`) y el tamaño máximo permitido antes de guardarse en `uploads`.
+
+## Regla de No-Regresión (Refuerzo)
+- Antes de modificar cualquier archivo, leer `MEMORY.md` y confirmar qué está marcado como completado.
+- Prohibido tocar auth-restore, cart localStorage/sessionStorage, stock atómico, pagos/webhooks y EnvironmentGuard salvo que el bug reportado esté directamente en esa área.
+- Si un cambio puede afectar otra funcionalidad, detenerse, listar el blast radius y pedir confirmación antes de aplicar.
+- Todo fix debe incluir test que demuestre que lo que funcionaba sigue funcionando.

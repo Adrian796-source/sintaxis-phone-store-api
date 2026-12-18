@@ -564,8 +564,8 @@
     </div>
 
     <!-- Admin Panel Modal -->
-    <div id="adminModal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(9, 10, 15, 0.85); z-index: 2500; justify-content: center; align-items: center; backdrop-filter: blur(6px); padding: 2rem;">
-        <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); width: 100%; max-width: 1100px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: var(--shadow-kyu); overflow: hidden;">
+    <div id="adminModal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(9, 10, 15, 0.85); z-index: 2500; justify-content: center; align-items: center; backdrop-filter: blur(6px); padding: clamp(0.5rem, 2vw, 2rem);">
+        <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); width: min(1200px, 96vw); max-width: 100%; margin: 0 auto; max-height: 90vh; display: flex; flex-direction: column; box-shadow: var(--shadow-kyu); overflow: hidden;">
             <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #0E1017;">
                 <div>
                     <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
@@ -579,9 +579,9 @@
             </div>
 
             <!-- Admin Toolbar -->
-            <div id="adminToolbar" style="padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); background: var(--bg-canvas); display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+            <div id="adminToolbar" style="padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); background: var(--bg-canvas); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
                 <input type="text" id="adminSearchInput" class="search-input" autocomplete="off" placeholder="Buscar producto en panel admin..." data-input-action="filtrar-productos-admin" style="background: var(--surface); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.5rem 0.8rem; border-radius: var(--radius); width: 320px; font-size: 0.85rem;">
-                <div id="adminTabs" style="display: flex; gap: 0.5rem;">
+                <div id="adminTabs" style="display: flex; flex-wrap: wrap; gap: 8px; overflow: visible; justify-content: flex-start; flex: 1 1 360px; min-width: 0;">
                     <button class="btn" id="admin-tab-todos" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: var(--accent-cyan); color: #090A0F; border: none; font-weight: 600;" data-action="cambiar-admin-tab" data-tab="todos">Todos</button>
                     <button class="btn" id="admin-tab-celulares" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" data-action="cambiar-admin-tab" data-tab="celulares">Celulares</button>
                     <button class="btn" id="admin-tab-accesorios" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" data-action="cambiar-admin-tab" data-tab="accesorios">Accesorios</button>
@@ -653,7 +653,7 @@
                 </div>
 
                 <!-- Table for Sales -->
-                <div style="flex: 1; overflow-y: auto; background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius);">
+                <div style="flex: 1; min-height: 0; overflow: auto; background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius);">
                     <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
                         <thead style="position: sticky; top: 0; z-index: 10;">
                             <tr>
@@ -940,7 +940,7 @@
     </div>
 
     <script src="modal_pago.js?v=20261215-cart-review" defer></script>
-    <script src="app.js?v=20261215-cart-review" defer></script>
+    <script src="app.js?v=20261218-refresh-stock" defer></script>
 
     <!-- Contenedor de Notificaciones Toast (Kyū Dark Mode) -->
     <div id="toastContainer" style="position: fixed; bottom: 2rem; right: 2rem; z-index: 9999; display: flex; flex-direction: column; gap: 0.75rem; pointer-events: none;"></div>
