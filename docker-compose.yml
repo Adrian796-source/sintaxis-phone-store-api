@@ -39,7 +39,7 @@ services:
       #   sudo chown -R 1000:1000 uploads
       - ./uploads:/app/uploads
     environment:
-      # El host queda fijo en application-docker.properties (jdbc:postgresql://postgres:...).
+      # El host queda fijo en application-docker.yml (jdbc:postgresql://postgres:...).
       DB_HOST: postgres
       # Red interna de Docker sin TLS: el tráfico no sale del host.
       DB_SSLMODE: ${DB_SSLMODE:-disable}

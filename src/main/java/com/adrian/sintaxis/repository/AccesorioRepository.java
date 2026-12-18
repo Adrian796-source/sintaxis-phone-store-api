@@ -27,10 +27,10 @@ public interface AccesorioRepository extends JpaRepository<Accesorio, Long>, Jpa
     String ORDEN_SUBCATEGORIA_ID_DESC =
             " ORDER BY CASE WHEN s.nombre IS NULL THEN 1 ELSE 0 END ASC, s.nombre ASC, a.idProducto DESC";
 
-    @Query(value = "SELECT a FROM Accesorio a LEFT JOIN a.subcategoria s" + ORDEN_SUBCATEGORIA_ID_DESC,
-            countQuery = "SELECT COUNT(a) FROM Accesorio a")
+    @Query(value = "SELECT a FROM Accesorio a LEFT JOIN a.subcategoria s WHERE a.activo = true" + ORDEN_SUBCATEGORIA_ID_DESC,
+            countQuery = "SELECT COUNT(a) FROM Accesorio a WHERE a.activo = true")
     Page<Accesorio> findAllOrderedBySubcategoriaNombre(Pageable pageable);
 
-    @Query("SELECT a FROM Accesorio a LEFT JOIN a.subcategoria s" + ORDEN_SUBCATEGORIA_ID_DESC)
+    @Query("SELECT a FROM Accesorio a LEFT JOIN a.subcategoria s WHERE a.activo = true" + ORDEN_SUBCATEGORIA_ID_DESC)
     List<Accesorio> findAllOrderedBySubcategoriaNombre();
 }

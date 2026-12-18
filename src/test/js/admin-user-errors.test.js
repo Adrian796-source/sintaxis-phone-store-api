@@ -43,6 +43,9 @@ function crearEntorno({ status = 201, ok = true } = {}) {
 
     const contexto = {
         localStorage: {
+            getItem: () => null
+        },
+        sessionStorage: {
             getItem: clave => clave === 'sintaxis_token' ? 'jwt-admin' : null
         },
         document: {

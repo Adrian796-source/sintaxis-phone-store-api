@@ -90,7 +90,7 @@ public class EnvironmentGuard implements InitializingBean {
             throw new IllegalStateException(
                     "El perfil 'dev' debe conectar a localhost (PostgreSQL local), pero el "
                             + "datasource apunta a '" + host + "'. No uses el hostname 'postgres' "
-                            + "de Docker en desarrollo local. Revisá application-dev.properties.");
+                            + "de Docker en desarrollo local. Revisá application-dev.yml.");
         }
         log.info("EnvironmentGuard: perfil 'dev' verificado (host '{}', fuera de Docker).", host);
     }
@@ -101,13 +101,13 @@ public class EnvironmentGuard implements InitializingBean {
                     "El perfil 'docker' está apuntando a 'localhost', pero dentro del "
                             + "contenedor localhost es el propio contenedor, no el host. "
                             + "Docker debe conectar al servicio 'postgres'. Revisá "
-                            + "application-docker.properties.");
+                            + "application-docker.yml.");
         }
         if (!"postgres".equals(host)) {
             throw new IllegalStateException(
                     "El perfil 'docker' debe conectar al servicio 'postgres', pero el "
                             + "datasource apunta a '" + host + "'. Revisá "
-                            + "application-docker.properties.");
+                            + "application-docker.yml.");
         }
         if (!insideDocker) {
             log.warn("EnvironmentGuard: perfil 'docker' activo pero no se detectó un entorno "

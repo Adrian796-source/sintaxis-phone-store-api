@@ -460,6 +460,18 @@ function normalizarIdDataset(valor) {
     return /^-?\d+$/.test(texto) ? Number(texto) : texto;
 }
 
+/**
+ * Normaliza el identificador de un producto a un tipo consistente (número si es
+ * numérico, string en caso contrario). Evita duplicados y fallos de eliminación
+ * provocados por comparaciones estrictas entre IDs heredados string vs numéricos.
+ */
+function normalizarIdProducto(id) {
+    if (id === undefined || id === null) return null;
+    const texto = String(id).trim();
+    if (!texto) return null;
+    return /^-?\d+$/.test(texto) ? Number(texto) : texto;
+}
+
 function obtenerProductoPorIdTipo(id, tipo) {
     const idTexto = String(normalizarIdDataset(id));
     const celulares = (typeof celularesGlobal !== 'undefined' && Array.isArray(celularesGlobal)) ? celularesGlobal : [];
@@ -490,11 +502,128 @@ function normalizarRol(rol) {
     return String(rol).startsWith('ROLE_') ? String(rol) : 'ROLE_' + String(rol);
 }
 
-function esClienteAutenticado() {
-    const token = localStorage.getItem('sintaxis_token');
-    const rol = normalizarRol(localStorage.getItem('sintaxis_rol'));
-    return Boolean(token) && rol === 'ROLE_CLIENTE';
+// Claves de sesión: viven exclusivamente en sessionStorage (mueren al cerrar
+// la pestaña/navegador). Las claves heredadas de localStorage solo se limpian.
+const CLAVES_AUTH_STORAGE = [
+    'sintaxis_token',
+    'sintaxis_rol',
+    'sintaxis_role',
+    'sintaxis_email',
+    'sintaxis_user',
+    'sintaxis_idCliente',
+    'sintaxis_esVip',
+    'sintaxis_puntos',
+    'sintaxis_puntosParaVip',
+    'sintaxis_sesion_expira'
+];
+
+const CLAVES_AUTH_LEGADAS_LOCALSTORAGE = [
+    ...CLAVES_AUTH_STORAGE,
+    'sintaxis_session_expira'
+];
+const CLAVES_AUTH_LEGADAS_SESSIONSTORAGE = ['sintaxis_session_expira'];
+
+const SESION_EXPIRA_KEY = 'sintaxis_sesion_expira';
+const SESION_MAX_INACTIVIDAD_MS = 5 * 60 * 1000;
+const CLAVE_PROPIETARIO_CARRITO_LEGADO = 'sintaxis_carrito_legado_owner';
+const PREFIJOS_STORAGE_PAGO_LEGADO = [
+    'sintaxis_brand_',
+    'sintaxis_brand',
+    'sintaxis_card',
+    'sintaxis_cvv',
+    'sintaxis_cbu',
+    'sintaxis_pago_',
+    'sintaxis_payment'
+];
+
+/**
+ * Purga cualquier dato de pago/franquicia legado que haya quedado persistido.
+ * Soporta implementaciones de Storage con length/key (navegador real).
+ */
+function limpiarClavesPagoLegadasEnStorage(storage) {
+    if (!storage || typeof storage.getItem !== 'function') return;
+    const aEliminar = [];
+    PREFIJOS_STORAGE_PAGO_LEGADO.forEach(claveExacta => {
+        if (storage.getItem(claveExacta) !== null) aEliminar.push(claveExacta);
+    });
+    const longitud = Number(storage.length) || 0;
+    if (typeof storage.key === 'function') {
+        for (let i = 0; i < longitud; i++) {
+            const clave = storage.key(i);
+            if (!clave) continue;
+            if (PREFIJOS_STORAGE_PAGO_LEGADO.some(prefijo => clave.startsWith(prefijo))) {
+                aEliminar.push(clave);
+            }
+        }
+    }
+    [...new Set(aEliminar)].forEach(clave => storage.removeItem(clave));
 }
+
+/**
+ * Captura únicamente el id dueño de un carrito legado (para compararlo tras un
+ * login real; nunca autentica ni resuelve identidad) y elimina las claves de
+ * auth heredadas de localStorage sin restaurar sesiones viejas.
+ */
+function limpiarAuthLegadoAlCargar() {
+    const hayCarritoLegado = localStorage.getItem('sintaxis_carrito') !== null
+        || localStorage.getItem('carrito') !== null;
+    if (hayCarritoLegado && localStorage.getItem(CLAVE_PROPIETARIO_CARRITO_LEGADO) === null) {
+        // Solo se guarda como referencia para validar tras un login real; el
+        // carrito legado nunca se muestra ni se asocia antes de autenticar.
+        const idLegado = (localStorage.getItem('sintaxis_idCliente') || '').trim();
+        localStorage.setItem(CLAVE_PROPIETARIO_CARRITO_LEGADO, idLegado);
+    }
+    CLAVES_AUTH_LEGADAS_LOCALSTORAGE.forEach(clave => localStorage.removeItem(clave));
+    CLAVES_AUTH_LEGADAS_SESSIONSTORAGE.forEach(clave => sessionStorage.removeItem(clave));
+    limpiarClavesPagoLegadasEnStorage(localStorage);
+    limpiarClavesPagoLegadasEnStorage(sessionStorage);
+}
+
+/**
+ * Valida que la sesión en sessionStorage tenga token, rol y una marca de
+ * expiración futura. Sesiones sin timestamp o vencidas se consideran inválidas.
+ */
+function sesionPersistidaVigente() {
+    const token = (sessionStorage.getItem('sintaxis_token') || '').trim();
+    const rol = normalizarRol(sessionStorage.getItem('sintaxis_rol'));
+    if (!token || !rol) return false;
+    const expira = Number(sessionStorage.getItem(SESION_EXPIRA_KEY));
+    if (!Number.isFinite(expira) || expira <= 0) return false;
+    return Date.now() < expira;
+}
+
+/**
+ * Elimina todas las claves de autenticación de sessionStorage y cualquier
+ * remanente legado en localStorage. No toca el carrito del usuario.
+ */
+function limpiarAuthLocalStorage() {
+    CLAVES_AUTH_STORAGE.forEach(clave => sessionStorage.removeItem(clave));
+    CLAVES_AUTH_LEGADAS_SESSIONSTORAGE.forEach(clave => sessionStorage.removeItem(clave));
+    CLAVES_AUTH_LEGADAS_LOCALSTORAGE.forEach(clave => localStorage.removeItem(clave));
+    limpiarClavesPagoLegadasEnStorage(localStorage);
+    limpiarClavesPagoLegadasEnStorage(sessionStorage);
+}
+
+/**
+ * Devuelve true si hay claves de identidad persistidas sin un token válido
+ * (estado huérfano a limpiar).
+ */
+function tieneClavesAuthSinToken() {
+    return CLAVES_AUTH_STORAGE.some(clave => {
+        if (clave === 'sintaxis_token') return false;
+        const valor = sessionStorage.getItem(clave);
+        return valor !== null && valor !== '';
+    });
+}
+
+function esClienteAutenticado() {
+    const token = (sessionStorage.getItem('sintaxis_token') || '').trim();
+    const rol = normalizarRol(sessionStorage.getItem('sintaxis_rol'));
+    return token !== '' && rol === 'ROLE_CLIENTE';
+}
+
+// Limpieza de arranque: nunca rehidrata auth desde localStorage.
+limpiarAuthLegadoAlCargar();
 
 /**
  * Bloquea cualquier acción de compra si no hay una sesión ROLE_CLIENTE.
@@ -505,7 +634,7 @@ function exigirClienteParaComprar(accion) {
         return true;
     }
 
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     if (token) {
         mostrarToast('Solo una cuenta de cliente puede comprar. Iniciá sesión con tu cuenta de cliente.', 'error');
         return false;
@@ -533,7 +662,7 @@ function cancelarAccionPendiente() {
 const DESCUENTO_VIP = 0.10;
 
 function esClienteVip() {
-    return localStorage.getItem('sintaxis_esVip') === 'true';
+    return sessionStorage.getItem('sintaxis_esVip') === 'true';
 }
 
 function formatearMoneda(valor) {
@@ -577,19 +706,19 @@ function calcularProgresoVip(puntos, objetivo) {
  */
 async function sincronizarEstadoVipCliente() {
     if (!esClienteAutenticado()) return;
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     try {
         const res = await fetch('/api/clientes/mi-perfil', {
             headers: { 'Authorization': 'Bearer ' + token }
         });
         if (!res.ok) return;
         const perfil = await res.json();
-        localStorage.setItem('sintaxis_esVip', perfil.esVip === true ? 'true' : 'false');
+        sessionStorage.setItem('sintaxis_esVip', perfil.esVip === true ? 'true' : 'false');
         if (perfil.puntosAcumulados !== undefined && perfil.puntosAcumulados !== null) {
-            localStorage.setItem('sintaxis_puntos', String(perfil.puntosAcumulados));
+            sessionStorage.setItem('sintaxis_puntos', String(perfil.puntosAcumulados));
         }
         if (perfil.puntosParaVip !== undefined && perfil.puntosParaVip !== null) {
-            localStorage.setItem('sintaxis_puntosParaVip', String(perfil.puntosParaVip));
+            sessionStorage.setItem('sintaxis_puntosParaVip', String(perfil.puntosParaVip));
         }
         renderizarCarrito();
     } catch (error) {
@@ -598,7 +727,161 @@ async function sincronizarEstadoVipCliente() {
 }
 
 // --- Carrito de Compras ---
-let carrito = JSON.parse(localStorage.getItem('sintaxis_carrito')) || [];
+/**
+ * Normaliza los ítems persistidos: consolida IDs a tipo consistente, descarta
+ * entradas inválidas (cantidad <= 0 o sin producto) y fusiona duplicados del
+ * mismo producto sumando la cantidad. Al fusionar, el precio y los metadatos de
+ * la última aparición prevalecen (la más reciente, que refleja el estado actual
+ * del producto en backend).
+ */
+function crearItemCarritoSanitizado(item, cantidadForzada = null) {
+    if (!item || typeof item !== 'object') return null;
+    const id = normalizarIdProducto(item.idProducto ?? item.id);
+    if (id === null || id === '') return null;
+    const cantidad = Math.floor(Number(cantidadForzada !== null ? cantidadForzada : item.cantidad));
+    if (!Number.isFinite(cantidad) || cantidad <= 0) return null;
+    const precio = Number(item.precio);
+    const limpio = {
+        idProducto: id,
+        nombre: typeof item.nombre === 'string' ? item.nombre : String(item.nombre ?? ''),
+        precio: Number.isFinite(precio) && precio >= 0 ? precio : 0,
+        cantidad
+    };
+    if (typeof item.imagenUrl === 'string' && item.imagenUrl.trim()) {
+        limpio.imagenUrl = item.imagenUrl.trim();
+    }
+    const stock = Number(item.stock);
+    if (Number.isFinite(stock) && stock >= 0) {
+        limpio.stock = stock;
+    }
+    return limpio;
+}
+
+/**
+ * Normaliza y sanitiza los ítems persistidos con una lista blanca estricta de
+ * campos de producto. Cualquier metadato de pago inyectado (tarjeta, CVV,
+ * vencimiento, CBU, tokens) se descarta antes de persistir o renderizar.
+ */
+function normalizarCarritoPersistido(items) {
+    if (!Array.isArray(items)) return [];
+    const porId = new Map();
+    for (const item of items) {
+        const limpio = crearItemCarritoSanitizado(item);
+        if (!limpio) continue;
+        const existente = porId.get(limpio.idProducto);
+        if (existente) {
+            porId.set(limpio.idProducto, {
+                ...existente,
+                ...limpio,
+                cantidad: existente.cantidad + limpio.cantidad
+            });
+        } else {
+            porId.set(limpio.idProducto, limpio);
+        }
+    }
+    return Array.from(porId.values());
+}
+
+const CLAVES_CARRITO_LEGADO = ['sintaxis_carrito', 'carrito'];
+const PREFIJO_CARRITO_USUARIO = 'carrito_';
+
+/**
+ * Identidad no sensible del cliente autenticado para aislar su carrito:
+ * idCliente o email. Nunca usa el JWT como identificador de almacenamiento.
+ */
+function obtenerIdentidadCarrito() {
+    if (!esClienteAutenticado()) return null;
+    const idCliente = (sessionStorage.getItem('sintaxis_idCliente') || '').trim();
+    if (idCliente) return idCliente;
+    const email = (sessionStorage.getItem('sintaxis_email') || '').trim().toLowerCase();
+    return email || null;
+}
+
+function obtenerClaveCarritoUsuario() {
+    const identidad = obtenerIdentidadCarrito();
+    return identidad ? PREFIJO_CARRITO_USUARIO + identidad : null;
+}
+
+function limpiarCarritoLegado() {
+    CLAVES_CARRITO_LEGADO.forEach(clave => localStorage.removeItem(clave));
+    localStorage.removeItem(CLAVE_PROPIETARIO_CARRITO_LEGADO);
+}
+
+/**
+ * Limpia la clave de carrito que corresponda a los datos de identidad de la
+ * sesión inválida aunque falte el rol, para no dejar restos antes de renderizar.
+ */
+function limpiarCarritoDeIdentidadEnSesion() {
+    const idCliente = (sessionStorage.getItem('sintaxis_idCliente') || '').trim();
+    const email = (sessionStorage.getItem('sintaxis_email') || '').trim().toLowerCase();
+    const identidad = idCliente || email;
+    if (identidad) localStorage.removeItem(PREFIJO_CARRITO_USUARIO + identidad);
+    limpiarCarritoLegado();
+}
+
+/**
+ * Resuelve una sola vez el carrito global legado únicamente tras autenticación
+ * real y solo si el idCliente autenticado coincide con el dueño capturado. Si
+ * no coincide o se desconoce el dueño, se descarta sin asignarlo a nadie.
+ */
+function resolverCarritoLegadoAUsuarioActual(claveUsuario) {
+    if (!claveUsuario) return;
+    const hayLegado = CLAVES_CARRITO_LEGADO.some(clave => localStorage.getItem(clave) !== null);
+    if (!hayLegado) {
+        localStorage.removeItem(CLAVE_PROPIETARIO_CARRITO_LEGADO);
+        return;
+    }
+    const idActual = (sessionStorage.getItem('sintaxis_idCliente') || '').trim();
+    const propietario = localStorage.getItem(CLAVE_PROPIETARIO_CARRITO_LEGADO);
+    if (localStorage.getItem(claveUsuario) === null
+        && idActual
+        && propietario !== null
+        && propietario === idActual) {
+        for (const claveLegado of CLAVES_CARRITO_LEGADO) {
+            const valor = localStorage.getItem(claveLegado);
+            if (valor !== null) {
+                localStorage.setItem(claveUsuario, valor);
+                break;
+            }
+        }
+    }
+    limpiarCarritoLegado();
+}
+
+/**
+ * Carga el carrito desde localStorage con parseo seguro y normalización, y
+ * persiste de vuelta la versión sanitizada. Sin sesión válida no se usa ni se
+ * toca el carrito legado (nunca hay invitados).
+ */
+function cargarCarritoDesdeStorage() {
+    const claveUsuario = obtenerClaveCarritoUsuario();
+    if (!claveUsuario) {
+        return [];
+    }
+    if (!sesionPersistidaVigente()) {
+        return [];
+    }
+    resolverCarritoLegadoAUsuarioActual(claveUsuario);
+    const crudo = localStorage.getItem(claveUsuario);
+    if (!crudo) return [];
+    let parseado;
+    try {
+        parseado = JSON.parse(crudo);
+    } catch (e) {
+        parseado = null;
+    }
+    const normalizado = normalizarCarritoPersistido(parseado);
+    localStorage.setItem(claveUsuario, JSON.stringify(normalizado));
+    return normalizado;
+}
+
+function activarCarritoDeUsuarioActual() {
+    carrito = cargarCarritoDesdeStorage();
+    actualizarContadorCarrito();
+    renderizarCarrito();
+}
+
+let carrito = cargarCarritoDesdeStorage();
 
 function toggleCartDrawer() {
     const drawer = document.getElementById('cartDrawer');
@@ -618,8 +901,10 @@ function toggleCartDrawer() {
 }
 
 function vaciarCarrito() {
+    const claveUsuario = obtenerClaveCarritoUsuario();
     carrito = [];
-    localStorage.removeItem('sintaxis_carrito');
+    if (claveUsuario) localStorage.removeItem(claveUsuario);
+    limpiarCarritoLegado();
     const badge = document.getElementById('cart-badge');
     if (badge) badge.textContent = '0';
     renderizarCarrito();
@@ -628,7 +913,15 @@ function vaciarCarrito() {
 }
 
 function guardarCarrito() {
-    localStorage.setItem('sintaxis_carrito', JSON.stringify(carrito));
+    const claveUsuario = obtenerClaveCarritoUsuario();
+    if (!claveUsuario) {
+        carrito = [];
+        return;
+    }
+    // Lista blanca también al persistir: ningún metadato ajeno al producto
+    // (por ejemplo datos de pago) debe llegar a localStorage.
+    carrito = normalizarCarritoPersistido(carrito);
+    localStorage.setItem(claveUsuario, JSON.stringify(carrito));
     actualizarContadorCarrito();
     renderizarCarrito();
 }
@@ -649,9 +942,13 @@ function agregarAlCarrito(producto) {
         return false;
     }
 
-    const idProd = producto.idProducto || producto.id;
-    const existente = carrito.find(item => (item.idProducto || item.id) === idProd);
-    
+    const idProd = normalizarIdProducto(producto.idProducto ?? producto.id);
+    if (idProd === null) {
+        mostrarToast('No se pudo identificar el producto.', 'error');
+        return false;
+    }
+    const existente = carrito.find(item => normalizarIdProducto(item.idProducto ?? item.id) === idProd);
+
     const stockDisponible = producto.stock !== undefined ? producto.stock : 999;
 
     if (existente) {
@@ -664,7 +961,18 @@ function agregarAlCarrito(producto) {
         }
     } else {
         if (stockDisponible > 0) {
-            carrito.push({ ...producto, cantidad: 1 });
+            const nuevoItem = crearItemCarritoSanitizado({
+                idProducto: idProd,
+                nombre: producto.nombre,
+                precio: producto.precio,
+                imagenUrl: producto.imagenUrl,
+                stock: producto.stock
+            }, 1);
+            if (!nuevoItem) {
+                mostrarToast('El producto no tiene datos válidos para agregarse.', 'error');
+                return false;
+            }
+            carrito.push(nuevoItem);
             mostrarToast(`"${producto.nombre}" añadido al carrito.`, 'success');
         } else {
             mostrarToast(`Lo sentimos, "${producto.nombre}" está agotado.`, 'error');
@@ -681,7 +989,9 @@ function agregarAlCarrito(producto) {
 }
 
 function cambiarCantidad(idProducto, delta) {
-    const index = carrito.findIndex(item => (item.idProducto || item.id) === idProducto);
+    const idNorm = normalizarIdProducto(idProducto);
+    if (idNorm === null) return;
+    const index = carrito.findIndex(item => normalizarIdProducto(item.idProducto ?? item.id) === idNorm);
     if (index !== -1) {
         const item = carrito[index];
         const stockDispo = item.stock !== undefined ? item.stock : 999;
@@ -701,7 +1011,9 @@ function cambiarCantidad(idProducto, delta) {
 }
 
 function eliminarDelCarrito(idProducto) {
-    carrito = carrito.filter(item => (item.idProducto || item.id) !== idProducto);
+    const idNorm = normalizarIdProducto(idProducto);
+    if (idNorm === null) return;
+    carrito = carrito.filter(item => normalizarIdProducto(item.idProducto ?? item.id) !== idNorm);
     guardarCarrito();
 }
 
@@ -712,9 +1024,12 @@ function renderizarCarrito() {
     const discountRow = document.getElementById('cartDiscountRow');
     const discountEl = document.getElementById('cartDiscountAmount');
     const vipHint = document.getElementById('cartVipHint');
+    const auditNotice = document.getElementById('cartAuditNotice');
+    const auditTotalEl = document.getElementById('cartAuditTotal');
     if (!container) return;
 
     if (carrito.length === 0) {
+        if (auditNotice) auditNotice.style.display = 'none';
         container.innerHTML = `
             <div class="empty-state" style="padding: 2rem 1rem;">
                 <div style="font-size: 2.25rem; margin-bottom: 0.5rem;">🛒</div>
@@ -761,13 +1076,18 @@ function renderizarCarrito() {
     if (discountRow) discountRow.style.display = vip ? 'flex' : 'none';
     if (discountEl) discountEl.textContent = '-' + formatearMoneda(resumen.descuento);
 
+    if (auditNotice) {
+        auditNotice.style.display = 'block';
+        if (auditTotalEl) auditTotalEl.textContent = formatearMoneda(resumen.total);
+    }
+
     if (vipHint) {
         if (vip) {
             vipHint.textContent = '👑 Beneficio VIP aplicado: 10% de descuento sobre el subtotal.';
             vipHint.style.display = 'block';
         } else {
-            const puntos = Number(localStorage.getItem('sintaxis_puntos') || 0);
-            const objetivo = Number(localStorage.getItem('sintaxis_puntosParaVip') || 100);
+            const puntos = Number(sessionStorage.getItem('sintaxis_puntos') || 0);
+            const objetivo = Number(sessionStorage.getItem('sintaxis_puntosParaVip') || 100);
             const progreso = calcularProgresoVip(puntos, objetivo);
             vipHint.textContent = progreso.faltan > 0
                 ? `Te faltan ${progreso.faltan} puntos para el descuento VIP del 10%.`
@@ -785,23 +1105,18 @@ function finalizarCompra() {
         alert('El carrito está vacío.');
         return;
     }
-    mostrarModalPago();
+    mostrarRevisionCompra();
 }
 
 function formatearMetodoPago(metodo, idVenta = null) {
     if (!metodo) return '💵 Efectivo';
     const m = metodo.toUpperCase();
-    let brand = '';
-    if (idVenta) {
-        brand = localStorage.getItem('sintaxis_brand_' + idVenta) || '';
-    }
-    const brandLabel = brand ? ` (${brand.replace(/_/g, ' ')})` : '';
 
     if (m === 'EFECTIVO') return '💵 Efectivo';
-    if (m === 'TARJETA') return '💳 Tarjeta Bancaria' + brandLabel;
+    if (m === 'TARJETA') return '💳 Tarjeta Bancaria';
     if (m === 'TRANSFERENCIA') return '🏦 Transferencia Bancaria';
-    if (m === 'MERCADO_PAGO_CREDITO') return '💳 Tarjeta de Crédito' + brandLabel;
-    if (m === 'MERCADO_PAGO_DEBITO') return '💳 Tarjeta de Débito' + brandLabel;
+    if (m === 'MERCADO_PAGO_CREDITO') return '💳 Tarjeta de Crédito';
+    if (m === 'MERCADO_PAGO_DEBITO') return '💳 Tarjeta de Débito';
     if (m === 'MERCADO_PAGO_TRANSFERENCIA') return '🏦 Transferencia Bancaria';
     if (m === 'MERCADO_PAGO_QR' || m === 'QR' || m === 'PAGO_QR' || m === 'BILLETERA_QR') return '📱 Billetera Digital / QR';
     return metodo;
@@ -836,7 +1151,7 @@ async function procesarCompraConMetodo(metodoPago) {
     }
 
     try {
-        const token = localStorage.getItem('sintaxis_token');
+        const token = sessionStorage.getItem('sintaxis_token');
 
         let metodoNorm = metodoPago ? metodoPago.toUpperCase() : 'EFECTIVO';
         if (metodoNorm.includes('QR') || metodoNorm === 'QR' || metodoNorm === 'PAGO_QR') {
@@ -866,7 +1181,7 @@ async function procesarCompraConMetodo(metodoPago) {
         }
 
         const detallesRequest = carrito.map(item => ({
-            idProducto: item.idProducto || item.id,
+            idProducto: normalizarIdProducto(item.idProducto ?? item.id),
             cantidad: item.cantidad
         }));
 
@@ -894,13 +1209,16 @@ async function procesarCompraConMetodo(metodoPago) {
 
             const ventaCreada = await response.json();
 
-            // Vaciado inmediato y limpio del carrito tras crear la venta.
-            vaciarCarrito();
-
             if (esPagoOnline) {
+                // El carrito solo se limpia si el checkout inicia correctamente.
+                // Ante fallo/timeout de la pasarela se conserva para reintentar.
                 await iniciarCheckoutMercadoPago(ventaCreada.idVenta, token);
+                vaciarCarrito();
                 return;
             }
+
+            // Vaciado inmediato y limpio del carrito tras crear la venta offline.
+            vaciarCarrito();
 
             // EFECTIVO y TRANSFERENCIA conservan el flujo offline: la venta queda
             // Pendiente y el Admin/Empleado la confirma manualmente.
@@ -965,6 +1283,9 @@ async function iniciarCheckoutMercadoPago(idVenta, token) {
         throw new Error('Mercado Pago no devolvió una URL de checkout válida.');
     }
 
+    // Venta creada y preferencia lista: se limpia el carrito del usuario antes
+    // de salir al checkout seguro. Si algo falló antes, el carrito queda intacto.
+    vaciarCarrito();
     // La confirmación definitiva llega por webhook firmado; nunca desde el navegador.
     window.location.assign(checkoutUrl);
 }
@@ -977,7 +1298,7 @@ async function procesarRetornoPagoMercadoPago() {
 
     const idVenta = params.get('venta');
     const resultado = (params.get('estado') || 'pending').toLowerCase();
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     let estadoVenta = 'Pendiente';
     let ventaMercadoPago = null;
 
@@ -1097,11 +1418,86 @@ function mostrarConfirmacionCompra({ idVenta = null, estado = 'Pendiente', mensa
 }
 
 // --- Autenticación y Control de Sesión ---
+/**
+ * Restaura el estado de autenticación persistido en sessionStorage antes de
+ * decidir si corresponde mostrar el modal de login. El carrito no se toca.
+ */
+function restaurarEstadoAuthAlCargar() {
+    const token = (sessionStorage.getItem('sintaxis_token') || '').trim();
+    if (token) {
+        if (!sesionPersistidaVigente()) {
+            // Sesión vencida, sin timestamp de expiración o inválida: nunca se
+            // restaura el último cliente; se limpia auth y carrito antes de pintar.
+            vaciarCarrito();
+            limpiarCarritoDeIdentidadEnSesion();
+            limpiarAuthLocalStorage();
+            const adminModal = document.getElementById('adminModal');
+            if (adminModal) adminModal.style.display = 'none';
+            const perfilModal = document.getElementById('miPerfilModal');
+            if (perfilModal) perfilModal.style.display = 'none';
+        } else {
+            const rolGuardado = sessionStorage.getItem('sintaxis_rol');
+            const rolNormalizado = normalizarRol(rolGuardado);
+            if (rolNormalizado && rolNormalizado !== rolGuardado) {
+                sessionStorage.setItem('sintaxis_rol', rolNormalizado);
+            }
+            const loginModal = document.getElementById('loginModal');
+            if (loginModal) loginModal.style.display = 'none';
+            const registerModal = document.getElementById('registerModal');
+            if (registerModal) registerModal.style.display = 'none';
+        }
+    } else if (tieneClavesAuthSinToken()) {
+        // Identidad sin credencial: estado huérfano. Se limpia auth y carrito
+        // asociado para no renderizar un usuario autenticado sin token válido.
+        limpiarCarritoDeIdentidadEnSesion();
+        carrito = [];
+        actualizarContadorCarrito();
+        renderizarCarrito();
+        limpiarAuthLocalStorage();
+    }
+    actualizarUIAuth();
+}
+
+/**
+ * Refleja la sesión restaurada en los CTA de la landing para evitar mostrar
+ * "Iniciar sesión" / "Crear cuenta" a un usuario ya autenticado tras recargar.
+ */
+function actualizarUILandingSesion() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    const haySesion = Boolean(sessionStorage.getItem('sintaxis_token'));
+
+    let ctas = document.querySelectorAll('[data-landing-auth-cta]');
+    if (!ctas || ctas.length === 0) {
+        const iniciales = document.querySelectorAll('button[data-action="landing-login"], button[data-action="landing-registro"]');
+        iniciales.forEach(btn => {
+            if (!btn.dataset) return;
+            btn.dataset.landingAuthCta = btn.dataset.action === 'landing-login' ? 'login' : 'registro';
+            btn.dataset.landingOriginalAction = btn.dataset.action;
+            btn.dataset.landingOriginalLabel = (btn.textContent || '').trim();
+        });
+        ctas = document.querySelectorAll('[data-landing-auth-cta]');
+    }
+
+    ctas.forEach(btn => {
+        if (!btn.dataset) return;
+        const tipo = btn.dataset.landingAuthCta;
+        if (haySesion) {
+            btn.dataset.action = tipo === 'login' ? 'abrir-perfil' : 'landing-catalogo';
+            btn.textContent = tipo === 'login' ? '👤 Mi Perfil' : '🛍️ Ver catálogo';
+        } else {
+            btn.dataset.action = btn.dataset.landingOriginalAction;
+            btn.textContent = btn.dataset.landingOriginalLabel;
+        }
+    });
+}
+
 function actualizarUIAuth() {
     const container = document.getElementById('auth-action-container');
     const syncContainer = document.getElementById('sync-action-container');
-    const token = localStorage.getItem('sintaxis_token');
-    const rol = localStorage.getItem('sintaxis_rol');
+    const token = sessionStorage.getItem('sintaxis_token');
+    const rol = sessionStorage.getItem('sintaxis_rol');
+
+    actualizarUILandingSesion();
 
     if (syncContainer) {
         if (token && (rol === 'ROLE_ADMIN' || rol === 'ROLE_EMPLEADO')) {
@@ -1149,6 +1545,12 @@ function toggleLoginModal(abrir, mantenerAccionPendiente = false) {
     errorMsg.style.display = 'none';
     errorMsg.textContent = '';
     if (abrir) {
+        // Con una sesión persistida no se debe pedir login nuevamente al recargar.
+        if (sessionStorage.getItem('sintaxis_token')) {
+            modal.style.display = 'none';
+            actualizarUIAuth();
+            return;
+        }
         modal.style.display = 'flex';
         document.getElementById('loginEmail').focus();
     } else {
@@ -1189,22 +1591,23 @@ async function ejecutarLogin(event) {
             rolGuardar = 'ROLE_' + rolGuardar;
         }
 
-        localStorage.setItem('sintaxis_token', data.token);
-        localStorage.setItem('sintaxis_rol', rolGuardar);
-        localStorage.setItem('sintaxis_email', data.email);
+        sessionStorage.setItem('sintaxis_token', data.token);
+        sessionStorage.setItem('sintaxis_rol', rolGuardar);
+        sessionStorage.setItem('sintaxis_email', data.email);
         if (data.idCliente) {
-            localStorage.setItem('sintaxis_idCliente', data.idCliente);
+            sessionStorage.setItem('sintaxis_idCliente', data.idCliente);
         } else {
-            localStorage.removeItem('sintaxis_idCliente');
+            sessionStorage.removeItem('sintaxis_idCliente');
         }
-        localStorage.setItem('sintaxis_esVip', data.esVip === true ? 'true' : 'false');
+        sessionStorage.setItem('sintaxis_esVip', data.esVip === true ? 'true' : 'false');
         if (data.puntosAcumulados !== undefined && data.puntosAcumulados !== null) {
-            localStorage.setItem('sintaxis_puntos', String(data.puntosAcumulados));
+            sessionStorage.setItem('sintaxis_puntos', String(data.puntosAcumulados));
         }
 
+        iniciarTemporizadorInactividad();
+        activarCarritoDeUsuarioActual();
         toggleLoginModal(false, true);
         actualizarUIAuth();
-        iniciarTemporizadorInactividad();
         mostrarToast(`¡Bienvenido de nuevo, ${data.email}!`, 'success');
         sincronizarEstadoVipCliente();
         reanudarAccionPendiente();
@@ -1216,7 +1619,7 @@ async function ejecutarLogin(event) {
 }
 
 async function cerrarSesion() {
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     try {
         if (token) {
             await fetch('/api/auth/logout', {
@@ -1229,14 +1632,8 @@ async function cerrarSesion() {
     } catch (e) {
         console.error('Error al notificar logout al servidor', e);
     } finally {
-        localStorage.removeItem('sintaxis_token');
-        localStorage.removeItem('sintaxis_rol');
-        localStorage.removeItem('sintaxis_email');
-        localStorage.removeItem('sintaxis_idCliente');
-        localStorage.removeItem('sintaxis_esVip');
-        localStorage.removeItem('sintaxis_puntos');
-        localStorage.removeItem('sintaxis_puntosParaVip');
         vaciarCarrito();
+        limpiarAuthLocalStorage();
         cancelarAccionPendiente();
         window.ventasClienteCache = {};
         detenerTemporizadorInactividad();
@@ -1261,8 +1658,8 @@ async function abrirModalMiPerfil() {
     console.log('abrirModalMiPerfil ejecutado - cargando perfil de cliente e historial de ventas');
     toggleMiPerfilModal(true);
     const container = document.getElementById('miPerfilContainer');
-    const token = localStorage.getItem('sintaxis_token');
-    const rol = localStorage.getItem('sintaxis_rol');
+    const token = sessionStorage.getItem('sintaxis_token');
+    const rol = sessionStorage.getItem('sintaxis_rol');
 
     if (!token) {
         mostrarToast('Debes iniciar sesión para ver tu perfil.', 'error');
@@ -1305,16 +1702,16 @@ async function abrirModalMiPerfil() {
         }
 
         if (!esAdminOEmpleado) {
-            localStorage.setItem('sintaxis_esVip', (data.esVip || data.es_vip) ? 'true' : 'false');
-            localStorage.setItem('sintaxis_puntos', String(data.puntosAcumulados || 0));
+            sessionStorage.setItem('sintaxis_esVip', (data.esVip || data.es_vip) ? 'true' : 'false');
+            sessionStorage.setItem('sintaxis_puntos', String(data.puntosAcumulados || 0));
             if (data.puntosParaVip !== undefined && data.puntosParaVip !== null) {
-                localStorage.setItem('sintaxis_puntosParaVip', String(data.puntosParaVip));
+                sessionStorage.setItem('sintaxis_puntosParaVip', String(data.puntosParaVip));
             }
         }
 
         const progresoVip = calcularProgresoVip(
             data.puntosAcumulados || 0,
-            data.puntosParaVip || Number(localStorage.getItem('sintaxis_puntosParaVip') || 100)
+            data.puntosParaVip || Number(sessionStorage.getItem('sintaxis_puntosParaVip') || 100)
         );
         const esVipActual = Boolean(data.esVip || data.es_vip);
         const progresoVipHtml = !esAdminOEmpleado ? `
@@ -1464,7 +1861,7 @@ async function ejecutarCambiarPassword(event) {
     const passwordActual = document.getElementById('passActual').value;
     const passwordNueva = document.getElementById('passNueva').value;
     const errorMsg = document.getElementById('passErrorMsg');
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
 
     errorMsg.style.display = 'none';
 
@@ -1509,7 +1906,7 @@ function toggleMisComprasModal(abrir) {
 async function abrirModalMisCompras() {
     toggleMisComprasModal(true);
     const container = document.getElementById('misComprasContainer');
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
 
     if (!token) {
         mostrarToast('Debes iniciar sesión para ver tu historial de compras.', 'error');
@@ -1697,7 +2094,7 @@ function generarReciboVentaHtml(venta) {
     const descuento = Number(v.descuento || 0);
     const total = Number(v.total !== undefined && v.total !== null ? v.total : Math.max(0, subtotal - descuento));
     const cliente = [v.nombreCliente, v.apellidoCliente].filter(Boolean).join(' ')
-        || localStorage.getItem('sintaxis_email')
+        || sessionStorage.getItem('sintaxis_email')
         || 'Cliente Sintaxis';
 
     const filas = detalles.length > 0
@@ -1957,20 +2354,21 @@ async function ejecutarRegistroPublico(event) {
         if (rolGuardar && !rolGuardar.startsWith('ROLE_')) {
             rolGuardar = 'ROLE_' + rolGuardar;
         }
-        localStorage.setItem('sintaxis_token', data.token);
-        localStorage.setItem('sintaxis_rol', rolGuardar);
-        localStorage.setItem('sintaxis_email', data.email);
+        sessionStorage.setItem('sintaxis_token', data.token);
+        sessionStorage.setItem('sintaxis_rol', rolGuardar);
+        sessionStorage.setItem('sintaxis_email', data.email);
         if (data.idCliente) {
-            localStorage.setItem('sintaxis_idCliente', data.idCliente);
+            sessionStorage.setItem('sintaxis_idCliente', data.idCliente);
         } else {
-            localStorage.removeItem('sintaxis_idCliente');
+            sessionStorage.removeItem('sintaxis_idCliente');
         }
-        localStorage.setItem('sintaxis_esVip', 'false');
-        localStorage.setItem('sintaxis_puntos', '0');
+        sessionStorage.setItem('sintaxis_esVip', 'false');
+        sessionStorage.setItem('sintaxis_puntos', '0');
 
+        iniciarTemporizadorInactividad();
+        activarCarritoDeUsuarioActual();
         toggleRegisterModal(false, true);
         actualizarUIAuth();
-        iniciarTemporizadorInactividad();
         alert(`¡Cuenta creada con éxito! Bienvenido, ${data.email}`);
         sincronizarEstadoVipCliente();
         reanudarAccionPendiente();
@@ -2006,7 +2404,7 @@ function abrirModalNuevoUsuarioAdmin() {
 }
 
 async function cargarUsuariosAdmin() {
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     const tbody = document.getElementById('adminUserTableBody');
     if (!tbody) return;
 
@@ -2132,7 +2530,7 @@ function abrirModalCrearUsuario() {
 
 async function abrirModalEditarUsuario(idUsuario) {
     usuarioEnEdicionId = idUsuario;
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     const modal = document.getElementById('userFormModal');
     const title = document.getElementById('userModalTitle');
     const btnSubmit = document.getElementById('userModalSubmitBtn');
@@ -2230,7 +2628,7 @@ async function guardarUsuarioAdmin(event) {
     }
     guardarUsuarioAdmin.enCurso = true;
 
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     const errorMsg = document.getElementById('userFormErrorMsg');
     errorMsg.style.display = 'none';
     const form = event && event.target && typeof event.target.querySelector === 'function'
@@ -2306,7 +2704,7 @@ async function guardarUsuarioAdmin(event) {
 }
 
 async function eliminarUsuarioAdmin(idUsuario, emailUsuario) {
-    const adminEmail = localStorage.getItem('sintaxis_email');
+    const adminEmail = sessionStorage.getItem('sintaxis_email');
     if (adminEmail && adminEmail.toLowerCase() === emailUsuario.toLowerCase()) {
         alert('Acción no permitida: No puedes eliminar tu propia cuenta de administrador.');
         return;
@@ -2316,7 +2714,7 @@ async function eliminarUsuarioAdmin(idUsuario, emailUsuario) {
         return;
     }
 
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     try {
         const res = await fetch(`/api/auth/usuarios/${idUsuario}`, {
             method: 'DELETE',
@@ -2365,8 +2763,8 @@ async function verificarAccesoAdminServidor(token) {
 }
 
 function limpiarSesionLocal() {
-    ['sintaxis_token', 'sintaxis_rol', 'sintaxis_email', 'sintaxis_idCliente', 'sintaxis_esVip', 'sintaxis_puntos', 'sintaxis_puntosParaVip'].forEach(k => localStorage.removeItem(k));
     vaciarCarrito();
+    limpiarAuthLocalStorage();
     cancelarAccionPendiente();
     window.ventasClienteCache = {};
     detenerTemporizadorInactividad();
@@ -2374,8 +2772,8 @@ function limpiarSesionLocal() {
 }
 
 async function toggleAdminModal(abrir) {
-    const token = localStorage.getItem('sintaxis_token');
-    const rolLocal = localStorage.getItem('sintaxis_rol');
+    const token = sessionStorage.getItem('sintaxis_token');
+    const rolLocal = sessionStorage.getItem('sintaxis_rol');
 
     if (abrir) {
         if (!token || (rolLocal !== 'ROLE_ADMIN' && rolLocal !== 'ROLE_EMPLEADO' && rolLocal !== 'ADMIN' && rolLocal !== 'EMPLEADO')) {
@@ -2387,7 +2785,7 @@ async function toggleAdminModal(abrir) {
         if (!verificacion.autorizado) {
             if (verificacion.status === 401) {
                 // El interceptor global ya limpió la sesión y notificó al usuario.
-                if (localStorage.getItem('sintaxis_token')) {
+                if (sessionStorage.getItem('sintaxis_token')) {
                     limpiarSesionLocal();
                     mostrarToast('Tu sesión expiró o no tenés permisos. Iniciá sesión nuevamente.', 'error');
                 }
@@ -2402,7 +2800,7 @@ async function toggleAdminModal(abrir) {
         }
 
         // El rol autoritativo es el que devuelve el backend.
-        localStorage.setItem('sintaxis_rol', 'ROLE_' + verificacion.rol);
+        sessionStorage.setItem('sintaxis_rol', 'ROLE_' + verificacion.rol);
     }
 
     const modal = document.getElementById('adminModal');
@@ -2533,7 +2931,7 @@ function cambiarAdminTab(tab) {
 let clientesGlobal = [];
 
 async function cargarClientesAdmin() {
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     const tbody = document.getElementById('adminClienteTableBody');
     if (!tbody) return;
 
@@ -2663,7 +3061,7 @@ async function guardarClienteAdmin(event) {
     }
     guardarClienteAdmin.enCurso = true;
 
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     const errorMsg = document.getElementById('clienteFormErrorMsg');
     if (errorMsg) errorMsg.style.display = 'none';
     const form = event && event.target && typeof event.target.querySelector === 'function'
@@ -2739,7 +3137,7 @@ async function eliminarClienteAdmin(idCliente, nombreCliente) {
         return;
     }
 
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     try {
         const res = await fetch(`/api/clientes/${idCliente}`, {
             method: 'DELETE',
@@ -2762,7 +3160,7 @@ async function eliminarClienteAdmin(idCliente, nombreCliente) {
 let ventasGlobal = [];
 
 async function cargarVentasAdmin() {
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     const tbody = document.getElementById('adminVentasTableBody');
     if (!tbody) return;
 
@@ -2787,7 +3185,7 @@ async function cargarVentasAdmin() {
         }
 
         if (res.status === 403) {
-            const rolActual = localStorage.getItem('sintaxis_rol');
+            const rolActual = sessionStorage.getItem('sintaxis_rol');
             if (rolActual === 'ROLE_CLIENTE' || rolActual === 'CLIENTE') {
                 toggleAdminModal(false);
                 alert('La sección de gestión de ventas está reservada para Administradores y Empleados.');
@@ -2902,7 +3300,7 @@ async function abrirDetalleVentaAdmin(idVenta) {
 
     let venta = window.ventasAdminCache[String(idVenta)] || ventasGlobal.find(v => String(v.idVenta) === String(idVenta));
     if (!venta || !Array.isArray(venta.detalles)) {
-        const token = localStorage.getItem('sintaxis_token');
+        const token = sessionStorage.getItem('sintaxis_token');
         try {
             const res = await fetch(`/api/ventas/${idVenta}`, {
                 headers: { 'Authorization': 'Bearer ' + token }
@@ -2925,7 +3323,7 @@ async function abrirDetalleVentaAdmin(idVenta) {
 }
 
 async function cambiarEstadoVentaAdmin(idVenta, nuevoEstado) {
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     if (!token) {
         alert('Sesión expirada.');
         return;
@@ -3177,13 +3575,25 @@ function prepararEditarProducto(id, tipo) {
 
 async function guardarProductoAdmin(event) {
     event.preventDefault();
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     const errorMsg = document.getElementById('productFormErrorMsg');
     errorMsg.style.display = 'none';
 
     if (!token) {
         alert('Debe iniciar sesión como ADMIN o EMPLEADO para realizar esta operación.');
         return;
+    }
+
+    if (guardarProductoAdmin.enCurso) {
+        return;
+    }
+    guardarProductoAdmin.enCurso = true;
+
+    const submitBtn = document.getElementById('btnSubmitForm');
+    const textoOriginalBtn = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Guardando...';
     }
 
     const id = document.getElementById('formProductId').value;
@@ -3250,11 +3660,17 @@ async function guardarProductoAdmin(event) {
         console.error(err);
         errorMsg.textContent = err.message || 'Ocurrió un error al procesar la solicitud.';
         errorMsg.style.display = 'block';
+    } finally {
+        guardarProductoAdmin.enCurso = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = textoOriginalBtn || 'Guardar Producto';
+        }
     }
 }
 
 async function eliminarProductoAdmin(id, tipo, nombre) {
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     if (!token) {
         alert('Debe iniciar sesión para realizar esta operación.');
         return;
@@ -3553,7 +3969,7 @@ function abrirModalEditarSubcategoria(id) {
 
 async function guardarSubcategoriaAdmin(event) {
     event.preventDefault();
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     const errorMsg = document.getElementById('subcatFormErrorMsg');
     const submitBtn = document.getElementById('subcatSubmitBtn');
     if (errorMsg) errorMsg.style.display = 'none';
@@ -3639,7 +4055,7 @@ function toggleEliminarSubcategoriaModal(abrir) {
 }
 
 function eliminarSubcategoriaAdmin(id) {
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     if (!token) {
         mostrarToast('Debe iniciar sesión como ADMIN o EMPLEADO.', 'error');
         return;
@@ -3679,7 +4095,7 @@ function eliminarSubcategoriaAdmin(id) {
 }
 
 async function confirmarEliminacionSubcategoria() {
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     const pendiente = subcategoriaPendienteEliminar;
     const errorMsg = document.getElementById('subcatDeleteErrorMsg');
     const confirmBtn = document.getElementById('subcatDeleteConfirmBtn');
@@ -3757,7 +4173,7 @@ function abrirModalAgregarStock(id, tipo, nombre, stockActual) {
 
 async function ejecutarAgregarStock(event) {
     event.preventDefault();
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     const errorMsg = document.getElementById('stockFormErrorMsg');
     if (errorMsg) errorMsg.style.display = 'none';
 
@@ -3996,14 +4412,19 @@ if (esClienteAutenticado()) {
     actualizarContadorCarrito();
     renderizarCarrito();
 } else {
-    // Sin sesión de cliente no debe quedar ningún carrito utilizable (ni restos del flujo antiguo).
-    vaciarCarrito();
+    // Sin sesión válida el carrito en memoria queda vacío, pero el carrito
+    // legado no se usa ni se asocia hasta un login real que coincida dueño.
+    carrito = [];
+    actualizarContadorCarrito();
+    renderizarCarrito();
 }
 
-// Carga inicial
-actualizarUIAuth();
+
+// Carga inicial: restaurar la sesión persistida antes de renderizar la UI.
+restaurarEstadoAuthAlCargar();
 // La página de inicio (landing page) siempre aparece primero al cargar la aplicación
 document.addEventListener('DOMContentLoaded', () => {
+    restaurarEstadoAuthAlCargar();
     cargarProductos();
     mostrarLandingPage(true);
     procesarRetornoPagoMercadoPago();
@@ -4021,7 +4442,7 @@ const TOTAL_IDLE_TIME_MS = IDLE_TIME_MS + COUNTDOWN_TIME_S * 1000; // 5 minutos 
 const INACTIVITY_EVENTS = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart', 'input'];
 
 function iniciarTemporizadorInactividad() {
-    if (!localStorage.getItem('sintaxis_token')) {
+    if (!sessionStorage.getItem('sintaxis_token')) {
         detenerTemporizadorInactividad();
         return;
     }
@@ -4056,18 +4477,21 @@ function registrarActividadUsuario() {
 
 function verificarInactividadAlVolver() {
     if (document.hidden) return;
-    if (!localStorage.getItem('sintaxis_token')) return;
+    if (!sessionStorage.getItem('sintaxis_token')) return;
     if (Date.now() - ultimaActividad >= TOTAL_IDLE_TIME_MS) {
         cerrarSesionPorInactividad();
     }
 }
 
 function reiniciarTemporizadorInactividad() {
-    if (!localStorage.getItem('sintaxis_token')) return;
+    if (!sessionStorage.getItem('sintaxis_token')) return;
 
     clearTimeout(inactivityTimer);
     clearInterval(countdownInterval);
     ultimaActividad = Date.now();
+    // Persiste el vencimiento absoluto para validar la sesión tras recargar,
+    // apagar la PC o volver al día siguiente.
+    sessionStorage.setItem('sintaxis_sesion_expira', String(ultimaActividad + TOTAL_IDLE_TIME_MS));
 
     const modal = document.getElementById('inactivityModal');
     if (modal) modal.style.display = 'none';
@@ -4078,7 +4502,7 @@ function reiniciarTemporizadorInactividad() {
 }
 
 function mostrarModalInactividad() {
-    if (!localStorage.getItem('sintaxis_token')) return;
+    if (!sessionStorage.getItem('sintaxis_token')) return;
 
     const inactivoMs = Date.now() - ultimaActividad;
     if (inactivoMs >= TOTAL_IDLE_TIME_MS) {
@@ -4115,18 +4539,12 @@ function resetInactivityTimer() {
 }
 
 async function cerrarSesionPorInactividad() {
-    const token = localStorage.getItem('sintaxis_token');
+    const token = sessionStorage.getItem('sintaxis_token');
     detenerTemporizadorInactividad();
     if (!token) return;
 
-    localStorage.removeItem('sintaxis_token');
-    localStorage.removeItem('sintaxis_rol');
-    localStorage.removeItem('sintaxis_email');
-    localStorage.removeItem('sintaxis_idCliente');
-    localStorage.removeItem('sintaxis_esVip');
-    localStorage.removeItem('sintaxis_puntos');
-    localStorage.removeItem('sintaxis_puntosParaVip');
     vaciarCarrito();
+    limpiarAuthLocalStorage();
     cancelarAccionPendiente();
     window.ventasClienteCache = {};
     actualizarUIAuth();
@@ -4170,7 +4588,7 @@ let sesionExpiradaNotificada = false;
 
 function manejarSesionExpirada() {
     if (sesionExpiradaNotificada) return;
-    if (!localStorage.getItem('sintaxis_token')) return;
+    if (!sessionStorage.getItem('sintaxis_token')) return;
 
     sesionExpiradaNotificada = true;
     limpiarSesionLocal();
@@ -4197,7 +4615,7 @@ function manejarSesionExpirada() {
 // ==================== FIN MANEJO GLOBAL 401 ====================
 
 // Si ya hay una sesión activa al cargar la página, iniciamos el control de inactividad
-if (localStorage.getItem('sintaxis_token')) {
+if (sessionStorage.getItem('sintaxis_token')) {
     iniciarTemporizadorInactividad();
 }
 // --- Punto 2: Detalle Rápido / Vista Modal del Producto ---
@@ -4502,9 +4920,9 @@ function manejarErrorImagen(event) {
 }
 
 function resolverIdProductoCarrito(idCrudo) {
-    const idTexto = String(idCrudo);
-    const item = carrito.find(it => String(it.idProducto ?? it.id) === idTexto);
-    return item ? (item.idProducto ?? item.id) : normalizarIdDataset(idCrudo);
+    const idBuscado = normalizarIdProducto(idCrudo);
+    const item = carrito.find(it => normalizarIdProducto(it.idProducto ?? it.id) === idBuscado);
+    return item ? normalizarIdProducto(item.idProducto ?? item.id) : idBuscado;
 }
 
 function ejecutarAccionClick(objetivo) {

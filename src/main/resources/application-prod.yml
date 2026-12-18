@@ -1,0 +1,41 @@
+# ===== PERFIL PRODUCCIÓN =====
+
+# ===== BASE DE DATOS (gestionada; host/puerto/nombre vía variables de entorno) =====
+# La URL salió de application.yml (base) en el refactor de entornos; prod
+# define su propia conexión a la base gestionada. Dev/docker usan host fijo.
+spring.datasource.url: 'jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:sintaxisdb}?sslmode=${DB_SSLMODE:require}'
+
+# Nunca ejecutar scripts de inicialización (data.sql/import.sql).
+spring.sql.init.mode: never
+
+# Esquema: Hibernate no debe modificar tablas en caliente.
+# Primera puesta en marcha sobre una base vacía: arrancar una vez con
+# SPRING_JPA_HIBERNATE_DDL_AUTO=update y luego volver a validate/none.
+spring.jpa.hibernate.ddl-auto: validate
+spring.jpa.show-sql: false
+spring.jpa.properties.hibernate.format_sql: false
+
+# Documentación interactiva apagada en producción.
+springdoc.api-docs.enabled: false
+springdoc.swagger-ui.enabled: false
+
+# ===== CORS PRODUCCIÓN =====
+# Sin orígenes localhost por defecto. Sobrescribir con el dominio real vía
+# la variable de entorno CORS_ALLOWED_ORIGINS (lista separada por comas).
+app.cors.allowed-origins: '${CORS_ALLOWED_ORIGINS:https://your-production-domain.com}'
+
+# ===== SEGURIDAD =====
+# El código OTP de recuperación nunca se escribe en logs en producción.
+app.security.reset-code-logging: false
+
+# Respetar X-Forwarded-* cuando hay un reverse proxy con TLS delante.
+server.forward-headers-strategy: framework
+
+# ===== Codificación UTF-8 explícita (Spring Boot) =====
+# Fuerza que la aplicación use UTF-8 al leer archivos de configuración.
+spring.messages.encoding: UTF-8
+
+# Fuerza que el contenedor Servlet use UTF-8 para solicitudes/respuestas.
+server.servlet.encoding.charset: UTF-8
+server.servlet.encoding.enabled: true
+server.servlet.encoding.force: true

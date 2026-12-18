@@ -143,6 +143,34 @@ class VentaCheckoutFlowIntegrationTest {
     }
 
     @Test
+    void clienteConPrecioDescuentoYTotalForjadosEsIgnoradoYSeRecalculaDesdeBd() throws Exception {
+        String token = registrarYLogin();
+
+        // El navegador nunca envía precio/descuento/total; si un cliente malicioso
+        // los forja, el backend debe ignorarlos y recalcular desde la base de datos.
+        String payload = """
+                {
+                  "metodoPago": "EFECTIVO",
+                  "estado": "Pendiente",
+                  "descuento": 999.99,
+                  "total": 1,
+                  "detalles": [ { "idProducto": %d, "cantidad": 1, "precio": 1 } ]
+                }
+                """.formatted(idProducto);
+
+        mockMvc.perform(post("/api/ventas")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.subtotal").value(1000.0))
+                .andExpect(jsonPath("$.descuento").value(0.0))
+                .andExpect(jsonPath("$.total").value(1000.0))
+                .andExpect(jsonPath("$.detalles[0].precioUnitario").value(1000.0))
+                .andExpect(jsonPath("$.detalles[0].subtotalDetalle").value(1000.0));
+    }
+
+    @Test
     void elClienteVeLosDetallesItemizadosEnSuPerfil() throws Exception {
         String token = registrarYLogin();
         Long idVenta = comprarEfectivo(token, 2);

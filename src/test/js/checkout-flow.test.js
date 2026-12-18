@@ -35,18 +35,25 @@ function crearEntorno({ rol = 'ROLE_CLIENTE', token = 'jwt-cliente', carrito = [
         setItem: (clave, valor) => estado.storage.set(clave, String(valor)),
         removeItem: clave => estado.storage.delete(clave)
     };
+    const sessionStorage = {
+        getItem: clave => estado.storage.has(clave) ? estado.storage.get(clave) : null,
+        setItem: (clave, valor) => estado.storage.set(clave, String(valor)),
+        removeItem: clave => estado.storage.delete(clave)
+    };
 
     const contexto = {
         window: {},
         localStorage,
+        sessionStorage,
         carrito,
         METODOS_MERCADO_PAGO_ONLINE: [
             'MERCADO_PAGO_CREDITO',
             'MERCADO_PAGO_DEBITO',
             'MERCADO_PAGO_QR'
         ],
-        esClienteAutenticado: () => Boolean(localStorage.getItem('sintaxis_token'))
-            && localStorage.getItem('sintaxis_rol') === 'ROLE_CLIENTE',
+        normalizarIdProducto: id => id,
+        esClienteAutenticado: () => Boolean(sessionStorage.getItem('sintaxis_token'))
+            && sessionStorage.getItem('sintaxis_rol') === 'ROLE_CLIENTE',
         exigirClienteParaComprar: () => false,
         vaciarCarrito: () => { estado.carritoVaciado++; },
         mostrarConfirmacionCompra: datos => estado.confirmaciones.push(datos),

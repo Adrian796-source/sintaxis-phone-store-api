@@ -28,11 +28,11 @@ public interface CelularRepository extends JpaRepository<Celular, Long>, JpaSpec
     String ORDEN_SUBCATEGORIA_ID_DESC =
             " ORDER BY CASE WHEN s.nombre IS NULL THEN 1 ELSE 0 END ASC, s.nombre ASC, c.idProducto DESC";
 
-    @Query(value = "SELECT c FROM Celular c LEFT JOIN c.subcategoria s" + ORDEN_SUBCATEGORIA_ID_DESC,
-            countQuery = "SELECT COUNT(c) FROM Celular c")
+    @Query(value = "SELECT c FROM Celular c LEFT JOIN c.subcategoria s WHERE c.activo = true" + ORDEN_SUBCATEGORIA_ID_DESC,
+            countQuery = "SELECT COUNT(c) FROM Celular c WHERE c.activo = true")
     Page<Celular> findAllOrderedBySubcategoriaNombre(Pageable pageable);
 
-    @Query("SELECT c FROM Celular c LEFT JOIN c.subcategoria s" + ORDEN_SUBCATEGORIA_ID_DESC)
+    @Query("SELECT c FROM Celular c LEFT JOIN c.subcategoria s WHERE c.activo = true" + ORDEN_SUBCATEGORIA_ID_DESC)
     List<Celular> findAllOrderedBySubcategoriaNombre();
 
     //##### Agrego un metodo para buscar por marca imagenes

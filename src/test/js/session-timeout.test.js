@@ -27,6 +27,7 @@ function crearEntorno() {
         windowListeners: new Map(),
         documentListeners: new Map(),
         storage: new Map(),
+        sessionStorageMap: new Map(),
         toasts: [],
         proximaRespuesta: 200,
         llamadas: {
@@ -53,6 +54,11 @@ function crearEntorno() {
         getItem: clave => estado.storage.has(clave) ? estado.storage.get(clave) : null,
         setItem: (clave, valor) => estado.storage.set(clave, String(valor)),
         removeItem: clave => estado.storage.delete(clave)
+    };
+    const sessionStorage = {
+        getItem: clave => estado.sessionStorageMap.has(clave) ? estado.sessionStorageMap.get(clave) : null,
+        setItem: (clave, valor) => estado.sessionStorageMap.set(clave, String(valor)),
+        removeItem: clave => estado.sessionStorageMap.delete(clave)
     };
 
     function agregar(mapa, evento, fn) {
@@ -84,6 +90,7 @@ function crearEntorno() {
         window: windowObj,
         document: documentObj,
         localStorage,
+        sessionStorage,
         Date: { now: () => estado.ahora },
         setTimeout: (fn, ms) => {
             const id = estado.siguienteId++;
@@ -103,10 +110,16 @@ function crearEntorno() {
         actualizarUIAuth: () => { estado.llamadas.actualizarUIAuth++; },
         limpiarSesionLocal: () => {
             estado.llamadas.limpiarSesionLocal++;
-            estado.storage.delete('sintaxis_token');
-            estado.storage.delete('sintaxis_rol');
-            estado.storage.delete('sintaxis_email');
-            estado.storage.delete('sintaxis_idCliente');
+            estado.sessionStorageMap.delete('sintaxis_token');
+            estado.sessionStorageMap.delete('sintaxis_rol');
+            estado.sessionStorageMap.delete('sintaxis_email');
+            estado.sessionStorageMap.delete('sintaxis_idCliente');
+        },
+        limpiarAuthLocalStorage: () => {
+            ['sintaxis_token', 'sintaxis_rol', 'sintaxis_role', 'sintaxis_email',
+                'sintaxis_user', 'sintaxis_idCliente', 'sintaxis_esVip',
+                'sintaxis_puntos', 'sintaxis_puntosParaVip', 'sintaxis_sesion_expira']
+                .forEach(k => estado.sessionStorageMap.delete(k));
         },
         fetch: (...args) => windowObj.fetch(...args),
         console: { error: () => {} }
@@ -165,7 +178,7 @@ test('la inactividad total es de 5 minutos y registra todos los eventos', () => 
     assert.equal(env.obtener('COUNTDOWN_TIME_S'), 30);
     assert.equal(env.obtener('TOTAL_IDLE_TIME_MS'), 300000);
 
-    env.estado.storage.set('sintaxis_token', 'token');
+    env.estado.sessionStorageMap.set('sintaxis_token', 'token');
     env.ejecutar('iniciarTemporizadorInactividad()');
 
     for (const evento of ['mousemove', 'keydown', 'click', 'scroll', 'touchstart', 'input']) {
@@ -177,7 +190,7 @@ test('la inactividad total es de 5 minutos y registra todos los eventos', () => 
 
 test('la actividad reinicia el temporizador y evita el logout prematuro', () => {
     const env = crearEntorno();
-    env.estado.storage.set('sintaxis_token', 'token');
+    env.estado.sessionStorageMap.set('sintaxis_token', 'token');
     env.ejecutar('iniciarTemporizadorInactividad()');
 
     env.avanzar(200000);
@@ -185,7 +198,7 @@ test('la actividad reinicia el temporizador y evita el logout prematuro', () => 
     env.avanzar(200000);
 
     assert.equal(env.modal.style.display, 'none');
-    assert.equal(env.estado.storage.has('sintaxis_token'), true);
+    assert.equal(env.estado.sessionStorageMap.has('sintaxis_token'), true);
 
     env.avanzar(70000);
     assert.equal(env.modal.style.display, 'flex');
@@ -194,11 +207,12 @@ test('la actividad reinicia el temporizador y evita el logout prematuro', () => 
 
 test('cierra la sesión a los 5 minutos, limpia estado y revoca el token', () => {
     const env = crearEntorno();
-    env.estado.storage.set('sintaxis_token', 'token-abc');
-    env.estado.storage.set('sintaxis_rol', 'ROLE_CLIENTE');
-    env.estado.storage.set('sintaxis_email', 'cliente@test.com');
-    env.estado.storage.set('sintaxis_idCliente', '7');
+    env.estado.sessionStorageMap.set('sintaxis_token', 'token-abc');
+    env.estado.sessionStorageMap.set('sintaxis_rol', 'ROLE_CLIENTE');
+    env.estado.sessionStorageMap.set('sintaxis_email', 'cliente@test.com');
+    env.estado.sessionStorageMap.set('sintaxis_idCliente', '7');
     env.estado.storage.set('sintaxis_carrito', '[]');
+    env.estado.storage.set('carrito_7', '[]');
 
     env.ejecutar('iniciarTemporizadorInactividad()');
     env.avanzar(270000);
@@ -208,10 +222,10 @@ test('cierra la sesión a los 5 minutos, limpia estado y revoca el token', () =>
 
     env.avanzar(30000);
 
-    assert.equal(env.estado.storage.has('sintaxis_token'), false);
-    assert.equal(env.estado.storage.has('sintaxis_rol'), false);
-    assert.equal(env.estado.storage.has('sintaxis_email'), false);
-    assert.equal(env.estado.storage.has('sintaxis_idCliente'), false);
+    assert.equal(env.estado.sessionStorageMap.has('sintaxis_token'), false);
+    assert.equal(env.estado.sessionStorageMap.has('sintaxis_rol'), false);
+    assert.equal(env.estado.sessionStorageMap.has('sintaxis_email'), false);
+    assert.equal(env.estado.sessionStorageMap.has('sintaxis_idCliente'), false);
     assert.equal(env.estado.llamadas.vaciarCarrito, 1);
     assert.equal(env.estado.llamadas.cancelarAccionPendiente, 1);
     assert.equal(env.estado.llamadas.actualizarUIAuth, 1);
@@ -229,20 +243,20 @@ test('cierra la sesión a los 5 minutos, limpia estado y revoca el token', () =>
 
 test('si el navegador estuvo suspendido más de 5 minutos, la primera actividad cierra la sesión', () => {
     const env = crearEntorno();
-    env.estado.storage.set('sintaxis_token', 'token');
+    env.estado.sessionStorageMap.set('sintaxis_token', 'token');
     env.ejecutar('iniciarTemporizadorInactividad()');
 
     env.saltarTiempo(300001);
     env.ejecutar('registrarActividadUsuario()');
 
-    assert.equal(env.estado.storage.has('sintaxis_token'), false);
+    assert.equal(env.estado.sessionStorageMap.has('sintaxis_token'), false);
     assert.equal(env.estado.llamadas.vaciarCarrito, 1);
     assert.ok(env.estado.toasts.some(t => t.mensaje.includes('5 minutos de inactividad')));
 });
 
 test('el botón Continuar Trabajando reinicia el ciclo de 5 minutos', () => {
     const env = crearEntorno();
-    env.estado.storage.set('sintaxis_token', 'token');
+    env.estado.sessionStorageMap.set('sintaxis_token', 'token');
     env.ejecutar('iniciarTemporizadorInactividad()');
 
     env.avanzar(270000);
@@ -259,7 +273,7 @@ test('el botón Continuar Trabajando reinicia el ciclo de 5 minutos', () => {
 
 test('detener el temporizador elimina listeners y no deja timers activos', () => {
     const env = crearEntorno();
-    env.estado.storage.set('sintaxis_token', 'token');
+    env.estado.sessionStorageMap.set('sintaxis_token', 'token');
     env.ejecutar('iniciarTemporizadorInactividad()');
     env.ejecutar('detenerTemporizadorInactividad()');
 
@@ -275,24 +289,24 @@ test('detener el temporizador elimina listeners y no deja timers activos', () =>
 
 test('el interceptor 401 limpia la sesión y notifica en endpoints protegidos', async () => {
     const env = crearEntorno();
-    env.estado.storage.set('sintaxis_token', 'token');
+    env.estado.sessionStorageMap.set('sintaxis_token', 'token');
     env.estado.proximaRespuesta = 401;
 
     await env.ejecutar('window.fetch("/api/ventas")');
 
-    assert.equal(env.estado.storage.has('sintaxis_token'), false);
+    assert.equal(env.estado.sessionStorageMap.has('sintaxis_token'), false);
     assert.equal(env.estado.llamadas.limpiarSesionLocal, 1);
     assert.ok(env.estado.toasts.some(t => t.mensaje.includes('Tu sesión expiró')));
 });
 
 test('el interceptor 401 no interfiere con los endpoints de autenticación', async () => {
     const env = crearEntorno();
-    env.estado.storage.set('sintaxis_token', 'token');
+    env.estado.sessionStorageMap.set('sintaxis_token', 'token');
     env.estado.proximaRespuesta = 401;
 
     await env.ejecutar('window.fetch("/api/auth/login")');
     await env.ejecutar('window.fetch("/api/auth/logout")');
 
-    assert.equal(env.estado.storage.has('sintaxis_token'), true);
+    assert.equal(env.estado.sessionStorageMap.has('sintaxis_token'), true);
     assert.equal(env.estado.llamadas.limpiarSesionLocal, 0);
 });

@@ -344,6 +344,9 @@
                 </div>
                 <div id="cartVipHint" class="cart-vip-hint" style="display: none;"></div>
             </div>
+            <div id="cartAuditNotice" class="cart-audit-notice" style="display: none; font-size: 0.78rem; line-height: 1.45; color: var(--text-secondary); background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: var(--radius); padding: 0.6rem 0.75rem; margin: 0 1rem 0.75rem;">
+                🧾 Revisá tu compra antes de finalizar. Verificá productos, cantidades y total. <strong style="color: var(--accent-gold);" id="cartAuditTotal">$0.00</strong>. Al confirmar se procesará el pago por este monto.
+            </div>
             <button id="finalizarCompraBtn" class="btn btn-primary" style="width: 100%; justify-content: center;" data-action="finalizar-compra">
                 💳 Finalizar Compra
             </button>
@@ -936,8 +939,8 @@
         </div>
     </div>
 
-    <script src="modal_pago.js?v=20261214-gold-magenta" defer></script>
-    <script src="app.js?v=20261214-gold-magenta" defer></script>
+    <script src="modal_pago.js?v=20261215-cart-review" defer></script>
+    <script src="app.js?v=20261215-cart-review" defer></script>
 
     <!-- Contenedor de Notificaciones Toast (Kyū Dark Mode) -->
     <div id="toastContainer" style="position: fixed; bottom: 2rem; right: 2rem; z-index: 9999; display: flex; flex-direction: column; gap: 0.75rem; pointer-events: none;"></div>

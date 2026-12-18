@@ -230,6 +230,27 @@ class CelularRepositoryTest {
         assertThat(resultado.getTotalElements()).isGreaterThanOrEqualTo(5);
     }
 
+    @Test
+    void findAllOrderedBySubcategoriaNombre_ShouldExcludeInactiveCelulares() {
+        Celular inactivo = new Celular();
+        inactivo.setNombre("Celular borrado");
+        inactivo.setPrecio(500.0);
+        inactivo.setStock(5);
+        inactivo.setStockMinimo(1);
+        inactivo.setMarca("Genérica");
+        inactivo.setCategoria("Celular");
+        inactivo.setFechaAlta(LocalDateTime.now());
+        inactivo.setActivo(false);
+        inactivo.setModelo("Borrado");
+        entityManager.persist(inactivo);
+        entityManager.flush();
+
+        List<Celular> resultado = celularRepository.findAllOrderedBySubcategoriaNombre();
+
+        assertThat(resultado).extracting(Celular::getNombre).doesNotContain("Celular borrado");
+        assertThat(resultado).allMatch(Celular::isActivo);
+    }
+
     private Subcategoria crearSubcategoria(String nombre, String tipo) {
         Subcategoria subcategoria = new Subcategoria();
         subcategoria.setNombre(nombre);

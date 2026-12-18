@@ -1,9 +1,9 @@
 # ============================================================
-# PLANTILLA GITHUB — PERFIL DOCKER (application-docker.properties)
+# PLANTILLA GITHUB — PERFIL DOCKER (application-docker.yml)
 # ============================================================
-# Copiá este archivo a application-docker.properties si querés partir de una
+# Copiá este archivo a application-docker.yml si querés partir de una
 # plantilla limpia. No contiene secretos: el driver y las credenciales
-# (DB_USER / DB_PASSWORD) se resuelven en application.properties (base) desde
+# (DB_USER / DB_PASSWORD) se resuelven en application.yml (base) desde
 # variables de entorno, igual que en dev/prod.
 #
 # Requisitos del entorno:
@@ -14,17 +14,23 @@
 # (dentro del contenedor localhost es el propio contenedor, no el host).
 
 # Host fijo del servicio interno de Docker.
-spring.datasource.url=jdbc:postgresql://postgres:5432/sintaxisdb_docker?sslmode=disable
+spring.datasource.url: 'jdbc:postgresql://postgres:5432/sintaxisdb_docker?sslmode=disable'
 
 # Producción-like: Hibernate no modifica el esquema en caliente.
 # Primer arranque sobre base vacía: usar una vez ddl-auto=update y volver.
-spring.jpa.hibernate.ddl-auto=validate
-spring.jpa.show-sql=false
-spring.jpa.properties.hibernate.format_sql=false
+spring.jpa.hibernate.ddl-auto: validate
+spring.jpa.show-sql: false
+spring.jpa.properties.hibernate.format_sql: false
 
 # Nunca ejecutar scripts de inicialización.
-spring.sql.init.mode=never
+spring.sql.init.mode: never
 
 # ===== LOGGING DOCKER =====
-logging.level.org.springframework.security=INFO
-logging.level.com.adrian.sintaxis=INFO
+logging.level.org.springframework.security: INFO
+logging.level.com.adrian.sintaxis: INFO
+
+# ===== Codificación UTF-8 explícita (Spring Boot) =====
+spring.messages.encoding: UTF-8
+server.servlet.encoding.charset: UTF-8
+server.servlet.encoding.enabled: true
+server.servlet.encoding.force: true

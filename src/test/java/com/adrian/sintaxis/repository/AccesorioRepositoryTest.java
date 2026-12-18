@@ -234,6 +234,25 @@ class AccesorioRepositoryTest {
         assertThat(resultado.getTotalElements()).isGreaterThanOrEqualTo(5);
     }
 
+    @Test
+    void findAllOrderedBySubcategoriaNombre_ShouldExcludeInactiveAccesorios() {
+        Accesorio inactivo = new Accesorio();
+        inactivo.setNombre("Accesorio borrado");
+        inactivo.setPrecio(10.0);
+        inactivo.setStock(5);
+        inactivo.setStockMinimo(1);
+        inactivo.setCategoria("Accesorio");
+        inactivo.setFechaAlta(LocalDateTime.now());
+        inactivo.setActivo(false);
+        entityManager.persist(inactivo);
+        entityManager.flush();
+
+        List<Accesorio> resultado = accesorioRepository.findAllOrderedBySubcategoriaNombre();
+
+        assertThat(resultado).extracting(Accesorio::getNombre).doesNotContain("Accesorio borrado");
+        assertThat(resultado).allMatch(Accesorio::isActivo);
+    }
+
     private Accesorio crearAccesorio(String nombre, Subcategoria subcategoria) {
         Accesorio accesorio = new Accesorio();
         accesorio.setNombre(nombre);

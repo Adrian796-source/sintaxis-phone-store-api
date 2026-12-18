@@ -1,0 +1,42 @@
+# ============================================================
+# PLANTILLA GITHUB — PERFIL DEV (application-dev.yml)
+# ============================================================
+# Copiá este archivo a application-dev.yml si querés partir de una
+# plantilla limpia. No contiene secretos: el driver y las credenciales
+# (DB_USER / DB_PASSWORD) se resuelven en application.yml (base) desde
+# variables de entorno, igual que en docker/prod.
+#
+# Requisitos del entorno:
+#   - PostgreSQL local escuchando en localhost:5432.
+#   - Crear la base:  CREATE DATABASE sintaxisdb_dev;
+#   - Usuario y contraseña provistos por DB_USER / DB_PASSWORD (.env).
+#
+# Regla de oro: dev usa SIEMPRE localhost. Nunca "postgres" (nombre interno
+# de Docker). Si querés correr en contenedor, usá application-docker.yml.
+
+spring:
+  datasource:
+    # Host fijo local. No sustituir por el nombre del servicio de Docker.
+    url: 'jdbc:postgresql://localhost:5432/sintaxisdb_dev?sslmode=disable'
+  jpa:
+    hibernate:
+      # Esquema auto-gestionado en desarrollo local.
+      ddl-auto: update
+  sql:
+    init:
+      # Nunca ejecutar scripts de inicialización (evita reinsertar clientes borrados).
+      mode: never
+  messages:
+    encoding: UTF-8
+
+server:
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+logging:
+  level:
+    org.springframework.security: INFO
+    com.adrian.sintaxis: DEBUG

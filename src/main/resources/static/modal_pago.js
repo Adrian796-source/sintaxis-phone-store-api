@@ -27,6 +27,147 @@ function construirResumenPagoHtml() {
     `;
 }
 
+// --- Revisión de compra previa al pago (auditoría) ---
+function construirDetalleRevisionHtml() {
+    const items = (typeof carrito !== 'undefined' && Array.isArray(carrito)) ? carrito : [];
+    const esc = (typeof escapeHtml === 'function') ? escapeHtml : (s => String(s ?? ''));
+    if (items.length === 0) {
+        return '<div style="color: var(--text-secondary); font-size: 0.85rem;">No hay artículos para revisar.</div>';
+    }
+    return items.map(item => {
+        const nombre = item.nombre || ('Producto #' + (item.idProducto ?? item.id));
+        const precio = Number(item.precio || 0);
+        const cantidad = Number(item.cantidad || 0);
+        const subtotalLinea = precio * cantidad;
+        return `
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border-color); font-size: 0.8rem;">
+                <div style="flex: 1; color: var(--text-main);">
+                    <div>${esc(nombre)}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.72rem;">${cantidad} × ${formatearMoneda(precio)}</div>
+                </div>
+                <span style="font-family: 'JetBrains Mono', monospace; color: var(--text-main);">${formatearMoneda(subtotalLinea)}</span>
+            </div>
+        `;
+    }).join('');
+}
+
+function construirResumenRevisionHtml() {
+    const vip = typeof esClienteVip === 'function' && esClienteVip();
+    const resumen = (typeof calcularResumenCarrito === 'function')
+        ? calcularResumenCarrito(carrito, vip)
+        : { subtotal: 0, descuento: 0, total: 0, items: 0 };
+    const filaDescuento = vip
+        ? `<div style="display: flex; justify-content: space-between; gap: 1rem; color: var(--accent-gold); margin-top: 0.35rem;">
+            <span>👑 Descuento VIP (10%)</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-weight: 600;">-${formatearMoneda(resumen.descuento)}</span>
+        </div>`
+        : '';
+    return `
+        <div style="margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border-color); font-size: 0.82rem;">
+            <div style="display: flex; justify-content: space-between; gap: 1rem; color: var(--text-secondary);">
+                <span>Subtotal (${resumen.items} ${resumen.items === 1 ? 'artículo' : 'artículos'})</span>
+                <span style="font-family: 'JetBrains Mono', monospace; color: var(--text-main);">${formatearMoneda(resumen.subtotal)}</span>
+            </div>
+            ${filaDescuento}
+            <div style="display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px solid var(--border-color); font-weight: 700; color: var(--text-main);">
+                <span>Total a Pagar</span>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 1.05rem; color: var(--accent-gold);">${formatearMoneda(resumen.total)}</span>
+            </div>
+        </div>
+    `;
+}
+
+function etiquetaConfirmarRevision(total) {
+    return 'Confirmar y pagar ' + formatearMoneda(total);
+}
+
+function mostrarRevisionCompra() {
+    cerrarRevisionCompra();
+    const vip = typeof esClienteVip === 'function' && esClienteVip();
+    const resumen = (typeof calcularResumenCarrito === 'function')
+        ? calcularResumenCarrito(carrito, vip)
+        : { subtotal: 0, descuento: 0, total: 0, items: 0 };
+
+    const modal = document.createElement('div');
+    modal.id = 'reviewModal';
+    modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(9, 10, 15, 0.85);
+        z-index: 2450;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        backdrop-filter: blur(6px);
+        animation: fadeIn 0.2s ease;
+    `;
+
+    modal.innerHTML = `
+        <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 2rem; width: 100%; max-width: 460px; box-shadow: var(--shadow-kyu); position: relative; max-height: 90vh; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h3 style="font-size: 1.2rem; font-weight: 600; color: var(--text-main);">🧾 Revisá tu compra</h3>
+                <button type="button" class="btn btn-secondary" data-review-action="volver-editar" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;">✕</button>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1rem;">
+                Verificá productos, cantidades y total antes de continuar con el pago.
+            </p>
+            <div style="margin-bottom: 0.75rem;">
+                ${construirDetalleRevisionHtml()}
+            </div>
+            ${construirResumenRevisionHtml()}
+            <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: var(--radius); padding: 0.75rem 0.9rem; margin: 1rem 0; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.45;">
+                🔒 Este es el monto que se va a cobrar. Si algo no coincide, volvé al carrito y editalo.
+            </div>
+            <label style="display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.8rem; color: var(--text-main); margin-bottom: 1rem; cursor: pointer;">
+                <input type="checkbox" id="reviewConfirmCheck" style="margin-top: 0.15rem;">
+                <span>Confirmo que revisé los productos, cantidades y el total a pagar.</span>
+            </label>
+            <div style="display: flex; gap: 0.75rem;">
+                <button type="button" class="btn btn-secondary" data-review-action="volver-editar" style="flex: 1;">← Volver y editar</button>
+                <button type="button" id="reviewConfirmBtn" class="btn btn-primary" data-review-action="confirmar" style="flex: 1;" disabled>${etiquetaConfirmarRevision(resumen.total)}</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    const checkbox = modal.querySelector('#reviewConfirmCheck');
+    const confirmBtn = modal.querySelector('#reviewConfirmBtn') || modal.querySelector('[data-review-action="confirmar"]');
+    if (checkbox && confirmBtn) {
+        confirmBtn.disabled = true;
+        checkbox.addEventListener('change', () => {
+            confirmBtn.disabled = !checkbox.checked;
+        });
+    }
+
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            cerrarRevisionCompra();
+            return;
+        }
+        const accion = e.target && typeof e.target.closest === 'function'
+            ? e.target.closest('[data-review-action]')
+            : null;
+        if (!accion || !modal.contains(accion)) return;
+        if (accion.dataset.reviewAction === 'volver-editar') {
+            cerrarRevisionCompra();
+        } else if (accion.dataset.reviewAction === 'confirmar') {
+            cerrarRevisionCompra();
+            mostrarModalPago();
+        }
+    });
+}
+
+function cerrarRevisionCompra() {
+    const modal = document.getElementById('reviewModal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
 // --- Modal de Pago Interactivo (Estilo Kyū) ---
 function mostrarModalPago() {
     cerrarModalDetallePago();

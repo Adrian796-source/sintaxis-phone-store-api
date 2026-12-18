@@ -1,0 +1,41 @@
+# ============================================================
+# PERFIL DOCKER — App dentro del contenedor + servicio "postgres".
+# App en 8080 (mapeada a 8081 en el host) + PostgreSQL en postgres:5432.
+# ============================================================
+# NUNCA usar "localhost" aquí: dentro del contenedor localhost es el propio
+# contenedor, no el host. Docker conecta SIEMPRE al servicio "postgres".
+
+spring:
+  datasource:
+    url: 'jdbc:postgresql://postgres:5432/sintaxisdb_docker?sslmode=disable'
+  jpa:
+    hibernate:
+      # Producción-like: Hibernate no modifica el esquema en caliente.
+      # Primer arranque sobre base vacía: usar una vez ddl-auto=update y volver a validate.
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+  sql:
+    init:
+      # Nunca ejecutar scripts de inicialización (data.sql/import.sql).
+      mode: never
+  messages:
+    # ===== Codificación UTF-8 explícita (Spring Boot) =====
+    # Fuerza que la aplicación use UTF-8 al leer archivos de configuración.
+    encoding: UTF-8
+
+server:
+  servlet:
+    encoding:
+      # Fuerza que el contenedor Servlet use UTF-8 para solicitudes/respuestas.
+      charset: UTF-8
+      enabled: true
+      force: true
+
+logging:
+  level:
+    # ===== LOGGING DOCKER =====
+    org.springframework.security: INFO
+    com.adrian.sintaxis: INFO

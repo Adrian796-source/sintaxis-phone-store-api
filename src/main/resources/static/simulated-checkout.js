@@ -1,6 +1,6 @@
 const params = new URLSearchParams(window.location.search);
 const idVenta = params.get('venta');
-const token = localStorage.getItem('sintaxis_token');
+const token = sessionStorage.getItem('sintaxis_token');
 const saleIdEl = document.getElementById('saleId');
 const errorMsg = document.getElementById('errorMsg');
 const approveBtn = document.getElementById('approveBtn');

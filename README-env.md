@@ -128,7 +128,7 @@ DB_HOST=localhost;DB_PORT=5432;DB_USER=postgres;DB_PASSWORD=TU_PASSWORD;DB_SSLMO
 
 5. **Apply → OK**.
 
-> Para tests: **Edit configuration templates → JUnit** y cargá `JWT_SECRET` (o nada, porque `application-test.properties` ya tiene fallback). No es necesario cargar `DB_*`: los tests usan H2.
+> Para tests: **Edit configuration templates → JUnit** y cargá `JWT_SECRET` (o nada, porque `application-test.yml` ya tiene fallback). No es necesario cargar `DB_*`: los tests usan H2.
 
 > 🔒 No dejes contraseñas en capturas, issues ni commits. Si el valor contiene `;` o espacios, usá la tabla con `+`.
 
@@ -136,7 +136,7 @@ DB_HOST=localhost;DB_PORT=5432;DB_USER=postgres;DB_PASSWORD=TU_PASSWORD;DB_SSLMO
 
 ## 5. Verificación de la configuración de tests
 
-`src/test/resources/application-test.properties` está preparado para ejecutarse **sin cargar `.env.test`**:
+`src/test/resources/application-test.yml` está preparado para ejecutarse **sin cargar `.env.test`**:
 
 | Mecanismo | Detalle |
 |---|---|

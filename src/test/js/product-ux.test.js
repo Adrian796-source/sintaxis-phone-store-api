@@ -19,11 +19,16 @@ function extraerFuncion(nombre, siguiente) {
 
 function crearContexto(bloques) {
     const storage = new Map();
-    storage.set('sintaxis_email', 'cliente@test.com');
+    const sesionStorage = new Map();
+    sesionStorage.set('sintaxis_email', 'cliente@test.com');
     const contexto = {
         localStorage: {
             getItem: clave => storage.has(clave) ? storage.get(clave) : null,
             setItem: (clave, valor) => storage.set(clave, String(valor))
+        },
+        sessionStorage: {
+            getItem: clave => sesionStorage.has(clave) ? sesionStorage.get(clave) : null,
+            setItem: (clave, valor) => sesionStorage.set(clave, String(valor))
         },
         escapeHtml: str => String(str || '').replace(/[&<>'"]/g, tag => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'

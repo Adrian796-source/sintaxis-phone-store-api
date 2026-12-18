@@ -19,10 +19,19 @@ Este documento define los principios innegociables y las reglas arquitectónicas
 - Las relaciones deben ser explícitas (`@OneToMany`, `@ManyToOne`) y documentadas.
 - **Aislamiento de tests:** PostgreSQL nunca debe usarse para tests automatizados ni para verificaciones de funcionalidades realizadas por IA. Esas ejecuciones deben usar H2 en memoria (`jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1`) con el perfil `test`.
 
+### 3.1 Matriz de Entornos (dev / docker / prod) — Nunca Mezclar
+- **`dev`** = app local en `http://localhost:8080` + PostgreSQL local en `localhost:5432` (base `sintaxisdb_dev`). El host es **fijo** en `application-dev.yml`; `DB_HOST` para dev siempre es `localhost`, jamás `postgres`.
+- **`docker`** = app en contenedor (8080→8081) + servicio interno `postgres:5432` (base `sintaxisdb_docker`). El host es **fijo** en `application-docker.yml`; `postgres` solo es válido dentro de Docker, jamás `localhost`.
+- **`prod`** = despliegue real con PostgreSQL gestionado (perfil `prod`, `ddl-auto=validate`).
+- **Regla de instancia única:** durante desarrollo/auditoría solo puede correr UNA instancia (dev **o** docker), nunca ambas. `EnvironmentGuard` falla el arranque si `dev` corre dentro de Docker, si `docker` apunta a `localhost`, o si ambos perfiles están activos a la vez.
+- **Sin re-inserción de datos:** `spring.sql.init.mode=never` en dev y docker. No hay `data.sql`/`import.sql` que pueda recrear Clientes borrados. Toda reaparición de registros eliminados debe investigarse como un cruce de entornos.
+- **Archivos de configuración:** `application.yml` (base, sin secretos), `application-{dev,docker}.yml` (reales, solo placeholders `${...}`), `application-{dev,docker}-example.yml` (plantillas para GitHub con `CHANGE_ME`). Los secretos reales viven únicamente en `.env` (ignorado por Git).
+- **Codificación:** JDK 17 + UTF-8 obligatorio en todo el proyecto (propiedades de `pom.xml`).
+
 ## 4. Testing
 - No se acepta código sin tests. Se debe usar JUnit 5 y Mockito para la capa de servicios y controladores.
 - **Perfil de test obligatorio:** todas las clases de test que levanten un contexto de Spring deben declarar `@ActiveProfiles("test")` y ejecutarse contra H2 en memoria, garantizando que `mvn test` jamás conecte ni modifique PostgreSQL.
-- **Datos de prueba aislados:** cualquier usuario admin, empleado o cliente temporal requerido para verificar una funcionalidad debe crearse exclusivamente dentro del scope de test (H2) o mediante `@Profile("test")`. Está prohibido persistirlo en PostgreSQL o hardcodearlo en `src/main` (`CommandLineRunner`, `DataInitializer`, `data.sql`, `application.properties` o código Java).
+- **Datos de prueba aislados:** cualquier usuario admin, empleado o cliente temporal requerido para verificar una funcionalidad debe crearse exclusivamente dentro del scope de test (H2) o mediante `@Profile("test")`. Está prohibido persistirlo en PostgreSQL o hardcodearlo en `src/main` (`CommandLineRunner`, `DataInitializer`, `data.sql`, `application.yml` o código Java).
 - **Secretos y credenciales:** las credenciales y secretos deben provenir de variables de entorno o placeholders `${...}`; nunca deben hardcodearse en `src/main`.
 - **Verificación en navegador:** debe apuntar únicamente a `http://localhost:8080` y usar una sesión aislada/incógnito, sin perfiles personales del navegador ni almacenamiento compartido.
 - Antes de dar una tarea por terminada, el agente debe ejecutar `mvn test` y verificar que todos los tests sigan pasando (`BUILD SUCCESS`).
@@ -48,15 +57,18 @@ Política de "No tocar": Si una funcionalidad existente (como el login, la creac
 - Está estrictamente prohibido introducir código, refactorizaciones o cambios en clases fuertemente acopladas o relacionadas bidireccionalmente (como `Usuario`, `Cliente`, `Venta`) que puedan romper indirectamente funcionalidades ya logradas.
 - Antes de modificar métodos críticos de eliminación o persistencia en cascada, se deben auditar todas las referencias cruzadas y optar por diseños seguros (como borrado lógico o desvinculación explícita de referencias) para garantizar la integridad referencial, el historial de ventas y la estabilidad del sistema.
 
-## 9. Seguridad Visual (Frontend)
-- La interfaz de usuario **NUNCA** debe mostrar componentes de administración (botones de panel, formularios de creación/edición) a menos que el `localStorage` contenga un token válido y el rol sea explícitamente `ADMIN` o `EMPLEADO`.
+## 9. Seguridad Visual y de Almacenamiento (Frontend)
+- La interfaz de usuario **NUNCA** debe mostrar componentes de administración (botones de panel, formularios de creación/edición) a menos que `sessionStorage` contenga un token válido, una expiración futura y el rol sea explícitamente `ADMIN` o `EMPLEADO`.
 - Las validaciones de visibilidad en JavaScript deben ser estrictas: `if (rol !== 'ADMIN' && rol !== 'EMPLEADO') { ocultar(); return; }`.
 - **Prohibido** usar variables intermedias que puedan fallar o quedar indefinidas al evaluar los roles (esto evita que el botón de "Panel Admin" se muestre por error a los clientes).
+- **Sesión exclusivamente en `sessionStorage`:** JWT, rol, email, `idCliente`, VIP/puntos y expiración (`sintaxis_sesion_expira`) no deben persistirse en `localStorage`; al cerrar pestaña/navegador la sesión se pierde y Ctrl+F5 en la misma pestaña la conserva. Las claves legadas de auth en `localStorage` (y el alias `sintaxis_session_expira`) se purgan al arrancar. Cualquier “recordarme” futuro debe ser opt-in y separado.
+- **Carrito solo con datos de producto:** `localStorage` puede guardar el carrito aislado por usuario (`carrito_<idCliente>`/email, nunca el JWT) exclusivamente con campos de producto (`idProducto`, `nombre`, `precio`, `cantidad`, `stock`, `imagenUrl`). Se debe sanitizar con lista blanca al agregar, cargar y migrar; el carrito legado global se migra solo tras login real con `idCliente` coincidente (si no, se descarta) y se limpia en logout/expiración/inactividad/venta exitosa.
+- **Prohibido persistir datos de pago:** número de tarjeta, CVV, vencimiento, titular, CBU/alias, tokens de pago o franquicias (`sintaxis_brand_*`) jamás deben escribirse en `localStorage` ni `sessionStorage`. La UI no debe leer franquicias desde almacenamiento; solo puede mostrar datos provenientes de la respuesta del backend/pasarela. Los CTA públicos de la landing no deben cerrar la sesión; “Mi Perfil” sigue requiriendo autenticación.
 
 ## 10. Seguridad y Validación en Medios de Pago (Mercado Pago y Pasarelas)
 - **Validación Estricta de Payloads de Pago:** Todos los métodos de pago asociados a pasarelas externas o integraciones (como Mercado Pago: `MERCADO_PAGO_CREDITO`, `MERCADO_PAGO_DEBITO`, `MERCADO_PAGO_TRANSFERENCIA`, `MERCADO_PAGO_QR`) deben validarse estrictamente tanto en el cliente como en el backend (`VentaRequestDTO` / `VentaService`). Está prohibido aceptar cadenas vacías, nulos o valores arbitrarios no reconocidos.
 - **Transaccionalidad e Integridad de Inventario:** El procesamiento de cualquier venta con medios de pago digitales debe garantizar el control atómico del stock (descuento inmediato en base de datos) y la persistencia segura del estado de la transacción para evitar doble cobro, pérdida de stock o desincronización en el historial del cliente.
-- **Aislamiento de Credenciales y Secretos:** Si se configuran tokens, Client IDs o Client Secrets de Mercado Pago, estos jamás deben ser hardcodeados en el código fuente frontend ni expuestos en repositorios públicos; deben gestionarse mediante variables de entorno (`application.properties` / variables de sistema).
+- **Aislamiento de Credenciales y Secretos:** Si se configuran tokens, Client IDs o Client Secrets de Mercado Pago, estos jamás deben ser hardcodeados en el código fuente frontend ni expuestos en repositorios públicos; deben gestionarse mediante variables de entorno (`application.yml` / variables de sistema).
 
 ## 11. Integración Real de Mercado Pago (Checkout Pro)
 - **Checkout Pro obligatorio para pagos online:** tarjeta de crédito, débito y QR deben usar el SDK oficial de Mercado Pago (`PreferenceClient`) para crear preferencias reales. Queda prohibido simular preferencias, códigos QR o cobros.
@@ -75,7 +87,7 @@ Política de "No tocar": Si una funcionalidad existente (como el login, la creac
 - **Vinculación obligatoria al perfil propio:** Toda venta realizada por un `ROLE_CLIENTE` debe quedar asociada de forma infalible a su propio perfil de cliente. El backend ignora cualquier `idCliente` enviado por el navegador y resuelve el cliente desde el contexto de seguridad JWT.
 - **Sin clientes invitados:** El backend no debe crear clientes temporales, invitados ni registros con emails sintéticos durante el proceso de compra (no existe `crearClienteInvitado` ni lógica equivalente).
 - **Backoffice preservado:** `ADMIN` y `EMPLEADO` conservan la capacidad de gestionar clientes y registrar ventas para un `idCliente` existente y activo desde el panel de administración. Esa venta no es un checkout de invitado y debe rechazarse si el cliente no existe o está inactivo.
-- **Carrito aislado por sesión:** El carrito debe vaciarse obligatoriamente al cerrar sesión, por logout manual o por inactividad, para impedir la mezcla de compras entre usuarios distintos.
+- **Carrito aislado por sesión:** El carrito debe vaciarse obligatoriamente al cerrar sesión, por logout manual, expiración o inactividad, y tras una venta exitosa (preservándose si falla/timeout el pago online), eliminando la clave activa `carrito_<idCliente>` y restos legados para impedir la mezcla de compras entre usuarios distintos.
 
 ## Security & Data Integrity Constitution (Non-Negotiable)
 
@@ -88,7 +100,7 @@ Política de "No tocar": Si una funcionalidad existente (como el login, la creac
 ### 🚨 PROHIBICIÓN ABSOLUTA DE DATOS SENSIBLES EN EL CÓDIGO (INNEGOCIABLE)
 
 1. **Cero secretos en el código:**
-   Bajo ninguna circunstancia se permite escribir contraseñas, tokens, claves JWT, credenciales de base de datos, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET` ni ningún otro dato sensible directamente en el código Java (`src/main/java/...`), en archivos de propiedades (`application.properties`, `application-test.properties`) ni en scripts de inicialización (`.sql`).
+   Bajo ninguna circunstancia se permite escribir contraseñas, tokens, claves JWT, credenciales de base de datos, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET` ni ningún otro dato sensible directamente en el código Java (`src/main/java/...`), en archivos de propiedades (`application.yml`, `application-test.yml`) ni en scripts de inicialización (`.sql`).
 
 2. **Uso obligatorio de variables de entorno:**
    Todos los datos sensibles deben resolverse exclusivamente a través de variables de entorno. En Java se debe usar `System.getenv("NOMBRE_VARIABLE")` o `@Value("${NOMBRE_VARIABLE}")`. En Spring Boot se debe usar la sintaxis `${NOMBRE_VARIABLE}` en los archivos `.properties`.

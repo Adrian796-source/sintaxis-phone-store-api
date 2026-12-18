@@ -38,9 +38,9 @@ build/
 .env.*.local
 
 ### CONFIGURACIÓN ###
-# application*.properties se versionan: solo contienen placeholders ${...} y
+# application*.yml se versionan: solo contienen placeholders ${...} y
 # valores no sensibles. Los secretos reales viven únicamente en .env (ignorado).
-# application-{dev,docker}-example.properties son la fuente para GitHub.
+# application-{dev,docker}-example.yml son la fuente para GitHub.
 
 ### UPLOADS (imágenes subidas) ###
 uploads/*
