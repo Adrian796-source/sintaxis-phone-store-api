@@ -94,6 +94,11 @@ class VentaServiceTest {
         producto2.setStock(20);
         producto2.setActivo(true);
 
+        // Bloqueo pesimista del checkout: se stubbea de forma lenient para no
+        // romper los tests que fallan antes de llegar al decremento de stock.
+        lenient().when(productoRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(producto1));
+        lenient().when(productoRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(producto2));
+
         // Configurar DTO de request
         ventaRequestDTO = new VentaRequestDTO();
         ventaRequestDTO.setIdCliente(1L);

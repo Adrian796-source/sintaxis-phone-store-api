@@ -262,6 +262,17 @@ public class VentaService implements IVentaService {
         // poder saltarse la validación de stock por separado.
         Map<Long, Integer> cantidadesPorProducto = consolidarCantidades(dto.getDetalles());
 
+        // Bloqueo pesimista en orden consistente (por id) para serializar los
+        // checkouts concurrentes sobre la misma unidad y evitar deadlocks. Con
+        // la fila bloqueada, una segunda compra de la última unidad espera a que
+        // la primera confirme y luego detecta el stock agotado.
+        List<Long> idsOrdenados = cantidadesPorProducto.keySet().stream().sorted().toList();
+        for (Long idProducto : idsOrdenados) {
+            productoRepository.findByIdForUpdate(idProducto)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Producto no encontrado con id: " + idProducto));
+        }
+
         // Decremento atómico por producto: la condición stock >= cantidad se
         // evalúa en la base de datos, evitando sobreventa bajo concurrencia.
         for (Map.Entry<Long, Integer> entry : cantidadesPorProducto.entrySet()) {

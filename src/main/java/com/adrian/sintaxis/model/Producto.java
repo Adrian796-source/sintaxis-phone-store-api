@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Check;
 import java.time.LocalDateTime;
 
 @Entity
@@ -21,6 +22,7 @@ public abstract class Producto {
     @Column(columnDefinition = "TEXT")
     protected String descripcion;
     protected Double precio;
+    @Check(constraints = "stock >= 0")
     protected int stock;
     protected String marca;
     protected String categoria; // "Celular" o "Accesorio"
