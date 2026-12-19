@@ -49,4 +49,11 @@ public class VentaRequestDTO {
     @Schema(description = "Lista de productos incluidos en la venta",
             requiredMode = Schema.RequiredMode.REQUIRED)
     private List<DetalleVentaRequestDTO> detalles;
+
+    @Schema(description = "Clave de idempotencia opcional (requestId). Alternativa al header "
+            + "Idempotency-Key. Un reintento con la misma clave devuelve la venta ya creada "
+            + "en lugar de duplicarla.",
+            example = "a1b2c3d4-...",
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+    private String requestId;
 }

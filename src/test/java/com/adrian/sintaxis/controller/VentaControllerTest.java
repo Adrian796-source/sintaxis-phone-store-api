@@ -5,6 +5,7 @@ import org.springframework.test.context.ActiveProfiles;
 import com.adrian.sintaxis.dto.DetalleVentaRequestDTO;
 import com.adrian.sintaxis.dto.DetalleVentaResponseDTO;
 import com.adrian.sintaxis.dto.ReporteVentaDTO;
+import com.adrian.sintaxis.dto.VentaCreacionResult;
 import com.adrian.sintaxis.dto.VentaRequestDTO;
 import com.adrian.sintaxis.dto.VentaResponseDTO;
 import com.adrian.sintaxis.exception.EstadoInvalidoException;
@@ -40,6 +41,7 @@ import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
@@ -141,7 +143,8 @@ class VentaControllerTest {
 
     @Test
     void guardar_ShouldReturnCreatedVenta_WhenValid() throws Exception {
-        when(ventaService.guardar(any(VentaRequestDTO.class))).thenReturn(ventaResponseDTO);
+        when(ventaService.guardarConIdempotencia(any(VentaRequestDTO.class), nullable(String.class)))
+                .thenReturn(new VentaCreacionResult(ventaResponseDTO, false));
 
         mockMvc.perform(post("/api/ventas")
                         .contentType(MediaType.APPLICATION_JSON)

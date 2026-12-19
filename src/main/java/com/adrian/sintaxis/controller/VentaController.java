@@ -1,6 +1,7 @@
 package com.adrian.sintaxis.controller;
 
 import com.adrian.sintaxis.dto.ReporteVentaDTO;
+import com.adrian.sintaxis.dto.VentaCreacionResult;
 import com.adrian.sintaxis.dto.VentaRequestDTO;
 import com.adrian.sintaxis.dto.VentaResponseDTO;
 import com.adrian.sintaxis.service.IVentaService;
@@ -35,10 +36,19 @@ public class VentaController {
     @Operation(summary = "Crear venta", description = "Registra una nueva venta. Para ROLE_CLIENTE la venta "
             + "se vincula siempre a su propio perfil (se ignora idCliente). Para ADMIN/EMPLEADO se exige "
             + "un idCliente existente y activo. No se crean clientes invitados. Reduce el stock de los "
-            + "productos automáticamente. Si el estado es Pagada, suma puntos al cliente.")
+            + "productos automáticamente. Si el estado es Pagada, suma puntos al cliente. Es idempotente "
+            + "por la cabecera Idempotency-Key (o el campo requestId): un reintento con la misma clave "
+            + "devuelve la venta ya creada (200) en lugar de duplicarla (201).")
     @PostMapping
-    public ResponseEntity<VentaResponseDTO> guardar(@Valid @RequestBody VentaRequestDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(ventaService.guardar(dto));
+    public ResponseEntity<VentaResponseDTO> guardar(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody VentaRequestDTO dto) {
+        String clave = (idempotencyKey != null && !idempotencyKey.isBlank())
+                ? idempotencyKey
+                : dto.getRequestId();
+        VentaCreacionResult resultado = ventaService.guardarConIdempotencia(dto, clave);
+        HttpStatus status = resultado.replay() ? HttpStatus.OK : HttpStatus.CREATED;
+        return ResponseEntity.status(status).body(resultado.venta());
     }
 
     @Operation(summary = "Buscar venta por ID", description = "Devuelve los datos completos de una venta incluyendo sus detalles.")

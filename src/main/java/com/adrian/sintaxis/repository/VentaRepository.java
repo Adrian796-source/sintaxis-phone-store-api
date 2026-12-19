@@ -21,6 +21,13 @@ public interface VentaRepository extends JpaRepository<Venta, Long> {
     @Query("SELECT v FROM Venta v WHERE v.idVenta = :id")
     Optional<Venta> findByIdForUpdate(@Param("id") Long id);
 
+    /**
+     * Localiza una venta por su clave de idempotencia de checkout. Se usa para
+     * responder un reintento (misma clave) devolviendo la venta ya creada en
+     * lugar de crear una segunda.
+     */
+    Optional<Venta> findByIdempotencyKey(@Param("idempotencyKey") String idempotencyKey);
+
     @Query("SELECT DISTINCT v FROM Venta v LEFT JOIN FETCH v.detalles d LEFT JOIN FETCH d.producto LEFT JOIN FETCH v.cliente ORDER BY v.fecha DESC, v.idVenta DESC")
     List<Venta> findAllWithDetalles();
 

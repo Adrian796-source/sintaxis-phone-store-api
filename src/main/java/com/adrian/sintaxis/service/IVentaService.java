@@ -1,6 +1,7 @@
 package com.adrian.sintaxis.service;
 
 import com.adrian.sintaxis.dto.ReporteVentaDTO;
+import com.adrian.sintaxis.dto.VentaCreacionResult;
 import com.adrian.sintaxis.dto.VentaRequestDTO;
 import com.adrian.sintaxis.dto.VentaResponseDTO;
 import org.springframework.data.domain.Page;
@@ -15,6 +16,7 @@ import java.util.Optional;
 public interface IVentaService {
 
     VentaResponseDTO guardar(VentaRequestDTO dto);
+    VentaCreacionResult guardarConIdempotencia(VentaRequestDTO dto, String idempotencyKey);
     Optional<VentaResponseDTO> buscarPorId(Long id);
     List<VentaResponseDTO> listarTodos();
     VentaResponseDTO actualizar(Long id, VentaRequestDTO dto);

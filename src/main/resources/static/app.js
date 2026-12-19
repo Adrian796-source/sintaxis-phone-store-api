@@ -1128,6 +1128,25 @@ const METODOS_MERCADO_PAGO_ONLINE = [
     'MERCADO_PAGO_QR'
 ];
 
+// === Idempotencia de checkout (clave por intento) ===
+// Clave Idempotency-Key reutilizada entre reintentos del mismo carrito. El
+// backend la usa para no duplicar la venta ni el decremento de stock ante
+// dobles envíos, reintentos de red o clics concurrentes.
+let claveIdempotenciaCheckout = null;
+let huellaCarritoClave = null;
+
+function generarClaveIdempotencia() {
+    if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    return 'idem-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+function resetearClaveIdempotencia() {
+    claveIdempotenciaCheckout = null;
+    huellaCarritoClave = null;
+}
+
 async function procesarCompraConMetodo(metodoPago) {
     // Regla de negocio: solo un cliente autenticado puede completar la compra.
     if (!esClienteAutenticado()) {
@@ -1185,6 +1204,15 @@ async function procesarCompraConMetodo(metodoPago) {
             cantidad: item.cantidad
         }));
 
+        // Clave de idempotencia: se genera una vez por intento y se reutiliza en
+        // reintentos del mismo carrito/método. Si el carrito cambia, se genera otra.
+        const huellaActual = JSON.stringify(detallesRequest) + '|' + metodoFinal;
+        if (!claveIdempotenciaCheckout || huellaCarritoClave !== huellaActual) {
+            claveIdempotenciaCheckout = generarClaveIdempotencia();
+            huellaCarritoClave = huellaActual;
+        }
+        const idempotencyKey = claveIdempotenciaCheckout;
+
         // Para ROLE_CLIENTE el backend ignora el idCliente y usa el perfil del JWT.
         const ventaPayload = {
             metodoPago: metodoFinal,
@@ -1197,10 +1225,20 @@ async function procesarCompraConMetodo(metodoPago) {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + token
+                    'Authorization': 'Bearer ' + token,
+                    'Idempotency-Key': idempotencyKey
                 },
                 body: JSON.stringify(ventaPayload)
             });
+
+            if (response.status === 409) {
+                // La venta ya fue registrada por un intento concurrente/previo con
+                // la misma clave. No se duplica: se informa y se refresca.
+                resetearClaveIdempotencia();
+                alert('Tu compra ya fue registrada. Revisá tu historial de compras.');
+                await cargarProductos();
+                return;
+            }
 
             if (!response.ok) {
                 const errData = await response.json().catch(() => ({}));
@@ -1214,11 +1252,13 @@ async function procesarCompraConMetodo(metodoPago) {
                 // Ante fallo/timeout de la pasarela se conserva para reintentar.
                 await iniciarCheckoutMercadoPago(ventaCreada.idVenta, token);
                 vaciarCarrito();
+                resetearClaveIdempotencia();
                 return;
             }
 
             // Vaciado inmediato y limpio del carrito tras crear la venta offline.
             vaciarCarrito();
+            resetearClaveIdempotencia();
 
             // EFECTIVO y TRANSFERENCIA conservan el flujo offline: la venta queda
             // Pendiente y el Admin/Empleado la confirma manualmente.

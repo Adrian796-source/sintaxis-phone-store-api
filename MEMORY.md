@@ -1,5 +1,14 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
+## Última Actualización: Idempotencia de Checkout (anti doble-envío backend + frontend)
+
+- [x] **Causa raíz:** dos POST paralelos a `/api/ventas` del mismo CLIENTE con el mismo carrito creaban dos ventas y decrementaban stock dos veces. No había `Idempotency-Key` ni restricción única ni guarda de venta pendiente.
+- [x] **Backend:** `Venta` ahora tiene `idempotencyKey` (`@Column(unique = true)`, nullable). El checkout `POST /api/ventas` acepta el header `Idempotency-Key` (o el campo `requestId` del DTO). `VentaService.guardarConIdempotencia` devuelve la venta ya creada en un reintento (`replay=true` → HTTP 200) o crea una nueva (`201`). Una carrera concurrente pierde contra la restricción única: `saveAndFlush` lanza `DataIntegrityViolationException` → `VentaIdempotenciaConflictException` (409), y la transacción revierte también el decremento atómico de stock. `VentaCreacionResult` permite al controlador responder 200 vs 201.
+- [x] **Frontend (`app.js`):** `procesarCompraConMetodo` genera/reutiliza una `Idempotency-Key` por intento (derivada de la huella del carrito+método, reutilizada en reintentos, regenerada si cambia el carrito), la envía en el header, mantiene el botón deshabilitado en vuelo y maneja el `409` informando al usuario sin duplicar ni vaciar el carrito. Cache-busting de `app.js` a `?v=20261219-checkout-idempotency`.
+- [x] **Tests:** nuevo `VentaIdempotenciaIntegrationTest` (H2, perfil `test`, sin transacción de test): reintento secuencial con la misma clave → 200 y misma venta, stock decrementado una vez; dos peticiones paralelas con la misma clave → 1 venta, stock -1. `checkout-flow.test.js` cubre header presente, reutilización de clave entre reintentos, manejo de 409 y regeneración al cambiar el carrito (4 casos nuevos).
+- [x] **Limpieza de residuo en `sintaxisdb_dev`:** eliminados FK-safe `detalle_venta` (29,30) → `venta` (22,23) → `usuario` (15) → `cliente` (152) y restaurado stock +2 del producto 14 (48 → 50).
+- [x] **Verificación:** `./mvnw test` (perfil `test`, H2) → **598 tests, 0 failures, 0 errors, BUILD SUCCESS**; `node --test src/test/js/*.test.js` → **77 pass**; `node --check app.js` OK. Sin cambios en auth-restore, carrito localStorage, encoding/JDK/env ni aislamiento H2.
+
 ## Última Actualización: Auditoría de Seguridad del Rol CLIENTE (HTTP real en dev + tests H2)
 
 - [x] **Hallazgos corregidos:**

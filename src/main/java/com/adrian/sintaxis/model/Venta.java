@@ -27,6 +27,14 @@ public class Venta {
     private Double total;
     private boolean activo;
 
+    // ===== Idempotencia de checkout =====
+    // Clave única por intento de compra (header Idempotency-Key o requestId).
+    // La restricción única resuelve carreras concurrentes: dos POST paralelos
+    // con la misma clave no pueden crear dos ventas ni decrementar stock dos veces.
+    // Nullable porque las ventas históricas/backoffice pueden no traer clave.
+    @Column(unique = true)
+    private String idempotencyKey;
+
     // ===== Mercado Pago (Checkout Pro) =====
     private String mpPreferenceId;
     @Column(columnDefinition = "TEXT")

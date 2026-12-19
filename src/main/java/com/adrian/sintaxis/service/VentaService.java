@@ -3,6 +3,7 @@ package com.adrian.sintaxis.service;
 import com.adrian.sintaxis.dto.DetalleVentaRequestDTO;
 import com.adrian.sintaxis.dto.DetalleVentaResponseDTO;
 import com.adrian.sintaxis.dto.ReporteVentaDTO;
+import com.adrian.sintaxis.dto.VentaCreacionResult;
 import com.adrian.sintaxis.dto.VentaRequestDTO;
 import com.adrian.sintaxis.dto.VentaResponseDTO;
 import com.adrian.sintaxis.exception.ResourceNotFoundException;
@@ -17,6 +18,7 @@ import com.adrian.sintaxis.repository.UsuarioRepository;
 import com.adrian.sintaxis.repository.VentaRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -166,6 +168,42 @@ public class VentaService implements IVentaService {
 
     @Override
     public VentaResponseDTO guardar(VentaRequestDTO dto) {
+        return guardarConIdempotencia(dto, null).venta();
+    }
+
+    /**
+     * Crea una venta de forma idempotente. Si {@code idempotencyKey} ya fue
+     * procesada, devuelve la venta existente ({@code replay=true}) sin crear
+     * una segunda ni decrementar stock de nuevo. Una carrera concurrente sobre
+     * la misma clave se resuelve con la restricción única de base de datos y se
+     * responde 409 (la transacción que pierde revierte también su decremento de
+     * stock).
+     */
+    @Override
+    public VentaCreacionResult guardarConIdempotencia(VentaRequestDTO dto, String idempotencyKey) {
+        String clave = normalizarClaveIdempotencia(idempotencyKey);
+
+        if (clave != null) {
+            Optional<Venta> existente = ventaRepository.findByIdempotencyKey(clave);
+            if (existente.isPresent()) {
+                log.info("Reintento de checkout con clave de idempotencia ya procesada: {}", clave);
+                return new VentaCreacionResult(toDTO(existente.get()), true);
+            }
+        }
+
+        VentaResponseDTO creada = crearVenta(dto, clave);
+        return new VentaCreacionResult(creada, false);
+    }
+
+    private String normalizarClaveIdempotencia(String idempotencyKey) {
+        if (idempotencyKey == null) {
+            return null;
+        }
+        String clave = idempotencyKey.trim();
+        return clave.isEmpty() ? null : clave;
+    }
+
+    private VentaResponseDTO crearVenta(VentaRequestDTO dto, String clave) {
         boolean esCliente = esClienteAutenticado();
 
         // Un CLIENTE nunca puede elegir el estado: la tienda siempre crea la venta
@@ -273,6 +311,12 @@ public class VentaService implements IVentaService {
         venta.setDescuento(descuento);
         venta.setTotal(subtotal - descuento);
 
+        // La clave de idempotencia queda ligada a la venta. Su restricción única
+        // es la que impide que un checkout concurrente duplique la venta.
+        if (clave != null) {
+            venta.setIdempotencyKey(clave);
+        }
+
         if (ESTADOS_QUE_OTORGAN_PUNTOS.contains(estadoInicial)) {
             int puntos = clienteService.calcularPuntosPorMonto(venta.getTotal());
             if (puntos > 0) {
@@ -283,7 +327,21 @@ public class VentaService implements IVentaService {
             venta.setPuntosOtorgados(true);
         }
 
-        Venta ventaGuardada = ventaRepository.save(venta);
+        Venta ventaGuardada;
+        if (clave != null) {
+            // saveAndFlush fuerza la ejecución del INSERT dentro de la transacción,
+            // de modo que una violación de la clave única de idempotencia (carrera
+            // concurrente) se detecta aquí y revierte también el decremento de stock.
+            try {
+                ventaGuardada = ventaRepository.saveAndFlush(venta);
+            } catch (DataIntegrityViolationException ex) {
+                log.info("Checkout concurrente con clave de idempotencia duplicada: {}", clave);
+                throw new VentaIdempotenciaConflictException(
+                        "Ya existe una venta registrada para esta clave de idempotencia");
+            }
+        } else {
+            ventaGuardada = ventaRepository.save(venta);
+        }
         return toDTO(ventaGuardada);
     }
 

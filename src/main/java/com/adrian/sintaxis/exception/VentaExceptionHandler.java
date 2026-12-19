@@ -50,6 +50,12 @@ public class VentaExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
+    @ExceptionHandler(VentaIdempotenciaConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleVentaIdempotenciaConflict(
+            VentaIdempotenciaConflictException ex) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status, String message) {
         Map<String, Object> body = new HashMap<>();
         body.put("timestamp", LocalDateTime.now(ZONE_ID));

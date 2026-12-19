@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const APP_JS = path.join(__dirname, '..', '..', 'main', 'resources', 'static', 'app.js');
 const FUENTE = fs.readFileSync(APP_JS, 'utf8');
 
-const INICIO = 'async function procesarCompraConMetodo(metodoPago)';
+const INICIO = '// === Idempotencia de checkout (clave por intento) ===';
 const FIN = 'async function iniciarCheckoutMercadoPago(idVenta, token)';
 
 function extraerProcesarCompra() {
@@ -18,7 +18,7 @@ function extraerProcesarCompra() {
     return FUENTE.slice(desde, hasta);
 }
 
-function crearEntorno({ rol = 'ROLE_CLIENTE', token = 'jwt-cliente', carrito = [] } = {}) {
+function crearEntorno({ rol = 'ROLE_CLIENTE', token = 'jwt-cliente', carrito = [], fetchImpl = null } = {}) {
     const estado = {
         storage: new Map(),
         fetch: [],
@@ -66,6 +66,10 @@ function crearEntorno({ rol = 'ROLE_CLIENTE', token = 'jwt-cliente', carrito = [
         console: { error: () => {} },
         fetch: async (url, opciones) => {
             estado.fetch.push({ url, opciones });
+            if (typeof fetchImpl === 'function') {
+                const custom = await fetchImpl(url, opciones);
+                if (custom) return custom;
+            }
             if (url === '/api/pagos/estado') {
                 return {
                     ok: true,
@@ -171,4 +175,76 @@ test('procesarCompraConMetodo bloquea envíos concurrentes para no duplicar vent
     const ventas = env.estado.fetch.filter(f => f.url === '/api/ventas');
     assert.equal(ventas.length, 1);
     assert.equal(env.estado.carritoVaciado, 1);
+});
+
+test('procesarCompraConMetodo envía una Idempotency-Key no vacía al crear la venta', async () => {
+    const env = crearEntorno({ carrito: [{ idProducto: 5, cantidad: 1 }] });
+
+    await env.ejecutar('EFECTIVO');
+
+    const ventas = env.estado.fetch.filter(f => f.url === '/api/ventas');
+    assert.equal(ventas.length, 1);
+    const clave = ventas[0].opciones.headers['Idempotency-Key'];
+    assert.equal(typeof clave, 'string');
+    assert.ok(clave.length > 0, 'La Idempotency-Key no debe ser vacía');
+});
+
+test('procesarCompraConMetodo reutiliza la misma Idempotency-Key entre reintentos', async () => {
+    let intentosVenta = 0;
+    const env = crearEntorno({
+        carrito: [{ idProducto: 5, cantidad: 1 }],
+        fetchImpl: async (url) => {
+            if (url === '/api/ventas') {
+                intentosVenta++;
+                if (intentosVenta === 1) throw new Error('red caída');
+            }
+            return null;
+        }
+    });
+
+    await env.ejecutar('EFECTIVO');
+    await env.ejecutar('EFECTIVO');
+
+    const ventas = env.estado.fetch.filter(f => f.url === '/api/ventas');
+    assert.equal(ventas.length, 2);
+    assert.equal(ventas[0].opciones.headers['Idempotency-Key'], ventas[1].opciones.headers['Idempotency-Key']);
+});
+
+test('procesarCompraConMetodo maneja un 409 de idempotencia sin vaciar el carrito', async () => {
+    const env = crearEntorno({
+        carrito: [{ idProducto: 5, cantidad: 1 }],
+        fetchImpl: async (url) => {
+            if (url === '/api/ventas') {
+                return { status: 409, ok: false, json: async () => ({ error: 'Ya existe una venta registrada para esta clave de idempotencia' }) };
+            }
+            return null;
+        }
+    });
+
+    await env.ejecutar('EFECTIVO');
+
+    const ventas = env.estado.fetch.filter(f => f.url === '/api/ventas');
+    assert.equal(ventas.length, 1);
+    assert.equal(env.estado.carritoVaciado, 0);
+    assert.ok(env.estado.alertas.some(m => /ya fue registrada/i.test(m)), 'Debe informar al usuario');
+});
+
+test('procesarCompraConMetodo genera una nueva clave al cambiar el carrito', async () => {
+    let intentos = 0;
+    const carrito = [{ idProducto: 5, cantidad: 1 }];
+    const env = crearEntorno({
+        carrito,
+        fetchImpl: async (url) => {
+            if (url === '/api/ventas') { intentos++; throw new Error('red caída'); }
+            return null;
+        }
+    });
+
+    await env.ejecutar('EFECTIVO');
+    carrito.push({ idProducto: 6, cantidad: 1 });
+    await env.ejecutar('EFECTIVO');
+
+    const ventas = env.estado.fetch.filter(f => f.url === '/api/ventas');
+    assert.equal(ventas.length, 2);
+    assert.notEqual(ventas[0].opciones.headers['Idempotency-Key'], ventas[1].opciones.headers['Idempotency-Key']);
 });
