@@ -363,7 +363,7 @@ class VentaCheckoutFlowIntegrationTest {
     }
 
     @Test
-    void compraSinSesionSigueBloqueadaCon403() throws Exception {
+    void compraSinSesionSigueBloqueadaCon401() throws Exception {
         String payload = """
                 {
                   "metodoPago": "EFECTIVO",
@@ -375,7 +375,7 @@ class VentaCheckoutFlowIntegrationTest {
         mockMvc.perform(post("/api/ventas")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     private String registrarYLogin() throws Exception {

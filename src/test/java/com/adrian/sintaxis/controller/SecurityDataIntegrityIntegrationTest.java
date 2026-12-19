@@ -140,7 +140,7 @@ class SecurityDataIntegrityIntegrationTest {
                                 "email", "anon.staff@test.com",
                                 "password", PASSWORD,
                                 "rol", "ADMIN"))))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

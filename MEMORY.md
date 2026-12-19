@@ -1,5 +1,25 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
+## Última Actualización: Auditoría de Seguridad del Rol CLIENTE (HTTP real en dev + tests H2)
+
+- [x] **Hallazgos corregidos:**
+  - **Overflow de cantidades duplicadas (`VentaService.consolidarCantidades`):** la suma con `Integer::sum` podía desbordar a negativo y evadir `stock >= cantidad`, inflando stock. Ahora acumula en `long`, rechaza totales `> Integer.MAX_VALUE` o `<= 0` con `CantidadInvalidaException` (400) y `ProductoRepository.reducirStockAtomico` exige `:cantidad > 0` como defensa en profundidad.
+  - **Errores de validación/JSON devolvían 401 en HTTP real:** las excepciones MVC (`MethodArgumentNotValidException`, `HttpMessageNotReadableException`, etc.) caían al dispatch interno `/error`, que en la cadena stateless respondía 401 (el frontend lo interpretaba como sesión expirada). Nuevo `ApiExceptionHandler` devuelve 400 JSON y `SecurityConfig` permite el dispatch `DispatcherType.ERROR`.
+  - **`VentaNoEncontradaException` sin mapeo:** `VentaExceptionHandler` ahora responde 404 JSON (usado por `/api/pagos/crear-preferencia`).
+  - **401 vs 403:** sin token ahora es 401 `Unauthorized` (entry point JSON) y usuario autenticado sin permisos sigue siendo 403; tests actualizados.
+- [x] **Tests nuevos (`ClienteRoleSecurityIntegrationTest`, H2 aislado):** 11 casos HTTP reales con JWT emitido por login/register: precio/estado/descuento forjados, cantidad > stock, cantidad == stock, `idCliente` spoofeado, rollback atómico de stock, overflow de líneas duplicadas, validación 400/404, 401 sin token/expirado/logout/deshabilitado, matriz RBAC 403, ownership de ventas/pagos y `VentaNoEncontrada` 404. Ajustado `@Transactional(NOT_SUPPORTED)` para observar el rollback real.
+- [x] **Verificación HTTP en vivo (`http://localhost:8080`, perfil dev):** todos los controles PASS (zero-trust checkout, stock atómico/rollback, validación sin 500, 401/403/RBAC, ownership, logout, usuario desactivado, rate limit forgot-password 3x204→429 y login→429 con `Retry-After`). Datos de prueba eliminados; `sintaxisdb_dev` quedó en el baseline (`usuario=6`, `cliente=3`, `producto=13`, `venta=11`, `detalle_venta=16`), sin stock negativo, totales negativos ni ventas huérfanas.
+- [x] **Suite completa:** `./mvnw test` (perfil `test`, H2) → **596 tests, 0 failures, 0 errors, Skipped: 0, BUILD SUCCESS**. Sin cambios en auth-restore, carrito, encoding/JDK/env.
+
+## Última Actualización: Aislamiento Forzado de Tests contra PostgreSQL de Dev
+
+- [x] **Configuración test verificada:** `src/test/resources/application-test.yml` usa H2 en memoria (`jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1`), dialecto `H2Dialect`, `ddl-auto=create-drop`; se agregó `spring.sql.init.mode: never` para impedir `data.sql`/`import.sql`.
+- [x] **Guard global nuevo (`TestDatabaseGuardInitializer`):** registrado en `src/test/resources/META-INF/spring.factories`; en todo contexto Spring de test aborta el arranque si `spring.datasource.url` no empieza con `jdbc:h2:`. Bloquea explícitamente `jdbc:postgresql://localhost:5432/sintaxisdb_dev`.
+- [x] **Auditoría de perfiles:** los 59 contextos Spring de test declaran `@ActiveProfiles` con `test`; solo `SimulatedPaymentFlowIntegrationTest` usa `{"test","dev"}` y ya sobreescribe la URL a H2 (ahora también validado por el guard). Surefire no define `spring.profiles.active`; `spring.profiles.default=dev` no aplica porque todos los tests fijan el perfil.
+- [x] **Tests de regresión:** `TestDatabaseIsolationTest` ahora valida `spring.sql.init.mode=never` y que el guard global realmente se ejecutó; nuevo `TestDatabaseGuardInitializerTest` (4 casos: H2 permitido, Postgres dev bloqueado, contexto sin datasource ignorado, prefijo H2).
+- [x] **Historial git:** `git log -S stocktest` y `-G 'stocktest|Stock 101'` sin coincidencias; no se encontró origen del dato residual.
+- [x] **Verificación:** `./mvnw test` → **585 tests, 0 failures, 0 errors, BUILD SUCCESS**; tras la suite, `sintaxisdb_dev` mantiene `usuario`/`cliente` con emails `%sintaxis.test%` en **0**. Sin cambios en auth-restore, carrito, encoding/JDK/env.
+
 ## Última Actualización: Refresco de Stock del Catálogo Tras Checkout Exitoso (sin Ctrl+F5)
 
 - [x] **Causa raíz:** tras una compra offline (EFECTIVO/TRANSFERENCIA) el stock en la UI quedaba con el valor previo a la compra hasta un Ctrl+F5. El backend ya decrementa el stock correctamente al crear la venta (JPQL atómico); solo faltaba refrescar el catálogo en el frontend.

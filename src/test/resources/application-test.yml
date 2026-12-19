@@ -12,6 +12,11 @@ spring.jpa.hibernate.ddl-auto: create-drop
 spring.jpa.show-sql: true
 spring.jpa.properties.hibernate.format_sql: true
 
+# ===== INICIALIZACIÓN SQL =====
+# Nunca ejecutar data.sql/import.sql en tests: evita reinsertar datos y
+# garantiza que la suite solo use el esquema generado por Hibernate en H2.
+spring.sql.init.mode: never
+
 # ===== MERCADO PAGO (valores ficticios: los tests siempre mockean el gateway) =====
 mercadopago.access.token: 'TEST-00000000-0000-0000-0000-000000000000'
 mercadopago.simulation.enabled: false

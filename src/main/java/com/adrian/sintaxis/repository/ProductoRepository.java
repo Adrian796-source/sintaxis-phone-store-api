@@ -27,6 +27,7 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
      */
     @Modifying(flushAutomatically = true)
     @Query("UPDATE Producto p SET p.stock = p.stock - :cantidad " +
-            "WHERE p.idProducto = :idProducto AND p.stock >= :cantidad AND p.activo = true")
+            "WHERE p.idProducto = :idProducto AND p.stock >= :cantidad AND p.activo = true " +
+            "AND :cantidad > 0")
     int reducirStockAtomico(@Param("idProducto") Long idProducto, @Param("cantidad") int cantidad);
 }

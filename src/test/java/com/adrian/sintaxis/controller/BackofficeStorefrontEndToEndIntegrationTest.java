@@ -293,7 +293,7 @@ class BackofficeStorefrontEndToEndIntegrationTest {
         mockMvc.perform(post("/api/ventas")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
         String clienteEmail = "cliente.compra." + System.nanoTime() + "@sintaxis.test";
         String clienteToken = registrarClientePublico(clienteEmail);

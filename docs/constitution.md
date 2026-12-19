@@ -129,3 +129,11 @@ Política de "No tocar": Si una funcionalidad existente (como el login, la creac
 2. **Mínimo Privilegio (RBAC Estricto):** Todo endpoint debe tener una anotación explícita (`@PreAuthorize`). Un `ROLE_CLIENTE` no puede tocar rutas de admin (`/admin/**`). Un `ROLE_EMPLEADO` no puede modificar roles ni eliminar registros críticos. Si falta la anotación, el endpoint debe denegar el acceso por defecto.
 3. **Inmutabilidad del Historial:** Las ventas, pagos y movimientos de puntos NUNCA se eliminan físicamente de la base de datos. Se cancelan o reembolsan mediante cambio de estado (soft-delete). Queda prohibido el `DELETE` físico en entidades transaccionales (`Venta`, `Pago`, `MovimientoPuntos`).
 4. **Validación de Entradas y Archivos:** Todo DTO debe usar `@Valid` con restricciones (`@NotNull`, `@Size`, `@Email`). Prohibido SQL nativo concatenado (usar JPA). La subida de archivos (imágenes) debe validar estrictamente la extensión (solo `.jpg`, `.png`) y el tamaño máximo permitido antes de guardarse en `uploads`.
+
+## Test Database Isolation (Non-Negotiable)
+
+- All integration tests MUST run with Spring profile `test` and use H2 in-memory database (`jdbc:h2:mem:...`).
+- NEVER use `sintaxisdb_dev`, `sintaxisdb_docker`, or any external PostgreSQL in tests.
+- `@ActiveProfiles` on any `@SpringBootTest` MUST include `test` (and only `test`, unless the test explicitly overrides datasource URL to H2).
+- `maven-surefire-plugin` MUST set `spring.profiles.active=test` as default.
+- Any test that writes to a non-H2 database is a **blocker** and must be fixed before merge.

@@ -45,6 +45,11 @@ public class VentaExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    @ExceptionHandler(VentaNoEncontradaException.class)
+    public ResponseEntity<Map<String, Object>> handleVentaNoEncontradaException(VentaNoEncontradaException ex) {
+        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status, String message) {
         Map<String, Object> body = new HashMap<>();
         body.put("timestamp", LocalDateTime.now(ZONE_ID));

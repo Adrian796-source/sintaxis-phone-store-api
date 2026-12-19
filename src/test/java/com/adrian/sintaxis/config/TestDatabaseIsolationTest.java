@@ -35,4 +35,16 @@ class TestDatabaseIsolationTest {
             assertThat(url).doesNotContain("postgresql");
         }
     }
+
+    @Test
+    void testProfileMustDisableSqlScriptInitialization() {
+        assertThat(environment.getProperty("spring.sql.init.mode")).isEqualTo("never");
+    }
+
+    @Test
+    void globalDatabaseGuardMustBeRegisteredAndExecuted() {
+        assertThat(TestDatabaseGuardInitializer.executed)
+                .as("TestDatabaseGuardInitializer debe registrarse vía META-INF/spring.factories")
+                .isTrue();
+    }
 }

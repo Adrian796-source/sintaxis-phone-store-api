@@ -155,7 +155,7 @@ class SecurityConfigTest {
         mockMvc.perform(post("/api/celulares")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nombre\":\"Test Celular\",\"precio\":100.0,\"stock\":10,\"marca\":\"Test\",\"modelo\":\"Test\",\"almacenamientoGB\":128,\"ramGB\":8,\"procesador\":\"Test\",\"pantallaPulgadas\":6.0,\"bateriaMAh\":4000,\"sistemaOperativo\":\"Android\"}"))
-                .andExpect(status().isForbidden());  // ✅ 403 Forbidden, no 401 Unauthorized
+                .andExpect(status().isUnauthorized());  // Sin token: 401 Unauthorized
     }
 
     @Test
@@ -198,7 +198,7 @@ class SecurityConfigTest {
         mockMvc.perform(post("/api/ventas")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -288,13 +288,25 @@ public class VentaService implements IVentaService {
     }
 
     private Map<Long, Integer> consolidarCantidades(List<DetalleVentaRequestDTO> lineas) {
-        Map<Long, Integer> cantidades = new LinkedHashMap<>();
+        // Se acumula en long para evitar desbordes de int (p. ej. dos líneas con
+        // cantidades enormes del mismo producto). Un total negativo por overflow
+        // evadiría la condición stock >= cantidad y aumentaría el stock.
+        Map<Long, Long> acumuladas = new LinkedHashMap<>();
         for (DetalleVentaRequestDTO linea : lineas) {
             if (linea == null || linea.getIdProducto() == null) {
                 throw new ResourceNotFoundException("Producto no encontrado en el detalle de la venta");
             }
-            cantidades.merge(linea.getIdProducto(), linea.getCantidad(), Integer::sum);
+            if (linea.getCantidad() <= 0) {
+                throw new CantidadInvalidaException("La cantidad debe ser mayor a 0");
+            }
+            long total = acumuladas.getOrDefault(linea.getIdProducto(), 0L) + linea.getCantidad();
+            if (total > Integer.MAX_VALUE) {
+                throw new CantidadInvalidaException("La cantidad total por producto es demasiado grande");
+            }
+            acumuladas.put(linea.getIdProducto(), total);
         }
+        Map<Long, Integer> cantidades = new LinkedHashMap<>();
+        acumuladas.forEach((idProducto, cantidad) -> cantidades.put(idProducto, cantidad.intValue()));
         return cantidades;
     }
 
