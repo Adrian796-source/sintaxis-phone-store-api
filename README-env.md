@@ -61,7 +61,7 @@ Spring Boot **no lee archivos `.env` por sí solo**: hay que cargarlos en la Run
 
 ### 2.4 Comportamiento con Mercado Pago vacío
 
-Con `MP_ACCESS_TOKEN` / `MP_WEBHOOK_SECRET` vacíos **la app no se cae**: el checkout online queda deshabilitado (`/api/pagos/estado` → `configurado:false`) y los webhooks se rechazan por firma inválida. Para desarrollo local usá `MP_SIMULATION_ENABLED=true` (valor actual de `.env`) y el archivo `simulated-checkout.html`. **Nunca** habilites la simulación con perfil `prod`.
+Con `MP_ACCESS_TOKEN` / `MP_WEBHOOK_SECRET` vacíos **la app no se cae** (en `dev`/`docker`): el checkout online queda deshabilitado (`/api/pagos/estado` → `configurado:false`) y los webhooks se rechazan por firma inválida. Para desarrollo local usá `MP_SIMULATION_ENABLED=true` (valor actual de `.env`) y el archivo `simulated-checkout.html`. **Nunca** habilites la simulación con perfil `prod`. En producción (perfil `prod`) estos secretos son obligatorios: `ProductionSafetyValidator` aborta el arranque si faltan `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` o `MP_NOTIFICATION_URL`, o si `MP_SIMULATION_ENABLED=true`.
 
 ---
 

@@ -12,6 +12,13 @@
 #
 # Regla de oro: docker usa SIEMPRE el servicio `postgres`. Nunca "localhost"
 # (dentro del contenedor localhost es el propio contenedor, no el host).
+#
+# Mercado Pago (docker): las credenciales son OPCIONALES. Sin MP_ACCESS_TOKEN /
+# MP_WEBHOOK_SECRET la app arranca en modo fail-closed (checkout online
+# deshabilitado y webhooks rechazados por firma inválida). En producción
+# (perfil prod) esos secretos son OBLIGATORIOS: ProductionSafetyValidator
+# aborta el arranque si faltan MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET o
+# MP_NOTIFICATION_URL, o si MP_SIMULATION_ENABLED=true.
 
 # Host fijo del servicio interno de Docker.
 spring.datasource.url: 'jdbc:postgresql://postgres:5432/sintaxisdb_docker?sslmode=disable'

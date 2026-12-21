@@ -1,5 +1,14 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
+## Última Actualización: Hardening de Mercado Pago Sandbox (fail-fast de producción + test de integración del webhook)
+
+- [x] **Fail-fast de producción:** `ProductionSafetyValidator` (`@Profile("prod")`) ahora aborta el arranque si `MP_SIMULATION_ENABLED=true` **o** si faltan `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` o `MP_NOTIFICATION_URL` (antes solo bloqueaba la simulación). En `dev`/`docker`/`test` el bean no se registra, por lo que la app arranca sin credenciales conservando el fail-closed en runtime (el gateway lanza al faltar token y el webhook responde 401 al faltar secreto).
+- [x] **Test de integración del webhook (`MercadoPagoWebhookIntegrationTest`, H2 perfil `test`, sin red):** cablea `MercadoPagoWebhookController` + `MercadoPagoWebhookService` + `SdkMercadoPagoSignatureValidator` real (secreto de test vía `@DynamicPropertySource`, derivado de env con fallback) + H2, mockeando solo `MercadoPagoGateway`; calcula firmas HMAC-SHA256 reales en el test. 7 casos: `approved` → Pagada + puntos (200) una vez + stock reservado una vez; `pending` → Pendiente sin puntos; duplicado `(data.id, type)` → ignorado sin doble efecto; firma inválida/ausente → 401 sin efectos ni evento guardado; estado del body ignorado (se usa el estado devuelto por la API); duplicado concurrente → efecto único.
+- [x] **Test del validador (`ProductionSafetyValidatorTest`):** 6 casos — simulación en prod, falta de token/secreto/URL, prod completo OK, y gateo a `@Profile("prod")` (dev/docker/test no se ven afectados).
+- [x] **Docs:** `AGENTS.md`, `docs/constitution.md`, `application-{dev,docker}-example.yml`, `.env.example` y `README-env.md` documentan el fail-fast de prod, la regla sandbox (`TEST-...`) vs prod (`APP_USR-...`), "tests sin credenciales" y "cómo probar el webhook localmente", junto con la nota de seguridad (nunca loguear secretos / nunca confiar en el body / siempre consultar el estado server-side).
+- [x] **Sin tocar:** auth-restore, carrito localStorage, Idempotency-Key, lock de concurrencia de stock, aislamiento H2, encoding/JDK/env, ni el flujo webhook existente (fail-closed, dedup y máquina de estados intactos). Opción 1 del plan: sin endpoint dev-only ni cambios de controlador.
+- [x] **Verificación:** `./mvnw test` (perfil `test`, H2) → **613 tests, 0 failures, 0 errors, BUILD SUCCESS** (antes 598); `node --test src/test/js/*.test.js` → **77 pass**. Sin secretos committeados (solo placeholders y el fallback de test resuelto por `System.getenv().getOrDefault("MP_WEBHOOK_SECRET", ...)`).
+
 ## Última Actualización: Idempotencia de Checkout (anti doble-envío backend + frontend)
 
 - [x] **Causa raíz:** dos POST paralelos a `/api/ventas` del mismo CLIENTE con el mismo carrito creaban dos ventas y decrementaban stock dos veces. No había `Idempotency-Key` ni restricción única ni guarda de venta pendiente.
