@@ -195,6 +195,7 @@ class MercadoPagoWebhookIntegrationTest {
 
         refrescar();
         assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().getEstado()).isEqualTo("Pendiente");
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().isPuntosOtorgados()).isFalse();
         assertThat(clientePorEmail(email).getPuntosAcumulados()).isZero();
         assertThat(stockActual()).isEqualTo(8);
     }
@@ -282,7 +283,9 @@ class MercadoPagoWebhookIntegrationTest {
 
         refrescar();
         assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().getEstado()).isEqualTo("Pendiente");
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().isPuntosOtorgados()).isFalse();
         assertThat(clientePorEmail(email).getPuntosAcumulados()).isZero();
+        assertThat(stockActual()).isEqualTo(8);
         assertThat(eventosDe(String.valueOf(paymentId))).isZero();
     }
 
@@ -303,6 +306,9 @@ class MercadoPagoWebhookIntegrationTest {
 
         refrescar();
         assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().getEstado()).isEqualTo("Pendiente");
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().isPuntosOtorgados()).isFalse();
+        assertThat(clientePorEmail(email).getPuntosAcumulados()).isZero();
+        assertThat(stockActual()).isEqualTo(8);
         assertThat(eventosDe(String.valueOf(paymentId))).isZero();
     }
 
@@ -325,7 +331,10 @@ class MercadoPagoWebhookIntegrationTest {
 
         refrescar();
         assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().getEstado()).isEqualTo("Pagada");
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().isPuntosOtorgados()).isTrue();
         assertThat(clientePorEmail(email).getPuntosAcumulados()).isEqualTo(200);
+        assertThat(stockActual()).isEqualTo(8);
+        assertThat(eventosDe(String.valueOf(paymentId))).isEqualTo(1);
     }
 
     @Test
@@ -378,6 +387,7 @@ class MercadoPagoWebhookIntegrationTest {
         assertThat(clientePorEmail(email).getPuntosAcumulados()).isEqualTo(200);
         assertThat(stockActual()).isEqualTo(8);
         assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().getEstado()).isEqualTo("Pagada");
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().isPuntosOtorgados()).isTrue();
         assertThat(eventosDe(dataId)).isEqualTo(1);
     }
 
