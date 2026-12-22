@@ -46,6 +46,8 @@ import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -243,13 +245,23 @@ class MercadoPagoWebhookIntegrationTest {
                 """.formatted(paymentId);
 
         postWebhook(paymentId, "payment", "req-1", body).andExpect(status().isOk());
+
+        refrescar();
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().getEstado()).isEqualTo("Pagada");
+        assertThat(clientePorEmail(email).getPuntosAcumulados()).isEqualTo(200);
+        assertThat(stockActual()).isEqualTo(8);
+        assertThat(eventosDe(String.valueOf(paymentId), "payment")).isEqualTo(1);
+
         // Reintento exacto de Mercado Pago: se ignora sin volver a consultar ni aplicar.
         postWebhook(paymentId, "payment", "req-1", body).andExpect(status().isOk());
 
         refrescar();
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().getEstado()).isEqualTo("Pagada");
         assertThat(clientePorEmail(email).getPuntosAcumulados()).isEqualTo(200);
         assertThat(stockActual()).isEqualTo(8);
         assertThat(eventosDe(String.valueOf(paymentId))).isEqualTo(1);
+        assertThat(eventosDe(String.valueOf(paymentId), "payment")).isEqualTo(1);
+        verify(mercadoPagoGateway, times(1)).obtenerPago(paymentId);
     }
 
     @Test
@@ -458,6 +470,12 @@ class MercadoPagoWebhookIntegrationTest {
     private long eventosDe(String dataId) {
         return webhookEventRepository.findAll().stream()
                 .filter(e -> dataId.equals(e.getDataId()))
+                .count();
+    }
+
+    private long eventosDe(String dataId, String tipo) {
+        return webhookEventRepository.findAll().stream()
+                .filter(e -> dataId.equals(e.getDataId()) && tipo.equals(e.getTipo()))
                 .count();
     }
 }
