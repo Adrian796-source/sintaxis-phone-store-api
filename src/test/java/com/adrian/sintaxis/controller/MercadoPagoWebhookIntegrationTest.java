@@ -3,6 +3,7 @@ package com.adrian.sintaxis.controller;
 import com.adrian.sintaxis.model.Celular;
 import com.adrian.sintaxis.model.Cliente;
 import com.adrian.sintaxis.model.ConfiguracionPuntos;
+import com.adrian.sintaxis.model.Venta;
 import com.adrian.sintaxis.repository.CelularRepository;
 import com.adrian.sintaxis.repository.ClienteRepository;
 import com.adrian.sintaxis.repository.ConfiguracionPuntosRepository;
@@ -197,6 +198,37 @@ class MercadoPagoWebhookIntegrationTest {
     }
 
     @Test
+    void webhookAprobadoParaVentaEfectivoSeIgnoraSinCambiarEstadoPuntosStockNiCamposMp() throws Exception {
+        String email = emailUnico("efectivo");
+        String token = registrarCliente(email);
+        VentaCreada venta = crearVentaConMetodo(token, "EFECTIVO", 2);
+        long paymentId = PAYMENT_ID_BASE + venta.idVenta();
+
+        when(mercadoPagoGateway.obtenerPago(paymentId)).thenReturn(new MercadoPagoGateway.PaymentInfo(
+                paymentId, "approved", "accredited", "SINTAXIS-" + venta.idVenta(), venta.total()));
+
+        String body = """
+                {"type":"payment","data":{"id":"%d"}}
+                """.formatted(paymentId);
+
+        // Se confirma con 200 para que Mercado Pago no reintente; el evento queda
+        // deduplicado aunque el resultado no se aplique a la venta.
+        postWebhook(paymentId, "payment", "req-efectivo", body).andExpect(status().isOk());
+        postWebhook(paymentId, "payment", "req-efectivo", body).andExpect(status().isOk());
+
+        refrescar();
+        Venta persistida = ventaRepository.findById(venta.idVenta()).orElseThrow();
+        assertThat(persistida.getEstado()).isEqualTo("Pendiente");
+        assertThat(persistida.isPuntosOtorgados()).isFalse();
+        assertThat(persistida.getMpPaymentId()).isNull();
+        assertThat(persistida.getMpStatus()).isNull();
+        assertThat(persistida.getMpStatusDetail()).isNull();
+        assertThat(clientePorEmail(email).getPuntosAcumulados()).isZero();
+        assertThat(stockActual()).as("El stock reservado (10 - 2 = 8) de la venta EFECTIVO no cambia").isEqualTo(8);
+        assertThat(eventosDe(String.valueOf(paymentId))).isEqualTo(1);
+    }
+
+    @Test
     void webhookDuplicadoSeIgnoraSinDuplicarPuntosNiStockNiEventos() throws Exception {
         String email = emailUnico("duplicado");
         String token = registrarCliente(email);
@@ -357,13 +389,17 @@ class MercadoPagoWebhookIntegrationTest {
     }
 
     private VentaCreada crearVentaOnline(String token, int cantidad) throws Exception {
+        return crearVentaConMetodo(token, "MERCADO_PAGO_CREDITO", cantidad);
+    }
+
+    private VentaCreada crearVentaConMetodo(String token, String metodoPago, int cantidad) throws Exception {
         String payload = """
                 {
-                  "metodoPago": "MERCADO_PAGO_CREDITO",
+                  "metodoPago": "%s",
                   "estado": "Pendiente",
                   "detalles": [ { "idProducto": %d, "cantidad": %d } ]
                 }
-                """.formatted(idProducto, cantidad);
+                """.formatted(metodoPago, idProducto, cantidad);
 
         MvcResult result = mockMvc.perform(post("/api/ventas")
                         .header("Authorization", "Bearer " + token)

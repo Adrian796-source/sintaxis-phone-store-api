@@ -589,6 +589,17 @@ public class VentaService implements IVentaService {
         Venta venta = ventaRepository.findByIdForUpdate(idVenta)
                 .orElseThrow(() -> new ResourceNotFoundException(VENTA_NO_ENCONTRADA + idVenta));
 
+        // Defensa en profundidad: solo las ventas con checkout online de Mercado
+        // Pago pueden ser modificadas por un resultado de pago. Una venta
+        // EFECTIVO/TRANSFERENCIA se ignora sin tocar estado, stock, puntos ni
+        // campos MP (el webhook se confirma con 200 para evitar reintentos).
+        if (!esMetodoMercadoPagoOnline(venta.getMetodoPago())) {
+            log.warn("Resultado de pago de Mercado Pago ignorado para la venta {}: "
+                    + "metodoPago '{}' no corresponde a un checkout online",
+                    idVenta, venta.getMetodoPago());
+            return toDTO(venta);
+        }
+
         // Evita que un pago distinto modifique una venta ya vinculada.
         if (venta.getMpPaymentId() != null && !venta.getMpPaymentId().equals(paymentId)) {
             throw new EstadoInvalidoException(
