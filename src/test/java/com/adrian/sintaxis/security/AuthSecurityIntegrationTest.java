@@ -208,6 +208,80 @@ class AuthSecurityIntegrationTest {
     }
 
     @Test
+    void resetPassword_doesNotRevealWhetherEmailExists(CapturedOutput output) throws Exception {
+        String emailExistente = "enum.reset.existe@sintaxis.test";
+        crearUsuario(emailExistente, Rol.CLIENTE, true);
+        solicitarCodigo(emailExistente);
+
+        String errorInexistente = resetError("enum.reset.noexiste@sintaxis.test", "000000");
+        String errorIncorrecto = resetError(emailExistente, "000000");
+
+        assertThat(errorInexistente)
+                .as("El email inexistente y el código incorrecto deben devolver el mismo error")
+                .isEqualTo(errorIncorrecto)
+                .isEqualTo("Código de recuperación inválido o expirado");
+
+        // Cuatro intentos fallidos adicionales llevan al bloqueo por fuerza bruta;
+        // el mensaje debe seguir siendo idéntico (antes filtraba 'bloqueado').
+        String errorBloqueado = null;
+        for (int intento = 0; intento < 4; intento++) {
+            errorBloqueado = resetError(emailExistente, "000000");
+        }
+        assertThat(errorBloqueado)
+                .as("El bloqueo por intentos no debe revelar que la cuenta existe")
+                .isEqualTo("Código de recuperación inválido o expirado");
+    }
+
+    @Test
+    void cambiarPassword_rejectsWeakPasswords() throws Exception {
+        String email = "change.weak@sintaxis.test";
+        crearUsuario(email, Rol.CLIENTE, true);
+
+        String token = login(email, PASSWORD);
+
+        // Sin complejidad (8 caracteres todo en minúsculas): 400.
+        mockMvc.perform(patch("/api/auth/cambiar-password")
+                        .header(AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "passwordActual", PASSWORD,
+                                "passwordNueva", "abcdefgh"))))
+                .andExpect(status().isBadRequest());
+
+        // Menor a 8 caracteres: 400.
+        mockMvc.perform(patch("/api/auth/cambiar-password")
+                        .header(AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "passwordActual", PASSWORD,
+                                "passwordNueva", "Abc1"))))
+                .andExpect(status().isBadRequest());
+
+        // Contraseña válida: 204.
+        mockMvc.perform(patch("/api/auth/cambiar-password")
+                        .header(AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "passwordActual", PASSWORD,
+                                "passwordNueva", "NuevaClave123"))))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void resetPassword_rejectsWeakPassword(CapturedOutput output) throws Exception {
+        String email = "reset.weak@sintaxis.test";
+        crearUsuario(email, Rol.CLIENTE, true);
+
+        solicitarCodigo(email);
+        String codigo = extraerUltimoCodigo(output, email);
+
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resetJson(email, codigo, "abcdefgh")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void publicRegistration_ignoresEmpleadoRoleAndIssuedTokenHasNoAdminAccess() throws Exception {
         String email = "empleado.escalada@sintaxis.test";
 
@@ -358,6 +432,16 @@ class AuthSecurityIntegrationTest {
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginJson(email, password)))
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("error").asText();
+    }
+
+    private String resetError(String email, String token) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resetJson(email, token, "ClaveNueva123")))
                 .andExpect(status().isUnauthorized())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString())

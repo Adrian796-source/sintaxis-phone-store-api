@@ -50,6 +50,10 @@ public class AuthService {
     // Mensaje único para login: no distingue entre email inexistente y
     // contraseña incorrecta, evitando la enumeración de cuentas.
     private static final String CREDENCIALES_INVALIDAS = "Credenciales inválidas";
+    // Mensaje único para el restablecimiento de contraseña. Reutilizarlo en
+    // TODOS los fallos (email inexistente, sin código, expirado, bloqueado o
+    // incorrecto) impide enumerar qué cuentas existen observando las respuestas.
+    private static final String CODIGO_RECUPERACION_INVALIDO = "Código de recuperación inválido o expirado";
     // El registro público jamás debe leer dto.getRol(). Este es el único rol
     // permitido para un alta autoservicio.
     private static final Rol ROL_REGISTRO_PUBLICO = Rol.CLIENTE;
@@ -235,23 +239,23 @@ public class AuthService {
         String email = normalizarEmail(dto.getEmail());
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new TokenInvalidoException(
-                        "Código de recuperación inválido o expirado"));
+                        CODIGO_RECUPERACION_INVALIDO));
 
         LocalDateTime expiracion = usuario.getResetTokenExpiry();
         if (usuario.getResetToken() == null || expiracion == null) {
-            throw new TokenInvalidoException("Código de recuperación inválido o expirado");
+            throw new TokenInvalidoException(CODIGO_RECUPERACION_INVALIDO);
         }
 
         if (expiracion.isBefore(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")))) {
             limpiarCodigoRecuperacion(usuario);
             usuarioRepository.save(usuario);
-            throw new TokenInvalidoException("El código de recuperación ha expirado. Solicite uno nuevo.");
+            throw new TokenInvalidoException(CODIGO_RECUPERACION_INVALIDO);
         }
 
         if (usuario.getResetTokenAttempts() >= MAX_RESET_ATTEMPTS) {
             limpiarCodigoRecuperacion(usuario);
             usuarioRepository.save(usuario);
-            throw new TokenInvalidoException("El código fue bloqueado por demasiados intentos. Solicite uno nuevo.");
+            throw new TokenInvalidoException(CODIGO_RECUPERACION_INVALIDO);
         }
 
         String recibido = hashResetToken(dto.getToken());
@@ -266,11 +270,7 @@ public class AuthService {
                 limpiarCodigoRecuperacion(usuario);
             }
             usuarioRepository.save(usuario);
-            if (bloqueado) {
-                throw new TokenInvalidoException(
-                        "El código fue bloqueado por demasiados intentos. Solicite uno nuevo.");
-            }
-            throw new TokenInvalidoException("Código de recuperación inválido o expirado");
+            throw new TokenInvalidoException(CODIGO_RECUPERACION_INVALIDO);
         }
 
         usuario.setPassword(passwordEncoder.encode(dto.getPasswordNueva()));

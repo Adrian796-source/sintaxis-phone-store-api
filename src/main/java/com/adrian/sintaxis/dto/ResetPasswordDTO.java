@@ -1,5 +1,6 @@
 package com.adrian.sintaxis.dto;
 
+import com.adrian.sintaxis.validation.ValidPassword;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -22,7 +23,7 @@ public class ResetPasswordDTO {
     private String token;
 
     @NotBlank(message = "La nueva contraseña es obligatoria")
-    @Size(min = 6, message = "La nueva contraseña debe tener al menos 6 caracteres")
-    @Schema(description = "Nueva contraseña (mínimo 6 caracteres)", example = "nuevaClave123", requiredMode = Schema.RequiredMode.REQUIRED)
+    @ValidPassword
+    @Schema(description = "Nueva contraseña (mínimo 8 caracteres, con mayúsculas, minúsculas y números)", example = "nuevaClave123", requiredMode = Schema.RequiredMode.REQUIRED)
     private String passwordNueva;
 }
