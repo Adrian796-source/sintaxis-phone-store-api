@@ -24,10 +24,6 @@ springdoc.swagger-ui.enabled: false
 # la variable de entorno CORS_ALLOWED_ORIGINS (lista separada por comas).
 app.cors.allowed-origins: '${CORS_ALLOWED_ORIGINS:https://your-production-domain.com}'
 
-# ===== SEGURIDAD =====
-# El código OTP de recuperación nunca se escribe en logs en producción.
-app.security.reset-code-logging: false
-
 # Respetar X-Forwarded-* cuando hay un reverse proxy con TLS delante.
 server.forward-headers-strategy: framework
 

@@ -4390,7 +4390,7 @@ async function ejecutarSolicitudForgotPassword(event) {
         }
 
         if (successMsg) {
-            successMsg.textContent = '¡Código enviado! Revisá tu email. En desarrollo local, el código aparece en la consola del servidor.';
+            successMsg.textContent = '¡Código enviado! Revisá tu email e ingresá el código de recuperación para restablecer tu contraseña.';
             successMsg.style.display = 'block';
         }
 

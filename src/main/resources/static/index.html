@@ -367,7 +367,7 @@
             <!-- Paso 1: Solicitar Token -->
             <form id="forgotForm" data-submit-action="solicitud-forgot" style="display: flex; flex-direction: column; gap: 1rem;">
                 <p style="font-size: 0.825rem; color: var(--text-secondary); line-height: 1.4;">
-                    Ingresa tu correo electrónico registrado. Te enviaremos un código de verificación de 6 dígitos (visible en los logs del servidor para pruebas).
+                    Ingresa tu correo electrónico registrado. Te enviaremos un código de recuperación de 64 caracteres.
                 </p>
                 <div>
                     <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Email</label>
@@ -379,22 +379,22 @@
                     Enviar Código de Verificación
                 </button>
                 <div style="text-align: center; margin-top: 0.5rem; font-size: 0.85rem;">
-                    <a href="#" data-action="alternar-reset" style="color: var(--accent-cyan); text-decoration: none; font-size: 0.8rem;">¿Ya tienes tu código de 6 dígitos? Ingresar aquí</a>
+                    <a href="#" data-action="alternar-reset" style="color: var(--accent-cyan); text-decoration: none; font-size: 0.8rem;">¿Ya tienes tu código de recuperación? Ingresar aquí</a>
                 </div>
             </form>
 
             <!-- Paso 2: Restablecer Contraseña (Oculto inicialmente o accesible) -->
             <form id="resetForm" data-submit-action="reset-password" style="display: none; flex-direction: column; gap: 1rem;">
                 <p style="font-size: 0.825rem; color: var(--text-secondary); line-height: 1.4;">
-                    Ingresa el código OTP de 6 dígitos recibido y tu nueva contraseña (mínimo 8 caracteres, con mayúsculas, minúsculas y números).
+                    Ingresa el código de recuperación de 64 caracteres hexadecimales recibido y tu nueva contraseña (mínimo 8 caracteres, con mayúsculas, minúsculas y números).
                 </p>
                 <div>
                     <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Email de la Cuenta</label>
                     <input type="email" id="resetEmail" class="search-input" required autocomplete="email" placeholder="ejemplo@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%;">
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Código OTP (6 Dígitos)</label>
-                    <input type="text" id="resetTokenInput" class="search-input" required maxlength="6" autocomplete="one-time-code" inputmode="numeric" placeholder="123456" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%; font-family: 'JetBrains Mono', monospace; font-size: 1.25rem; text-align: center; letter-spacing: 0.3em;">
+                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Código de Recuperación (64 Caracteres)</label>
+                    <input type="text" id="resetTokenInput" class="search-input" required maxlength="64" autocomplete="one-time-code" placeholder="64 caracteres hexadecimales" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%; font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; text-align: center;">
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nueva Contraseña (mín 8 car., mayúscula, minúscula y número)</label>

@@ -50,6 +50,13 @@ public class AuthExceptionHandler {
         return buildResponse(HttpStatus.UNAUTHORIZED, ex.getMessage());
     }
 
+    @ExceptionHandler(ResetTokenInvalidoException.class)
+    public ResponseEntity<Map<String, Object>> handleResetTokenInvalidoException(ResetTokenInvalidoException ex) {
+        // 400 genérico para cualquier fallo del flujo de reset, sin distinguir
+        // entre email inexistente, token ausente, expirado, bloqueado o incorrecto.
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleResourceNotFoundException(ResourceNotFoundException ex) {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage());

@@ -71,7 +71,7 @@ class ValidPasswordValidatorTest {
     private ResetPasswordDTO reset(String passwordNueva) {
         ResetPasswordDTO dto = new ResetPasswordDTO();
         dto.setEmail("cliente@test.com");
-        dto.setToken("123456");
+        dto.setToken("ab".repeat(32));
         dto.setPasswordNueva(passwordNueva);
         return dto;
     }

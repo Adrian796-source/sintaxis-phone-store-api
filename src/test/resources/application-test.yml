@@ -36,10 +36,6 @@ jwt.blacklist.cleanup-interval: 3600000
 # ===== JACKSON =====
 spring.jackson.time-zone: UTC
 
-# ===== RECUPERACIÓN DE CONTRASEÑA (solo test) =====
-# Permite capturar el OTP desde el log con OutputCaptureExtension.
-app.security.reset-code-logging: true
-
 # ===== RATE LIMITING (solo test) =====
 # Límites altos para no interferir con el resto de la suite; los tests
 # específicos de rate limiting los sobreescriben con @TestPropertySource.
