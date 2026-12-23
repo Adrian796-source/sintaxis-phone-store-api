@@ -56,7 +56,6 @@ Spring Boot **no lee archivos `.env` por sí solo**: hay que cargarlos en la Run
 
 ### 2.3 Variables que **no** tienen efecto
 
-- `APP_RESET_CODE_LOGGING` en `.env` no se mapea a ninguna propiedad: la clave correcta es **`APP_SECURITY_RESET_CODE_LOGGING`** (`app.security.reset-code-logging`). En local quedará en su default `false`.
 - `JWT_TEST_SECRET` solo lo usa `TokenBlacklistServiceTest`, que además tiene fallback propio.
 
 ### 2.4 Comportamiento con Mercado Pago vacío

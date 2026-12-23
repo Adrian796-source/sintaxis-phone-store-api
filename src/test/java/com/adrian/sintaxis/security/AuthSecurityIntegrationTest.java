@@ -5,12 +5,9 @@ import com.adrian.sintaxis.model.Usuario;
 import com.adrian.sintaxis.repository.UsuarioRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -19,15 +16,20 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Base64;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -40,12 +42,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-@ExtendWith(OutputCaptureExtension.class)
 class AuthSecurityIntegrationTest {
 
     private static final String PASSWORD = System.getenv()
             .getOrDefault("E2E_TEST_PASSWORD", "test-only-password-123");
     private static final String AUTHORIZATION = "Authorization";
+
+    // Token de 64 caracteres hexadecimales válido (formato correcto) usado como
+    // valor "correcto" de prueba. Nunca se persiste en claro: el servicio guarda
+    // su hash SHA-256 en Base64.
+    private static final String TOKEN_CORRECTO = "ab".repeat(32);
+    // Token de 64 caracteres hexadecimales válido pero incorrecto.
+    private static final String TOKEN_INVALIDO = "00".repeat(32);
+    private static final String CODIGO_RECUPERACION_GENERICO = "Código de recuperación inválido o expirado";
 
     @Autowired
     private MockMvc mockMvc;
@@ -131,46 +140,45 @@ class AuthSecurityIntegrationTest {
     }
 
     @Test
-    void resetCode_isStoredHashedAndBlockedAfterFiveWrongAttempts(CapturedOutput output) throws Exception {
+    void resetCode_isStoredHashedAndBlockedAfterFiveWrongAttempts() throws Exception {
         String email = "reset.attempts@sintaxis.test";
         crearUsuario(email, Rol.CLIENTE, true);
 
-        solicitarCodigo(email);
-        String codigo = extraerUltimoCodigo(output, email);
+        asignarTokenReset(email, TOKEN_CORRECTO);
 
         Usuario usuario = usuarioRepository.findByEmail(email).orElseThrow();
         assertThat(usuario.getResetToken())
                 .isNotBlank()
                 .hasSize(44)
-                .isNotEqualTo(codigo);
+                .isNotEqualTo(TOKEN_CORRECTO)
+                .isEqualTo(hashToken(TOKEN_CORRECTO));
 
         for (int intento = 0; intento < 5; intento++) {
             mockMvc.perform(post("/api/auth/reset-password")
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(resetJson(email, "000000", "nuevaPassword123")))
-                    .andExpect(status().isUnauthorized());
+                            .content(resetJson(email, TOKEN_INVALIDO, "nuevaPassword123")))
+                    .andExpect(status().isBadRequest());
         }
 
         // El código correcto ya no sirve: el token fue invalidado por fuerza bruta.
         mockMvc.perform(post("/api/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(resetJson(email, codigo, "nuevaPassword123")))
-                .andExpect(status().isUnauthorized());
+                        .content(resetJson(email, TOKEN_CORRECTO, "nuevaPassword123")))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void resetWithValidCode_changesPasswordAndRevokesSessions(CapturedOutput output) throws Exception {
+    void resetWithValidCode_changesPasswordAndRevokesSessions() throws Exception {
         String email = "reset.success@sintaxis.test";
         crearUsuario(email, Rol.CLIENTE, true);
 
         String tokenViejo = login(email, PASSWORD);
 
-        solicitarCodigo(email);
-        String codigo = extraerUltimoCodigo(output, email);
+        asignarTokenReset(email, TOKEN_CORRECTO);
 
         mockMvc.perform(post("/api/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(resetJson(email, codigo, "nuevaPassword123")))
+                        .content(resetJson(email, TOKEN_CORRECTO, "nuevaPassword123")))
                 .andExpect(status().isNoContent());
 
         Usuario trasReset = usuarioRepository.findByEmail(email).orElse(null);
@@ -205,6 +213,138 @@ class AuthSecurityIntegrationTest {
                 .as("El email inexistente no debe producir un mensaje distinto")
                 .isEqualTo(wrongPasswordError)
                 .isEqualTo("Credenciales inválidas");
+    }
+
+    @Test
+    void resetPassword_doesNotRevealWhetherEmailExists() throws Exception {
+        String emailExistente = "enum.reset.existe@sintaxis.test";
+        crearUsuario(emailExistente, Rol.CLIENTE, true);
+        asignarTokenReset(emailExistente, TOKEN_CORRECTO);
+
+        String errorInexistente = resetError("enum.reset.noexiste@sintaxis.test", TOKEN_INVALIDO);
+        String errorIncorrecto = resetError(emailExistente, TOKEN_INVALIDO);
+
+        assertThat(errorInexistente)
+                .as("El email inexistente y el código incorrecto deben devolver el mismo error")
+                .isEqualTo(errorIncorrecto)
+                .isEqualTo(CODIGO_RECUPERACION_GENERICO);
+
+        // Cuatro intentos fallidos adicionales llevan al bloqueo por fuerza bruta;
+        // el mensaje debe seguir siendo idéntico (antes filtraba 'bloqueado').
+        String errorBloqueado = null;
+        for (int intento = 0; intento < 4; intento++) {
+            errorBloqueado = resetError(emailExistente, TOKEN_INVALIDO);
+        }
+        assertThat(errorBloqueado)
+                .as("El bloqueo por intentos no debe revelar que la cuenta existe")
+                .isEqualTo(CODIGO_RECUPERACION_GENERICO);
+    }
+
+    @Test
+    void forgotPassword_returns204UniformlyAndStoresTokenAsHash() throws Exception {
+        String emailExistente = "forgot.hash@sintaxis.test";
+        crearUsuario(emailExistente, Rol.CLIENTE, true);
+
+        // Respuesta idéntica (204 sin body) exista o no la cuenta.
+        mockMvc.perform(post("/api/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("email", emailExistente))))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        mockMvc.perform(post("/api/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("email", "no.existe@sintaxis.test"))))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        Usuario usuario = usuarioRepository.findByEmail(emailExistente).orElseThrow();
+        assertThat(usuario.getResetToken())
+                .as("El token debe persistirse como hash SHA-256 en Base64 (44 caracteres)")
+                .isNotBlank()
+                .hasSize(44)
+                .matches("^[A-Za-z0-9+/]{43}=$");
+        assertThat(usuario.getResetTokenAttempts()).isZero();
+    }
+
+    @Test
+    void resetPassword_expiredToken_returns400Generic() throws Exception {
+        String email = "reset.expired@sintaxis.test";
+        crearUsuario(email, Rol.CLIENTE, true);
+
+        Usuario usuario = usuarioRepository.findByEmail(email).orElseThrow();
+        usuario.setResetToken(hashToken(TOKEN_CORRECTO));
+        usuario.setResetTokenAttempts(0);
+        usuario.setResetTokenExpiry(
+                LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")).minusMinutes(1));
+        usuarioRepository.saveAndFlush(usuario);
+
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resetJson(email, TOKEN_CORRECTO, "nuevaPassword123")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(CODIGO_RECUPERACION_GENERICO));
+    }
+
+    @Test
+    void resetPassword_malformedToken_returns400Generic() throws Exception {
+        String email = "reset.format@sintaxis.test";
+        crearUsuario(email, Rol.CLIENTE, true);
+
+        // Longitud incorrecta (6 caracteres) → 400 de validación, sin filtrar si
+        // el email existe.
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resetJson(email, "123456", "nuevaPassword123")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void cambiarPassword_rejectsWeakPasswords() throws Exception {
+        String email = "change.weak@sintaxis.test";
+        crearUsuario(email, Rol.CLIENTE, true);
+
+        String token = login(email, PASSWORD);
+
+        // Sin complejidad (8 caracteres todo en minúsculas): 400.
+        mockMvc.perform(patch("/api/auth/cambiar-password")
+                        .header(AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "passwordActual", PASSWORD,
+                                "passwordNueva", "abcdefgh"))))
+                .andExpect(status().isBadRequest());
+
+        // Menor a 8 caracteres: 400.
+        mockMvc.perform(patch("/api/auth/cambiar-password")
+                        .header(AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "passwordActual", PASSWORD,
+                                "passwordNueva", "Abc1"))))
+                .andExpect(status().isBadRequest());
+
+        // Contraseña válida: 204.
+        mockMvc.perform(patch("/api/auth/cambiar-password")
+                        .header(AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "passwordActual", PASSWORD,
+                                "passwordNueva", "NuevaClave123"))))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void resetPassword_rejectsWeakPassword() throws Exception {
+        String email = "reset.weak@sintaxis.test";
+        crearUsuario(email, Rol.CLIENTE, true);
+
+        asignarTokenReset(email, TOKEN_CORRECTO);
+
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resetJson(email, TOKEN_CORRECTO, "abcdefgh")))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -364,6 +504,16 @@ class AuthSecurityIntegrationTest {
                 .get("error").asText();
     }
 
+    private String resetError(String email, String token) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(resetJson(email, token, "ClaveNueva123")))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("error").asText();
+    }
+
     private void crearUsuario(String email, Rol rol, boolean activo) {
         Usuario usuario = new Usuario();
         usuario.setNombre("Usuario Seguridad");
@@ -385,11 +535,28 @@ class AuthSecurityIntegrationTest {
                 .get("token").asText();
     }
 
-    private void solicitarCodigo(String email) throws Exception {
-        mockMvc.perform(post("/api/auth/forgot-password")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("email", email))))
-                .andExpect(status().isNoContent());
+    /**
+     * Replica el hash SHA-256 + Base64 que {@code AuthService} aplica al token de
+     * recuperación, para poder fijar en la BD un token conocido sin depender del
+     * log (que ya no escribe el token en claro).
+     */
+    private String hashToken(String raw) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(raw.getBytes(StandardCharsets.UTF_8));
+            return Base64.getEncoder().encodeToString(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 no disponible", e);
+        }
+    }
+
+    private void asignarTokenReset(String email, String rawToken) {
+        Usuario usuario = usuarioRepository.findByEmail(email).orElseThrow();
+        usuario.setResetToken(hashToken(rawToken));
+        usuario.setResetTokenAttempts(0);
+        usuario.setResetTokenExpiry(
+                LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")).plusMinutes(10));
+        usuarioRepository.saveAndFlush(usuario);
     }
 
     private String loginJson(String email, String password) throws Exception {
@@ -401,17 +568,5 @@ class AuthSecurityIntegrationTest {
                 "email", email,
                 "token", token,
                 "passwordNueva", passwordNueva));
-    }
-
-    private String extraerUltimoCodigo(CapturedOutput output, String email) {
-        Matcher matcher = Pattern.compile(
-                        Pattern.quote(email) + ": (\\d{6})")
-                .matcher(output.getOut());
-        String codigo = null;
-        while (matcher.find()) {
-            codigo = matcher.group(1);
-        }
-        assertThat(codigo).as("El OTP debe aparecer en el log de test").isNotNull();
-        return codigo;
     }
 }

@@ -1882,7 +1882,7 @@ async function abrirModalMiPerfil() {
                             </div>
                             <div>
                                 <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Nueva Contraseña *</label>
-                                <input type="password" id="passNueva" required minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" style="width: 100%; background: var(--surface); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.5rem; border-radius: var(--radius); font-size: 0.85rem;">
+                                <input type="password" id="passNueva" required minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres, con mayúscula, minúscula y número" style="width: 100%; background: var(--surface); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.5rem; border-radius: var(--radius); font-size: 0.85rem;">
                             </div>
                         </div>
                         <div id="passErrorMsg" style="color: var(--danger-rose); font-size: 0.8rem; display: none;"></div>
@@ -1900,6 +1900,11 @@ async function abrirModalMiPerfil() {
     }
 }
 
+function validarContrasenaSegura(password) {
+    if (!password || password.length < 8) return false;
+    return /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password);
+}
+
 async function ejecutarCambiarPassword(event) {
     event.preventDefault();
     const passwordActual = document.getElementById('passActual').value;
@@ -1909,8 +1914,8 @@ async function ejecutarCambiarPassword(event) {
 
     errorMsg.style.display = 'none';
 
-    if (passwordNueva.length < 6) {
-        errorMsg.textContent = 'La nueva contraseña debe tener al menos 6 caracteres.';
+    if (!validarContrasenaSegura(passwordNueva)) {
+        errorMsg.textContent = 'La nueva contraseña debe tener al menos 8 caracteres e incluir mayúsculas, minúsculas y números.';
         errorMsg.style.display = 'block';
         return;
     }
@@ -4385,7 +4390,7 @@ async function ejecutarSolicitudForgotPassword(event) {
         }
 
         if (successMsg) {
-            successMsg.textContent = '¡Código enviado! Revisá tu email. En desarrollo local, el código aparece en la consola del servidor.';
+            successMsg.textContent = '¡Código enviado! Revisá tu email e ingresá el código de recuperación para restablecer tu contraseña.';
             successMsg.style.display = 'block';
         }
 
@@ -4418,6 +4423,14 @@ async function ejecutarResetPassword(event) {
 
     if (errorMsg) errorMsg.style.display = 'none';
     if (successMsg) successMsg.style.display = 'none';
+
+    if (!validarContrasenaSegura(passwordNueva)) {
+        if (errorMsg) {
+            errorMsg.textContent = 'La nueva contraseña debe tener al menos 8 caracteres e incluir mayúsculas, minúsculas y números.';
+            errorMsg.style.display = 'block';
+        }
+        return;
+    }
 
     try {
         const res = await fetch('/api/auth/reset-password', {
