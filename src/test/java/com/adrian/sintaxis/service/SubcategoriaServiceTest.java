@@ -4,9 +4,8 @@ import org.springframework.test.context.ActiveProfiles;
 
 import com.adrian.sintaxis.dto.SubcategoriaDTO;
 import com.adrian.sintaxis.exception.ResourceNotFoundException;
+import com.adrian.sintaxis.exception.SubcategoriaEnUsoException;
 import com.adrian.sintaxis.exception.ValoresInvalidosException;
-import com.adrian.sintaxis.model.Accesorio;
-import com.adrian.sintaxis.model.Celular;
 import com.adrian.sintaxis.model.Subcategoria;
 import com.adrian.sintaxis.repository.AccesorioRepository;
 import com.adrian.sintaxis.repository.CelularRepository;
@@ -233,48 +232,39 @@ class SubcategoriaServiceTest {
     }
 
     @Test
-    void eliminar_desvinculaAccesoriosYEliminaLaSubcategoria() {
-        Accesorio fundaIphone = new Accesorio();
-        fundaIphone.setSubcategoria(fundas);
-        Accesorio fundaSamsung = new Accesorio();
-        fundaSamsung.setSubcategoria(fundas);
-
+    void eliminar_conAccesoriosAsociados_lanzaConflicto() {
         when(subcategoriaRepository.findById(1L)).thenReturn(Optional.of(fundas));
-        when(accesorioRepository.findBySubcategoriaIdSubcategoria(1L))
-                .thenReturn(Arrays.asList(fundaIphone, fundaSamsung));
+        when(accesorioRepository.countBySubcategoriaIdSubcategoria(1L)).thenReturn(2L);
+        when(celularRepository.countBySubcategoriaIdSubcategoria(1L)).thenReturn(0L);
 
-        subcategoriaService.eliminar(1L);
+        assertThatThrownBy(() -> subcategoriaService.eliminar(1L))
+                .isInstanceOf(SubcategoriaEnUsoException.class)
+                .hasMessageContaining("productos asociados");
 
-        assertThat(fundaIphone.getSubcategoria()).isNull();
-        assertThat(fundaSamsung.getSubcategoria()).isNull();
-        verify(accesorioRepository).saveAll(Arrays.asList(fundaIphone, fundaSamsung));
-        verify(subcategoriaRepository).delete(fundas);
+        verify(subcategoriaRepository, never()).delete(any());
     }
 
     @Test
-    void eliminar_desvinculaCelularesYEliminaLaSubcategoria() {
-        Celular samsung = new Celular();
-        samsung.setSubcategoria(fundas);
-
+    void eliminar_conCelularesAsociados_lanzaConflicto() {
         when(subcategoriaRepository.findById(1L)).thenReturn(Optional.of(fundas));
-        when(accesorioRepository.findBySubcategoriaIdSubcategoria(1L)).thenReturn(List.of());
-        when(celularRepository.findBySubcategoriaIdSubcategoria(1L)).thenReturn(List.of(samsung));
+        when(accesorioRepository.countBySubcategoriaIdSubcategoria(1L)).thenReturn(0L);
+        when(celularRepository.countBySubcategoriaIdSubcategoria(1L)).thenReturn(1L);
 
-        subcategoriaService.eliminar(1L);
+        assertThatThrownBy(() -> subcategoriaService.eliminar(1L))
+                .isInstanceOf(SubcategoriaEnUsoException.class)
+                .hasMessageContaining("productos asociados");
 
-        assertThat(samsung.getSubcategoria()).isNull();
-        verify(celularRepository).saveAll(List.of(samsung));
-        verify(subcategoriaRepository).delete(fundas);
+        verify(subcategoriaRepository, never()).delete(any());
     }
 
     @Test
-    void eliminar_sinAccesoriosAsociados_eliminaLaSubcategoria() {
+    void eliminar_sinProductosAsociados_eliminaLaSubcategoria() {
         when(subcategoriaRepository.findById(1L)).thenReturn(Optional.of(fundas));
-        when(accesorioRepository.findBySubcategoriaIdSubcategoria(1L)).thenReturn(List.of());
+        when(accesorioRepository.countBySubcategoriaIdSubcategoria(1L)).thenReturn(0L);
+        when(celularRepository.countBySubcategoriaIdSubcategoria(1L)).thenReturn(0L);
 
         subcategoriaService.eliminar(1L);
 
-        verify(accesorioRepository, never()).saveAll(any());
         verify(subcategoriaRepository).delete(fundas);
     }
 

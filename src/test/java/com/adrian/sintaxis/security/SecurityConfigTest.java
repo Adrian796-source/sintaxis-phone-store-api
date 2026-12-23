@@ -292,4 +292,32 @@ class SecurityConfigTest {
         mockMvc.perform(delete("/api/celulares/1"))
                 .andExpect(status().isForbidden());
     }
+
+    // ==================== HEADERS DE SEGURIDAD (nosniff) ====================
+
+    @Test
+    void shouldSendNosniffOnUnauthorizedResponse() throws Exception {
+        mockMvc.perform(post("/api/celulares")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+    }
+
+    @Test
+    @WithMockUser(roles = "CLIENTE")
+    void shouldSendNosniffOnForbiddenResponse() throws Exception {
+        mockMvc.perform(get("/api/clientes"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+    }
+
+    @Test
+    void shouldSendNosniffOnNoContentResponse() throws Exception {
+        mockMvc.perform(post("/api/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"nosniff-204@test.com\"}"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+    }
 }

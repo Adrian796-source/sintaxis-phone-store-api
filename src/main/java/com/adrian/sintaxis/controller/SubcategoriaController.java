@@ -49,7 +49,7 @@ public class SubcategoriaController {
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'EMPLEADO')")
     @Operation(summary = "Eliminar subcategoría (ADMIN o EMPLEADO)",
-            description = "Elimina la subcategoría y desvincula los celulares y accesorios asociados (quedan sin subcategoría, sin perderse del inventario).",
+            description = "Elimina la subcategoría solo si no tiene productos asociados. Si tiene celulares o accesorios vinculados responde 409 Conflict; el admin debe reasignar o eliminar esos productos primero.",
             security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         subcategoriaService.eliminar(id);

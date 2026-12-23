@@ -4132,7 +4132,7 @@ function eliminarSubcategoriaAdmin(id) {
             const detalle = [];
             if (cantidadCelulares > 0) detalle.push(`${cantidadCelulares} celular(es)`);
             if (cantidadAccesorios > 0) detalle.push(`${cantidadAccesorios} accesorio(s)`);
-            warning.textContent = `⚠️ ${detalle.join(' y ')} asociado(s) quedarán sin subcategoría asignada. No se eliminarán del inventario ni del historial de ventas.`;
+            warning.textContent = `⚠️ No se puede eliminar: tiene ${detalle.join(' y ')} asociado(s). Reasigne o elimine esos productos primero.`;
             warning.style.display = 'block';
         } else {
             warning.style.display = 'none';
@@ -4141,6 +4141,16 @@ function eliminarSubcategoriaAdmin(id) {
     }
 
     toggleEliminarSubcategoriaModal(true);
+
+    // Bloquea la acción destructiva si todavía hay productos asociados:
+    // el backend responde 409 Conflict y el intento resultaría fallido.
+    if (cantidad > 0) {
+        const confirmBtn = document.getElementById('subcatDeleteConfirmBtn');
+        if (confirmBtn) {
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Reasignar productos primero';
+        }
+    }
 }
 
 async function confirmarEliminacionSubcategoria() {

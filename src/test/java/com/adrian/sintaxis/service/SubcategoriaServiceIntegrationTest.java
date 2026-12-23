@@ -2,6 +2,7 @@ package com.adrian.sintaxis.service;
 
 import org.springframework.test.context.ActiveProfiles;
 
+import com.adrian.sintaxis.exception.SubcategoriaEnUsoException;
 import com.adrian.sintaxis.model.Accesorio;
 import com.adrian.sintaxis.model.Celular;
 import com.adrian.sintaxis.model.Subcategoria;
@@ -16,11 +17,13 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Prueba de integración real (H2) del flujo de eliminación de subcategorías:
- * verifica que los accesorios asociados se desvinculan y que la subcategoría
- * se elimina sin romper restricciones de clave foránea.
+ * verifica que una subcategoría con productos asociados no puede eliminarse
+ * (se rechaza con conflicto, sin romper la clave foránea) y que una sin
+ * productos se elimina correctamente.
  */
 @DataJpaTest
 @ActiveProfiles("test")
@@ -43,7 +46,7 @@ class SubcategoriaServiceIntegrationTest {
     }
 
     @Test
-    void eliminar_conAccesoriosAsociados_desvinculaAccesoriosYBorraSubcategoria() {
+    void eliminar_conAccesoriosAsociados_lanzaConflictoYSinBorrar() {
         Subcategoria subcategoria = new Subcategoria();
         subcategoria.setNombre("Templados");
         subcategoriaRepository.save(subcategoria);
@@ -63,17 +66,19 @@ class SubcategoriaServiceIntegrationTest {
 
         accesorioRepository.flush();
 
-        subcategoriaService.eliminar(subcategoria.getIdSubcategoria());
+        assertThatThrownBy(() -> subcategoriaService.eliminar(subcategoria.getIdSubcategoria()))
+                .isInstanceOf(SubcategoriaEnUsoException.class)
+                .hasMessageContaining("productos asociados");
 
-        assertThat(subcategoriaRepository.findById(subcategoria.getIdSubcategoria())).isEmpty();
-
+        // La subcategoría y su producto siguen intactos (sin desvinculación ni borrado).
+        assertThat(subcategoriaRepository.findById(subcategoria.getIdSubcategoria())).isPresent();
         Accesorio recargado = accesorioRepository.findById(accesorio.getIdProducto()).orElseThrow();
-        assertThat(recargado.getSubcategoria()).isNull();
-        assertThat(recargado.getNombre()).isEqualTo("Templado Vidrio 9H");
+        assertThat(recargado.getSubcategoria()).isNotNull();
+        assertThat(recargado.getSubcategoria().getIdSubcategoria()).isEqualTo(subcategoria.getIdSubcategoria());
     }
 
     @Test
-    void eliminar_conCelularesAsociados_desvinculaCelularesYBorraSubcategoria() {
+    void eliminar_conCelularesAsociados_lanzaConflictoYSinBorrar() {
         Subcategoria subcategoria = new Subcategoria();
         subcategoria.setNombre("Motorola");
         subcategoria.setTipo(Subcategoria.TIPO_CELULAR);
@@ -94,12 +99,25 @@ class SubcategoriaServiceIntegrationTest {
 
         celularRepository.flush();
 
+        assertThatThrownBy(() -> subcategoriaService.eliminar(subcategoria.getIdSubcategoria()))
+                .isInstanceOf(SubcategoriaEnUsoException.class)
+                .hasMessageContaining("productos asociados");
+
+        assertThat(subcategoriaRepository.findById(subcategoria.getIdSubcategoria())).isPresent();
+        Celular recargado = celularRepository.findById(celular.getIdProducto()).orElseThrow();
+        assertThat(recargado.getSubcategoria()).isNotNull();
+    }
+
+    @Test
+    void eliminar_sinProductosAsociados_borraLaSubcategoria() {
+        Subcategoria subcategoria = new Subcategoria();
+        subcategoria.setNombre("Auriculares");
+        subcategoriaRepository.save(subcategoria);
+
+        subcategoriaRepository.flush();
+
         subcategoriaService.eliminar(subcategoria.getIdSubcategoria());
 
         assertThat(subcategoriaRepository.findById(subcategoria.getIdSubcategoria())).isEmpty();
-
-        Celular recargado = celularRepository.findById(celular.getIdProducto()).orElseThrow();
-        assertThat(recargado.getSubcategoria()).isNull();
-        assertThat(recargado.getNombre()).isEqualTo("Motorola Edge 50 Pro");
     }
 }

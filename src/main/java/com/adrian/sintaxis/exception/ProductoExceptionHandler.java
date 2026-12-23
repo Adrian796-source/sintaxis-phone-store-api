@@ -60,6 +60,11 @@ public class ProductoExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
+    @ExceptionHandler(SubcategoriaEnUsoException.class)
+    public ResponseEntity<Map<String, Object>> handleSubcategoriaEnUsoException(SubcategoriaEnUsoException ex) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status, String message) {
         Map<String, Object> body = new HashMap<>();
         body.put("timestamp", LocalDateTime.now(ZONE_ID));

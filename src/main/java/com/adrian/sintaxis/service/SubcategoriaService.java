@@ -2,9 +2,8 @@ package com.adrian.sintaxis.service;
 
 import com.adrian.sintaxis.dto.SubcategoriaDTO;
 import com.adrian.sintaxis.exception.ResourceNotFoundException;
+import com.adrian.sintaxis.exception.SubcategoriaEnUsoException;
 import com.adrian.sintaxis.exception.ValoresInvalidosException;
-import com.adrian.sintaxis.model.Accesorio;
-import com.adrian.sintaxis.model.Celular;
 import com.adrian.sintaxis.model.Subcategoria;
 import com.adrian.sintaxis.repository.AccesorioRepository;
 import com.adrian.sintaxis.repository.CelularRepository;
@@ -97,27 +96,22 @@ public class SubcategoriaService {
     }
 
     /**
-     * Elimina una subcategoría desvinculando previamente a todos los productos
-     * asociados (accesorios y celulares). De esta forma no se rompe la
-     * integridad referencial ni se pierde el inventario: los productos
-     * permanecen disponibles y quedan con subcategoría nula (N/A).
+     * Elimina una subcategoría solo si no tiene productos asociados.
+     * Si existen celulares o accesorios vinculados, se rechaza la operación
+     * con 409 Conflict para que el admin reasigne o elimine esos productos
+     * primero, evitando el 500 por violación de clave foránea y la pérdida
+     * silenciosa de la clasificación del inventario.
      */
     @Transactional
     public void eliminar(Long id) {
         Subcategoria sub = buscarPorId(id);
 
-        // Desvinculamos los accesorios asociados para preservar el inventario y la integridad referencial.
-        List<Accesorio> accesorios = accesorioRepository.findBySubcategoriaIdSubcategoria(id);
-        if (!accesorios.isEmpty()) {
-            accesorios.forEach(accesorio -> accesorio.setSubcategoria(null));
-            accesorioRepository.saveAll(accesorios);
-        }
+        long totalProductos = accesorioRepository.countBySubcategoriaIdSubcategoria(id)
+                + celularRepository.countBySubcategoriaIdSubcategoria(id);
 
-        // Desvinculamos también los celulares asociados (subcategorías de marca).
-        List<Celular> celulares = celularRepository.findBySubcategoriaIdSubcategoria(id);
-        if (!celulares.isEmpty()) {
-            celulares.forEach(celular -> celular.setSubcategoria(null));
-            celularRepository.saveAll(celulares);
+        if (totalProductos > 0) {
+            throw new SubcategoriaEnUsoException(
+                    "No se puede eliminar la subcategoría porque tiene productos asociados.");
         }
 
         subcategoriaRepository.delete(sub);
