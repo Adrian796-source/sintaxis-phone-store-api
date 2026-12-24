@@ -62,6 +62,16 @@ public class VentaService implements IVentaService {
     // Pagada a Entregada).
     private static final Set<String> ESTADOS_QUE_OTORGAN_PUNTOS = Set.of(
             ESTADO_PAGADA, "Entregada");
+    private static final Set<String> METODOS_PAGO_VALIDOS = Set.of(
+            "EFECTIVO",
+            "TARJETA",
+            "TARJETA_CREDITO",
+            "TARJETA_DEBITO",
+            "TRANSFERENCIA",
+            "MERCADO_PAGO_CREDITO",
+            "MERCADO_PAGO_DEBITO",
+            "MERCADO_PAGO_TRANSFERENCIA",
+            "MERCADO_PAGO_QR");
     private static final double DESCUENTO_VIP = 0.10;
 
     private final VentaRepository ventaRepository;
@@ -241,20 +251,15 @@ public class VentaService implements IVentaService {
                     "La compra en la tienda requiere iniciar sesión con una cuenta de cliente");
         }
 
+        if (dto.getDescuento() != null && !Double.isFinite(dto.getDescuento())) {
+            throw new ValoresInvalidosException("El descuento debe ser un número válido");
+        }
+
         Venta venta = new Venta();
         venta.setCliente(cliente);
         String estadoInicial = esCliente ? ESTADO_PENDIENTE : dto.getEstado();
         venta.setEstado(estadoInicial);
-        String metodoPago = dto.getMetodoPago() != null
-                ? dto.getMetodoPago().trim().toUpperCase(Locale.ROOT)
-                : "EFECTIVO";
-        // Cualquier alias de QR (QR, PAGO_QR, BILLETERA_QR, etc.) se persiste
-        // bajo el identificador canónico para que aparezca correctamente tanto
-        // en el panel de Ventas como en el historial del cliente.
-        if (metodoPago.contains("QR")) {
-            metodoPago = "MERCADO_PAGO_QR";
-        }
-        venta.setMetodoPago(metodoPago);
+        venta.setMetodoPago(normalizarMetodoPago(dto.getMetodoPago()));
         venta.setFecha(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
         venta.setActivo(true);
 
@@ -356,6 +361,27 @@ public class VentaService implements IVentaService {
         return toDTO(ventaGuardada);
     }
 
+    /**
+     * Valida y normaliza el método de pago en la capa de servicio (zero-trust:
+     * no se confía en la lista del frontend ni en la documentación Swagger).
+     */
+    private String normalizarMetodoPago(String metodoPago) {
+        String metodo = metodoPago != null
+                ? metodoPago.trim().toUpperCase(Locale.ROOT)
+                : "EFECTIVO";
+        // Cualquier alias de QR (QR, PAGO_QR, BILLETERA_QR, etc.) se persiste
+        // bajo el identificador canónico para que aparezca correctamente tanto
+        // en el panel de Ventas como en el historial del cliente.
+        if (metodo.contains("QR")) {
+            return "MERCADO_PAGO_QR";
+        }
+        if (!METODOS_PAGO_VALIDOS.contains(metodo)) {
+            throw new ValoresInvalidosException(
+                    "Método de pago inválido. Valores permitidos: " + METODOS_PAGO_VALIDOS);
+        }
+        return metodo;
+    }
+
     private Map<Long, Integer> consolidarCantidades(List<DetalleVentaRequestDTO> lineas) {
         // Se acumula en long para evitar desbordes de int (p. ej. dos líneas con
         // cantidades enormes del mismo producto). Un total negativo por overflow
@@ -428,8 +454,11 @@ public class VentaService implements IVentaService {
                     "Solo se pueden modificar ventas Pendientes. Estado actual: " + existente.getEstado());
         }
 
-        existente.setMetodoPago(dto.getMetodoPago());
+        existente.setMetodoPago(normalizarMetodoPago(dto.getMetodoPago()));
         double descuento = dto.getDescuento() != null ? dto.getDescuento() : 0.0;
+        if (!Double.isFinite(descuento)) {
+            throw new ValoresInvalidosException("El descuento debe ser un número válido");
+        }
         double subtotal = existente.getSubtotal() != null ? existente.getSubtotal() : 0.0;
         // El descuento de backoffice se acota para no generar totales negativos.
         descuento = Math.max(0.0, Math.min(descuento, subtotal));

@@ -274,6 +274,17 @@ class AccesorioServiceTest {
         verify(accesorioRepository, never()).save(any(Accesorio.class));
     }
 
+    @Test
+    void guardar_ShouldThrowException_WhenStockMinimoIsNegative() {
+        accesorioRequestDTO.setStockMinimo(-1);
+
+        assertThatThrownBy(() -> accesorioService.guardar(accesorioRequestDTO))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("El stock mínimo no puede ser negativo");
+
+        verify(accesorioRepository, never()).save(any(Accesorio.class));
+    }
+
     // ==================== TESTS ELIMINAR ====================
 
     @Test

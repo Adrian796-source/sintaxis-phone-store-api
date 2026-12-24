@@ -426,6 +426,21 @@ class VentaServiceTest {
     }
 
     @Test
+    void guardar_ShouldRejectUnknownPaymentMethodBeforeTouchingStock() {
+        autenticarComoStaff("ROLE_EMPLEADO");
+        ventaRequestDTO.setEstado("Pendiente");
+        ventaRequestDTO.setMetodoPago("BITCOIN");
+        when(clienteRepository.findById(1L)).thenReturn(Optional.of(cliente));
+
+        assertThatThrownBy(() -> ventaService.guardar(ventaRequestDTO))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("Método de pago inválido");
+
+        verify(productoRepository, never()).reducirStockAtomico(anyLong(), anyInt());
+        verify(ventaRepository, never()).save(any(Venta.class));
+    }
+
+    @Test
     void guardar_ShouldPersistQrPayment_WhenRoleCliente() {
         autenticarComoCliente("juan@test.com");
         ventaRequestDTO.setEstado("Pagada");

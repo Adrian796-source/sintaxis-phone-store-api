@@ -887,6 +887,16 @@ class ClienteServiceTest {
     }
 
     @Test
+    void restarPuntos_ShouldRejectNonPositivePoints() {
+        assertThatThrownBy(() -> clienteService.restarPuntos(1L, -10))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("Los puntos deben ser un valor positivo");
+
+        verify(clienteRepository, never()).findById(anyLong());
+        verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
     void actualizarConfiguracion_ShouldCreateNewConfig_WhenNotExists() {
         ConfiguracionPuntosDTO updateDTO = new ConfiguracionPuntosDTO();
         updateDTO.setPuntosParaVip(150);

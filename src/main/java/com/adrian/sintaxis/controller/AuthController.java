@@ -55,10 +55,19 @@ public class AuthController {
         return ResponseEntity.ok(authService.obtenerUsuarioPorId(id));
     }
 
-    @Operation(summary = "Actualizar usuario", description = "Actualiza los datos de un usuario existente (nombre, email, rol, estado, contraseña opcional). Requiere rol ADMIN.")
+    @Operation(summary = "Actualizar usuario", description = "Actualiza los datos de un usuario existente (nombre, email, rol, estado, contraseña opcional). "
+            + "Permitido a ADMIN/EMPLEADO o al propio usuario; solo ADMIN puede cambiar rol o estado activo.")
     @PutMapping("/usuarios/{id}")
-    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
     public ResponseEntity<UsuarioResponseDTO> actualizarUsuario(@PathVariable Long id, @Valid @RequestBody UsuarioUpdateDTO dto) {
+        return ResponseEntity.ok(authService.actualizarUsuario(id, dto));
+    }
+
+    @Operation(summary = "Actualizar usuario (parcial)", description = "Alias PATCH de la actualización de usuario. "
+            + "Permitido a ADMIN/EMPLEADO o al propio usuario; solo ADMIN puede cambiar rol o estado activo.")
+    @PatchMapping("/usuarios/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    public ResponseEntity<UsuarioResponseDTO> actualizarUsuarioParcial(@PathVariable Long id, @Valid @RequestBody UsuarioUpdateDTO dto) {
         return ResponseEntity.ok(authService.actualizarUsuario(id, dto));
     }
 

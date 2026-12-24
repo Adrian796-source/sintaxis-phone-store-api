@@ -147,13 +147,23 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/webhooks/mercadopago").permitAll()
                         .requestMatchers("/api/auth/perfil", "/api/auth/cambiar-password").authenticated()
                         // Gestión de usuarios y asociación de clientes: solo ADMIN.
-                        .requestMatchers("/api/auth/usuarios", "/api/auth/usuarios/**",
-                                "/api/auth/clientes-sin-usuario").hasAuthority(ROLE_ADMIN)
+                        // La actualización de un usuario (/api/auth/usuarios/{id}) admite
+                        // ADMIN/EMPLEADO o al propio usuario; la propiedad y los cambios de
+                        // rol/estado se validan además en la capa de servicio.
+                        .requestMatchers("/api/auth/usuarios", "/api/auth/clientes-sin-usuario")
+                                .hasAuthority(ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.PUT, "/api/auth/usuarios/*").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/api/auth/usuarios/*").authenticated()
+                        .requestMatchers("/api/auth/usuarios/**").hasAuthority(ROLE_ADMIN)
 
                         // Pagos online: el cliente inicia su propio checkout; el backoffice también puede asistir.
                         .requestMatchers("/api/pagos/**").hasAnyAuthority(ROLE_CLIENTE, ROLE_ADMIN, ROLE_EMPLEADO)
 
-                        // Productos - GET público, modificaciones solo ADMIN y EMPLEADO
+                        // Productos - GET público, modificaciones solo ADMIN y EMPLEADO.
+                        // El reporte interno de stock bajo solo es para backoffice.
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/celulares/stock-bajo", "/api/accesorios/stock-bajo")
+                                .hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.GET, CELULARES_PATH).permitAll()
                         .requestMatchers(HttpMethod.GET, ACCESORIOS_PATH).permitAll()
 

@@ -81,12 +81,21 @@ public class AccesorioService implements IAccesorioService {
         return accesorio;
     }
 
-    @Override
-    public AccesorioResponseDTO guardar(AccesorioRequestDTO dto, MultipartFile imagen) {
-        if (dto.getPrecio() == null || dto.getPrecio() <= 0) {
+    private void validarDatos(AccesorioRequestDTO dto) {
+        if (dto.getPrecio() == null || !Double.isFinite(dto.getPrecio()) || dto.getPrecio() <= 0) {
             throw new PrecioInvalidoException("El precio debe ser mayor a 0");
         }
+        if (dto.getStock() < 0) {
+            throw new ValoresInvalidosException("El stock no puede ser negativo");
+        }
+        if (dto.getStockMinimo() < 0) {
+            throw new ValoresInvalidosException("El stock mínimo no puede ser negativo");
+        }
+    }
 
+    @Override
+    public AccesorioResponseDTO guardar(AccesorioRequestDTO dto, MultipartFile imagen) {
+        validarDatos(dto);
 
         Accesorio accesorio = toEntity(dto);
         accesorio.setFechaAlta(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
@@ -137,9 +146,7 @@ public class AccesorioService implements IAccesorioService {
         Accesorio existente = accesorioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(ACCESORIO_NO_ENCONTRADO + id));
 
-        if (dto.getPrecio() == null || dto.getPrecio() <= 0) {
-            throw new PrecioInvalidoException("El precio debe ser mayor a 0");
-        }
+        validarDatos(dto);
 
         existente.setNombre(dto.getNombre());
         existente.setDescripcion(dto.getDescripcion());
@@ -211,7 +218,11 @@ public class AccesorioService implements IAccesorioService {
         if (cantidad <= 0) throw new CantidadInvalidaException("La cantidad debe ser mayor a 0");
         Accesorio accesorio = accesorioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(ACCESORIO_NO_ENCONTRADO + id));
-        accesorio.setStock(accesorio.getStock() + cantidad);
+        long nuevoStock = (long) accesorio.getStock() + cantidad;
+        if (nuevoStock > Integer.MAX_VALUE) {
+            throw new CantidadInvalidaException("La cantidad supera el stock máximo permitido");
+        }
+        accesorio.setStock((int) nuevoStock);
         return toDTO(accesorioRepository.save(accesorio));
     }
 

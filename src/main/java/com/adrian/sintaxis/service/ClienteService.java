@@ -14,6 +14,9 @@ import com.adrian.sintaxis.repository.VentaRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import com.adrian.sintaxis.exception.*;
@@ -79,6 +82,12 @@ public class ClienteService implements IClienteService {
     }
 
     public ConfiguracionPuntosDTO actualizarConfiguracion(ConfiguracionPuntosDTO dto) {
+        if (dto.getPuntosParaVip() <= 0) {
+            throw new ValoresInvalidosException("Los puntos para VIP deben ser mayor a 0");
+        }
+        if (!Double.isFinite(dto.getPesosPorPunto()) || dto.getPesosPorPunto() <= 0) {
+            throw new ValoresInvalidosException("Los pesos por punto deben ser mayor a 0");
+        }
         ConfiguracionPuntos config = getConfig();
         config.setPuntosParaVip(dto.getPuntosParaVip());
         config.setPesosPorPunto(dto.getPesosPorPunto());
@@ -260,6 +269,8 @@ public class ClienteService implements IClienteService {
     @Override
     @Transactional
     public ClienteResponseDTO actualizar(Long id, ClienteRequestDTO dto) {
+        validarOwnershipCliente(id);
+
         Cliente existente = clienteRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(CLIENTE_NO_ENCONTRADO + id));
 
@@ -369,8 +380,42 @@ public class ClienteService implements IClienteService {
         return toDTO(clienteRepository.save(cliente));
     }
 
+    /**
+     * Defensa en profundidad de propiedad para la ficha comercial: un usuario
+     * no staff solo puede modificar el cliente vinculado a su propia cuenta.
+     */
+    private void validarOwnershipCliente(Long idCliente) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+            return;
+        }
+        boolean esStaff = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())
+                        || "ROLE_EMPLEADO".equals(a.getAuthority()));
+        if (esStaff) {
+            return;
+        }
+
+        Long propioId = clienteRepository.findFirstByEmail(auth.getName())
+                .map(Cliente::getIdCliente)
+                .orElse(null);
+        if (propioId == null) {
+            propioId = usuarioRepository.findByEmail(auth.getName())
+                    .map(Usuario::getCliente)
+                    .filter(c -> c != null)
+                    .map(Cliente::getIdCliente)
+                    .orElse(null);
+        }
+        if (propioId == null || !propioId.equals(idCliente)) {
+            throw new AccessDeniedException("No podés modificar los datos de otro cliente");
+        }
+    }
+
     @Override
     public ClienteResponseDTO restarPuntos(Long id, int puntos) {
+        if (puntos <= 0) {
+            throw new PuntosInvalidosException("Los puntos deben ser un valor positivo");
+        }
         Cliente cliente = clienteRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(CLIENTE_NO_ENCONTRADO + id));
 

@@ -255,6 +255,18 @@ class CelularServiceTest {
         verify(celularRepository, never()).save(any(Celular.class));
     }
 
+    @Test
+    void actualizar_ShouldThrowException_WhenStockIsNegative() {
+        when(celularRepository.findById(1L)).thenReturn(Optional.of(celular));
+        celularRequestDTO.setStock(-1);
+
+        assertThatThrownBy(() -> celularService.actualizar(1L, celularRequestDTO))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("El stock no puede ser negativo");
+
+        verify(celularRepository, never()).save(any(Celular.class));
+    }
+
     // ==================== TESTS ELIMINAR ====================
 
     @Test

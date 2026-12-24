@@ -92,19 +92,34 @@ public class CelularService implements ICelularService {
         return celular;
     }
 
-    // ✅ MÉTODO 1: Guardar CON imagen
-    @Override
-    public CelularResponseDTO guardar(CelularRequestDTO dto, MultipartFile imagen) {
-        // Validaciones
-        if (dto.getPrecio() == null || dto.getPrecio() <= 0) {
+    private void validarDatos(CelularRequestDTO dto) {
+        if (dto.getPrecio() == null || !Double.isFinite(dto.getPrecio()) || dto.getPrecio() <= 0) {
             throw new PrecioInvalidoException("El precio debe ser mayor a 0");
+        }
+        if (dto.getStock() < 0) {
+            throw new ValoresInvalidosException("El stock no puede ser negativo");
+        }
+        if (dto.getStockMinimo() < 0) {
+            throw new ValoresInvalidosException("El stock mínimo no puede ser negativo");
         }
         if (dto.getAlmacenamientoGB() <= 0) {
             throw new ValoresInvalidosException("El almacenamiento debe ser mayor a 0");
         }
+        if (dto.getRamGB() <= 0) {
+            throw new ValoresInvalidosException("La RAM debe ser mayor a 0");
+        }
+        if (!Double.isFinite(dto.getPantallaPulgadas()) || dto.getPantallaPulgadas() <= 0) {
+            throw new ValoresInvalidosException("El tamaño de pantalla debe ser mayor a 0");
+        }
         if (dto.getBateriaMAh() <= 0) {
             throw new ValoresInvalidosException("La batería debe ser mayor a 0");
         }
+    }
+
+    // ✅ MÉTODO 1: Guardar CON imagen
+    @Override
+    public CelularResponseDTO guardar(CelularRequestDTO dto, MultipartFile imagen) {
+        validarDatos(dto);
 
         Celular celular = toEntity(dto);
         celular.setFechaAlta(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
@@ -153,9 +168,7 @@ public class CelularService implements ICelularService {
         Celular existente = celularRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(CELULAR_NO_ENCONTRADO + id));
 
-        if (dto.getPrecio() == null || dto.getPrecio() <= 0) {
-            throw new PrecioInvalidoException("El precio debe ser mayor a 0");
-        }
+        validarDatos(dto);
 
         existente.setNombre(dto.getNombre());
         existente.setDescripcion(dto.getDescripcion());
@@ -236,7 +249,11 @@ public class CelularService implements ICelularService {
         if (cantidad <= 0) throw new CantidadInvalidaException("La cantidad debe ser mayor a 0");
         Celular celular = celularRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(CELULAR_NO_ENCONTRADO + id));
-        celular.setStock(celular.getStock() + cantidad);
+        long nuevoStock = (long) celular.getStock() + cantidad;
+        if (nuevoStock > Integer.MAX_VALUE) {
+            throw new CantidadInvalidaException("La cantidad supera el stock máximo permitido");
+        }
+        celular.setStock((int) nuevoStock);
         return toDTO(celularRepository.save(celular));
     }
 

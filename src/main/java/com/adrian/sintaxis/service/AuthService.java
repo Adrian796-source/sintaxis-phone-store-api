@@ -396,6 +396,8 @@ public class AuthService {
 
     @Transactional
     public UsuarioResponseDTO actualizarUsuario(Long id, UsuarioUpdateDTO dto) {
+        validarOwnershipUsuario(id);
+
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new UsuarioNoEncontradoException(USUARIO_NO_ENCONTRADO + " con id: " + id));
 
@@ -418,6 +420,11 @@ public class AuthService {
         // comercial asociado para que admin y ficha del cliente no diverjan.
         if (dto.getApellido() != null) {
             usuario.setApellido(dto.getApellido());
+        }
+        // Solo un ADMIN puede activar o desactivar cuentas. Un usuario que edita
+        // su propio perfil no puede cambiar su estado activo.
+        if (dto.isActivo() != usuario.isActivo()) {
+            validarAdminAutenticado("Solo un administrador puede cambiar el estado activo de un usuario");
         }
         usuario.setActivo(dto.isActivo());
 
@@ -526,16 +533,41 @@ public class AuthService {
         if (rolActual == rolNuevo) {
             return;
         }
+        validarAdminAutenticado("Solo un administrador puede cambiar el rol de un usuario");
+    }
 
+    private void validarAdminAutenticado(String mensaje) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         boolean esAdmin = authentication != null
                 && authentication.isAuthenticated()
                 && authentication.getAuthorities().stream()
                         .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
-
         if (!esAdmin) {
-            throw new AccessDeniedException(
-                    "Solo un administrador puede cambiar el rol de un usuario");
+            throw new AccessDeniedException(mensaje);
+        }
+    }
+
+    /**
+     * Defensa en profundidad de propiedad: si hay un usuario autenticado que no
+     * es ADMIN/EMPLEADO, solo puede actualizar su propia cuenta. Las llamadas
+     * directas al servicio sin contexto de seguridad (jobs/tests unitarios)
+     * conservan el comportamiento previo.
+     */
+    private void validarOwnershipUsuario(Long idObjetivo) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+            return;
+        }
+        boolean esStaff = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())
+                        || "ROLE_EMPLEADO".equals(a.getAuthority()));
+        if (esStaff) {
+            return;
+        }
+        Usuario actor = usuarioRepository.findByEmail(auth.getName()).orElse(null);
+        if (actor == null || actor.getIdUsuario() == null
+                || !actor.getIdUsuario().equals(idObjetivo)) {
+            throw new AccessDeniedException("No podés modificar los datos de otro usuario");
         }
     }
 
