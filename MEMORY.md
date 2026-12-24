@@ -1,5 +1,12 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
+## Última Actualización: Pre-Docker Security Hardening — Tanda 2 (patch updates de dependencias)
+
+- [x] **Actualizaciones aplicadas en `pom.xml` (misma línea major/minor, Java 17):** Spring Boot `3.4.5 → 3.4.13`; Spring Framework `6.2.8 → 6.2.19`; Spring Security `6.4.6 → 6.4.13`; PostgreSQL JDBC `42.7.5 → 42.7.15` (CVE-2026-134841 / CVE-2026-134842); Logback `1.5.20 → 1.5.38`; Tomcat `10.1.44 → 10.1.63`; Jackson `2.18.6 → 2.18.13`; JJWT (`api`/`impl`/`jackson`) `0.12.6 → 0.12.7`. Se conservan los overrides explícitos de parches más recientes que el BOM de Boot 3.4.13.
+- [x] **Sin cambio:** MercadoPago SDK `3.7.0` (no existe versión posterior); sin saltos de major/minor.
+- [x] **Sin tocar:** auth-restore UI, carrito localStorage/sessionStorage, aislamiento H2/guard, lógica de negocio, configuración de perfiles/secretos.
+- [x] **Verificación:** `./mvnw clean compile` → BUILD SUCCESS; `./mvnw clean test` (H2, perfil test) → **632 tests, 0 failures, 0 errors**; `node --test src/test/js/*.test.js` → **77 pass**; sin secretos committeados.
+
 ## Última Actualización: Pre-Docker Security Hardening — Tanda 1 (config, secretos, perfiles)
 
 - [x] **DevTools deshabilitado en `docker` y `prod`:** `spring.devtools.restart.enabled=false` agregado en `application-docker.yml`, `application-prod.yml`, `application-docker-example.yml` y el nuevo `application-prod-example.yml`. `spring-boot-devtools` quedó en `pom.xml` (runtime/optional, sin cambios): Spring Boot lo excluye automáticamente del JAR repackageado que usa Docker/producción; no requiere exclusión adicional en el pom.
