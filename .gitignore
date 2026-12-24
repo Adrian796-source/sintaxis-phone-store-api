@@ -56,7 +56,7 @@ Thumbs.db
 .env.*
 .env.test
 .env.local
-.env.production
+
 *.env.*
 # Plantilla versionable sin secretos reales
 !.env.example
@@ -66,4 +66,6 @@ dependency-tree.txt
 opencode.json
 
 archivo_falso_secreto.txt
+
+
 
