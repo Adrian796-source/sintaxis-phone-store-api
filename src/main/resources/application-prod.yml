@@ -13,7 +13,18 @@ spring.sql.init.mode: never
 # SPRING_JPA_HIBERNATE_DDL_AUTO=update y luego volver a validate/none.
 spring.jpa.hibernate.ddl-auto: validate
 spring.jpa.show-sql: false
+spring.jpa.open-in-view: false
 spring.jpa.properties.hibernate.format_sql: false
+
+# DevTools deshabilitado en producción (además, el JAR repackageado excluye
+# spring-boot-devtools por defecto).
+spring.devtools.restart.enabled: false
+
+# ===== LOGGING PRODUCCIÓN =====
+# Sin DEBUG ni SQL en consola; nunca loguear tokens, contraseñas ni secretos.
+logging.level.root: INFO
+logging.level.org.springframework.security: INFO
+logging.level.com.adrian.sintaxis: INFO
 
 # Documentación interactiva apagada en producción.
 springdoc.api-docs.enabled: false

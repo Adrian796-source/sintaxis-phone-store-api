@@ -27,12 +27,17 @@ spring.datasource.url: 'jdbc:postgresql://postgres:5432/sintaxisdb_docker?sslmod
 # Primer arranque sobre base vacía: usar una vez ddl-auto=update y volver.
 spring.jpa.hibernate.ddl-auto: validate
 spring.jpa.show-sql: false
+spring.jpa.open-in-view: false
 spring.jpa.properties.hibernate.format_sql: false
+
+# DevTools deshabilitado en Docker.
+spring.devtools.restart.enabled: false
 
 # Nunca ejecutar scripts de inicialización.
 spring.sql.init.mode: never
 
 # ===== LOGGING DOCKER =====
+logging.level.root: INFO
 logging.level.org.springframework.security: INFO
 logging.level.com.adrian.sintaxis: INFO
 

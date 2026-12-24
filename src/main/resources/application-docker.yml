@@ -14,9 +14,13 @@ spring:
       # Primer arranque sobre base vacía: usar una vez ddl-auto=update y volver a validate.
       ddl-auto: validate
     show-sql: false
+    open-in-view: false
     properties:
       hibernate:
         format_sql: false
+  devtools:
+    restart:
+      enabled: false
   sql:
     init:
       # Nunca ejecutar scripts de inicialización (data.sql/import.sql).
@@ -37,5 +41,6 @@ server:
 logging:
   level:
     # ===== LOGGING DOCKER =====
+    root: INFO
     org.springframework.security: INFO
     com.adrian.sintaxis: INFO
