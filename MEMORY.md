@@ -1,6 +1,15 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Fix de SonarCloud Quality Gate en `app.js` (XSS DOM, Math.random, promesas sin manejar)
+## Última Actualización: Fix de SonarCloud DOM XSS en Filtros de Subcategorías (`app.js`)
+
+- [x] **DOM XSS `jssecurity:S5696` (`renderizarFiltrosSubcategorias`):** reemplazado `container.innerHTML` dinámico por construcción DOM segura (`replaceChildren()`, `document.createElement('span'/'button')`, `textContent`, `className`, `dataset.subcategoria` y `style`), conservando etiqueta, botones, estado activo y lógica de `tipoFiltro` (`CELULAR`/`ACCESORIO`) y `categoriaActiva`. Se mantiene la delegación de click existente con `addEventListener`.
+- [x] **Tabla admin de subcategorías (`renderizarTablaSubcategoriasAdmin`):** también se reemplazó la construcción dinámica de filas (`tbody.innerHTML = filas`) por nodos DOM seguros con los mismos datos, estilos, badges y botones `data-action`; los `innerHTML` restantes de carga/estado vacío/error en ese bloque son estáticos y se conservaron.
+- [x] **Resto de `innerHTML` en `app.js`:** revisados; los demás usos dinámicos fuera de subcategorías siguen escapando datos con `escapeHtml` y no fueron alterados para evitar regresiones fuera del alcance.
+- [x] **Tests:** ampliado `src/test/js/subcategoria-select.test.js` con un caso que verifica render DOM seguro de filtros, ausencia de `innerHTML`, etiqueta, botones, `data-subcategoria`, estado activo, delegación de click, filtrado por tipo y limpieza con categoría `todos`. Suite JS: **88 pass**.
+- [x] **Cache-busting:** `index.html` actualiza `app.js?v=20261226-sonar-xss-filtros`.
+- [x] **Verificación:** `./mvnw clean compile` → BUILD SUCCESS; `./mvnw test -Dspring.profiles.active=test` (H2) → **641 tests, 0 failures, 0 errors, BUILD SUCCESS**; `node --check app.js` OK; `node --test src/test/js/*.test.js` → **88 pass**. Sin tocar auth-restore, carrito localStorage/sessionStorage, panel admin funcional, encoding/JDK/env, Docker ni aislamiento H2/test.
+
+## Actualización Anterior: Fix de SonarCloud Quality Gate en `app.js` (XSS DOM, Math.random, promesas sin manejar)
 
 - [x] **DOM XSS `jssecurity:S5696` (`poblarSelectSubcategoriasForm`):** reemplazado `select.innerHTML` por construcción DOM segura (`select.replaceChildren()`, `document.createElement('option')`, `value`/`textContent` y `appendChild`), conservando opción vacía y opciones filtradas por tipo con los mismos valores/textos. Sin `innerHTML` con datos dinámicos en ese bloque.
 - [x] **Math.random (`generarClaveIdempotencia`):** ya no usa `Math.random()`. Mantiene `crypto.randomUUID()` y usa `crypto.getRandomValues()` como fallback seguro; último recurso sin Web Crypto usa marca temporal + contador (sin aleatoriedad insegura).

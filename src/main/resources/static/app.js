@@ -3863,28 +3863,51 @@ function renderizarFiltrosSubcategorias() {
     else if (categoriaActiva === 'accesorios') tipoFiltro = 'ACCESORIO';
 
     if (!tipoFiltro) {
-        container.innerHTML = '';
+        if (typeof container.replaceChildren === 'function') {
+            container.replaceChildren();
+        }
         return;
     }
 
+    if (typeof document.createElement !== 'function' || typeof container.replaceChildren !== 'function') return;
+
     const etiqueta = tipoFiltro === 'CELULAR' ? 'Subcategorías Celulares:' : 'Subcategorías Accesorios:';
-    let html = `<span style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-right: 0.5rem; letter-spacing: 0.05em;">${etiqueta}</span>`;
+    container.replaceChildren();
+
+    const etiquetaSpan = document.createElement('span');
+    etiquetaSpan.textContent = etiqueta;
+    etiquetaSpan.style.fontSize = '0.75rem';
+    etiquetaSpan.style.fontWeight = '600';
+    etiquetaSpan.style.textTransform = 'uppercase';
+    etiquetaSpan.style.color = 'var(--text-secondary)';
+    etiquetaSpan.style.marginRight = '0.5rem';
+    etiquetaSpan.style.letterSpacing = '0.05em';
+    container.appendChild(etiquetaSpan);
 
     const botonSubcategoria = (nombreSub) => {
         const isActive = subcategoriaActiva === nombreSub;
-        return `<button type="button" class="btn subcat-btn ${isActive ? 'active' : ''}" data-subcategoria="${escapeHtml(nombreSub)}" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: ${isActive ? 'var(--accent-cyan)' : 'transparent'}; color: ${isActive ? '#090A0F' : 'var(--text-secondary)'}; border: ${isActive ? 'none' : '1px solid var(--border-color)'}; font-weight: ${isActive ? '600' : '400'};">${escapeHtml(nombreSub)}</button>`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn subcat-btn${isActive ? ' active' : ''}`;
+        btn.dataset.subcategoria = nombreSub;
+        btn.textContent = nombreSub;
+        btn.style.padding = '0.35rem 0.75rem';
+        btn.style.fontSize = '0.75rem';
+        btn.style.background = isActive ? 'var(--accent-cyan)' : 'transparent';
+        btn.style.color = isActive ? '#090A0F' : 'var(--text-secondary)';
+        btn.style.border = isActive ? 'none' : '1px solid var(--border-color)';
+        btn.style.fontWeight = isActive ? '600' : '400';
+        return btn;
     };
 
-    html += botonSubcategoria('Todas');
+    container.appendChild(botonSubcategoria('Todas'));
 
-    subcategoriasGlobal.forEach(s => {
+    (subcategoriasGlobal || []).forEach(s => {
         const nombreSub = typeof s === 'string' ? s : (s.nombre || '');
         const tipoSub = normalizarTipoSubcategoria(typeof s === 'string' ? null : s.tipo);
         if (!nombreSub || tipoSub !== tipoFiltro) return;
-        html += botonSubcategoria(nombreSub);
+        container.appendChild(botonSubcategoria(nombreSub));
     });
-
-    container.innerHTML = html;
 
     // Delegación de eventos: el nombre de la subcategoría NUNCA se interpreta como código JS
     // (evita XSS almacenado a través de nombres manipulados).
@@ -3961,33 +3984,103 @@ function renderizarTablaSubcategoriasAdmin() {
         return;
     }
 
-    const filas = subcategoriasGlobal.map(s => {
+    if (typeof document.createElement !== 'function' || typeof tbody.replaceChildren !== 'function') return;
+    tbody.replaceChildren();
+
+    (subcategoriasGlobal || []).forEach(s => {
         const id = Number(s.idSubcategoria || s.id);
-        if (!Number.isInteger(id)) return '';
+        if (!Number.isInteger(id)) return;
         const nombre = s.nombre || '';
         const tipo = normalizarTipoSubcategoria(s.tipo);
         const cantidad = contarTotalDeSubcategoria(id);
         const badgeColor = cantidad > 0 ? 'rgba(56, 189, 248, 0.15)' : 'rgba(148, 163, 184, 0.12)';
         const badgeText = cantidad > 0 ? 'var(--accent-cyan)' : 'var(--text-secondary)';
-        const tipoBadge = tipo === 'CELULAR'
-            ? `<span class="badge" style="background: rgba(99, 102, 241, 0.15); color: #A5B4FC; border: 1px solid rgba(99, 102, 241, 0.35);">📱 Celular</span>`
-            : `<span class="badge" style="background: rgba(236, 72, 153, 0.15); color: #ec4899; border: 1px solid rgba(236, 72, 153, 0.35);">🎧 Accesorio</span>`;
 
-        return `<tr>
-            <td style="padding: 0.8rem 1rem; font-family: 'JetBrains Mono', monospace; color: var(--text-secondary);">#${id}</td>
-            <td style="padding: 0.8rem 1rem; font-weight: 500; color: var(--text-main);">${escapeHtml(nombre)}</td>
-            <td style="padding: 0.8rem 1rem;">${tipoBadge}</td>
-            <td style="padding: 0.8rem 1rem;">
-                <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 999px; background: ${badgeColor}; color: ${badgeText};">${cantidad}</span>
-            </td>
-            <td style="padding: 0.8rem 1rem; text-align: right; white-space: nowrap;">
-                <button type="button" class="btn" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; background: rgba(56, 189, 248, 0.12); color: var(--accent-cyan); border: 1px solid rgba(56, 189, 248, 0.3); margin-right: 0.35rem;" data-action="editar-subcategoria" data-subcategoria-id="${id}">✏️ Editar</button>
-                <button type="button" class="btn btn-delete" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; background: var(--accent-magenta-soft); color: var(--accent-magenta); border: 1px solid var(--accent-magenta-line);" data-action="eliminar-subcategoria" data-subcategoria-id="${id}">🗑️ Eliminar</button>
-            </td>
-        </tr>`;
-    }).join('');
+        const tr = document.createElement('tr');
 
-    tbody.innerHTML = filas;
+        const tdId = document.createElement('td');
+        tdId.style.padding = '0.8rem 1rem';
+        tdId.style.fontFamily = "'JetBrains Mono', monospace";
+        tdId.style.color = 'var(--text-secondary)';
+        tdId.textContent = `#${id}`;
+        tr.appendChild(tdId);
+
+        const tdNombre = document.createElement('td');
+        tdNombre.style.padding = '0.8rem 1rem';
+        tdNombre.style.fontWeight = '500';
+        tdNombre.style.color = 'var(--text-main)';
+        tdNombre.textContent = nombre;
+        tr.appendChild(tdNombre);
+
+        const tdTipo = document.createElement('td');
+        tdTipo.style.padding = '0.8rem 1rem';
+        const tipoBadge = document.createElement('span');
+        tipoBadge.className = 'badge';
+        if (tipo === 'CELULAR') {
+            tipoBadge.style.background = 'rgba(99, 102, 241, 0.15)';
+            tipoBadge.style.color = '#A5B4FC';
+            tipoBadge.style.border = '1px solid rgba(99, 102, 241, 0.35)';
+            tipoBadge.textContent = '📱 Celular';
+        } else {
+            tipoBadge.style.background = 'rgba(236, 72, 153, 0.15)';
+            tipoBadge.style.color = '#ec4899';
+            tipoBadge.style.border = '1px solid rgba(236, 72, 153, 0.35)';
+            tipoBadge.textContent = '🎧 Accesorio';
+        }
+        tdTipo.appendChild(tipoBadge);
+        tr.appendChild(tdTipo);
+
+        const tdCantidad = document.createElement('td');
+        tdCantidad.style.padding = '0.8rem 1rem';
+        const spanCantidad = document.createElement('span');
+        spanCantidad.style.display = 'inline-flex';
+        spanCantidad.style.alignItems = 'center';
+        spanCantidad.style.gap = '0.35rem';
+        spanCantidad.style.fontSize = '0.75rem';
+        spanCantidad.style.fontWeight = '600';
+        spanCantidad.style.padding = '0.2rem 0.55rem';
+        spanCantidad.style.borderRadius = '999px';
+        spanCantidad.style.background = badgeColor;
+        spanCantidad.style.color = badgeText;
+        spanCantidad.textContent = String(cantidad);
+        tdCantidad.appendChild(spanCantidad);
+        tr.appendChild(tdCantidad);
+
+        const tdAcciones = document.createElement('td');
+        tdAcciones.style.padding = '0.8rem 1rem';
+        tdAcciones.style.textAlign = 'right';
+        tdAcciones.style.whiteSpace = 'nowrap';
+
+        const btnEditar = document.createElement('button');
+        btnEditar.type = 'button';
+        btnEditar.className = 'btn';
+        btnEditar.style.padding = '0.3rem 0.6rem';
+        btnEditar.style.fontSize = '0.75rem';
+        btnEditar.style.background = 'rgba(56, 189, 248, 0.12)';
+        btnEditar.style.color = 'var(--accent-cyan)';
+        btnEditar.style.border = '1px solid rgba(56, 189, 248, 0.3)';
+        btnEditar.style.marginRight = '0.35rem';
+        btnEditar.dataset.action = 'editar-subcategoria';
+        btnEditar.dataset.subcategoriaId = String(id);
+        btnEditar.textContent = '✏️ Editar';
+        tdAcciones.appendChild(btnEditar);
+
+        const btnEliminar = document.createElement('button');
+        btnEliminar.type = 'button';
+        btnEliminar.className = 'btn btn-delete';
+        btnEliminar.style.padding = '0.3rem 0.6rem';
+        btnEliminar.style.fontSize = '0.75rem';
+        btnEliminar.style.background = 'var(--accent-magenta-soft)';
+        btnEliminar.style.color = 'var(--accent-magenta)';
+        btnEliminar.style.border = '1px solid var(--accent-magenta-line)';
+        btnEliminar.dataset.action = 'eliminar-subcategoria';
+        btnEliminar.dataset.subcategoriaId = String(id);
+        btnEliminar.textContent = '🗑️ Eliminar';
+        tdAcciones.appendChild(btnEliminar);
+
+        tr.appendChild(tdAcciones);
+        tbody.appendChild(tr);
+    });
 }
 
 function toggleSubcategoriaModal(abrir) {
