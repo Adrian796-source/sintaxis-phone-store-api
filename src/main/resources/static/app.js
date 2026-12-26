@@ -3697,9 +3697,9 @@ async function guardarProductoAdmin(event) {
     const nombre = document.getElementById('formNombre').value.trim();
     const marca = document.getElementById('formMarca').value.trim();
     const descripcion = document.getElementById('formDescripcion').value.trim();
-    const precio = parseFloat(document.getElementById('formPrecio').value);
-    const stock = parseInt(document.getElementById('formStock').value, 10);
-    const stockMinimo = parseInt(document.getElementById('formStockMinimo').value, 10);
+    const precio = Number.parseFloat(document.getElementById('formPrecio').value);
+    const stock = Number.parseInt(document.getElementById('formStock').value, 10);
+    const stockMinimo = Number.parseInt(document.getElementById('formStockMinimo').value, 10);
     const imagenUrl = document.getElementById('formImagenUrl').value.trim();
 
     let dto = { nombre, marca, descripcion, precio, stock, stockMinimo, imagenUrl };
@@ -3708,20 +3708,20 @@ async function guardarProductoAdmin(event) {
     if (tipo === 'celular') {
         endpoint = esEdicion ? `/api/celulares/${id}` : '/api/celulares';
         const subcatCelularVal = document.getElementById('formSubcategoriaCelular')?.value;
-        dto.subcategoriaId = subcatCelularVal ? parseInt(subcatCelularVal, 10) : null;
+        dto.subcategoriaId = subcatCelularVal ? Number.parseInt(subcatCelularVal, 10) : null;
         dto.modelo = document.getElementById('formModelo').value.trim();
         dto.sistemaOperativo = document.getElementById('formSistemaOperativo').value.trim();
-        dto.almacenamientoGB = parseInt(document.getElementById('formAlmacenamientoGB').value, 10);
-        dto.ramGB = parseInt(document.getElementById('formRamGB').value, 10);
+        dto.almacenamientoGB = Number.parseInt(document.getElementById('formAlmacenamientoGB').value, 10);
+        dto.ramGB = Number.parseInt(document.getElementById('formRamGB').value, 10);
         dto.procesador = document.getElementById('formProcesador').value.trim();
-        dto.pantallaPulgadas = parseFloat(document.getElementById('formPantallaPulgadas').value);
-        dto.bateriaMAh = parseInt(document.getElementById('formBateriaMAh').value, 10);
+        dto.pantallaPulgadas = Number.parseFloat(document.getElementById('formPantallaPulgadas').value);
+        dto.bateriaMAh = Number.parseInt(document.getElementById('formBateriaMAh').value, 10);
         dto.color = document.getElementById('formColorCelular').value.trim();
         dto.esLibre = document.getElementById('formEsLibre').checked;
     } else {
         endpoint = esEdicion ? `/api/accesorios/${id}` : '/api/accesorios';
         const subcatVal = document.getElementById('formSubcategoriaAccesorio')?.value;
-        dto.subcategoriaId = subcatVal ? parseInt(subcatVal, 10) : null;
+        dto.subcategoriaId = subcatVal ? Number.parseInt(subcatVal, 10) : null;
         dto.material = document.getElementById('formMaterial')?.value?.trim() || '';
         dto.color = document.getElementById('formColorAccesorio')?.value?.trim() || '';
         dto.esOriginal = document.getElementById('formEsOriginal')?.checked ?? true;
@@ -3929,7 +3929,7 @@ function contarProductosDeSubcategoria(productos, idSubcategoria) {
     return (productos || []).filter(p => {
         const idSub = p.subcategoriaId != null
             ? Number(p.subcategoriaId)
-            : (p.subcategoria ? Number(p.subcategoria.idSubcategoria) : NaN);
+            : (p.subcategoria ? Number(p.subcategoria.idSubcategoria) : Number.NaN);
         return idSub === idNum;
     }).length;
 }
@@ -4390,9 +4390,9 @@ async function ejecutarAgregarStock(event) {
 
     const id = document.getElementById('stockProdId').value;
     const tipo = document.getElementById('stockProdTipo').value;
-    const cantidadAgregar = parseInt(document.getElementById('stockCantidadInput').value, 10);
+    const cantidadAgregar = Number.parseInt(document.getElementById('stockCantidadInput').value, 10);
 
-    if (isNaN(cantidadAgregar) || cantidadAgregar <= 0) {
+    if (Number.isNaN(cantidadAgregar) || cantidadAgregar <= 0) {
         if (errorMsg) {
             errorMsg.textContent = 'Por favor ingrese una cantidad válida mayor a 0.';
             errorMsg.style.display = 'block';

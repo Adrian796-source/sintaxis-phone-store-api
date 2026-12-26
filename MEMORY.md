@@ -1,6 +1,14 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Fix de SonarCloud DOM XSS en Filtros de Subcategorías (`app.js`)
+## Última Actualización: Fix de SonarCloud Reliability (114 issues de impacto RELIABILITY)
+
+- [x] **JS (`app.js`, 12 issues `javascript:S7773`):** reemplazados `parseInt`/`parseFloat` por `Number.parseInt`/`Number.parseFloat`, `NaN` por `Number.NaN` e `isNaN` por `Number.isNaN`, preservando argumentos/radix y comportamiento.
+- [x] **Java (`SubcategoriaController`, `java:S6813`):** inyección por campo con `@Autowired` reemplazada por inyección por constructor (`private final SubcategoriaService`) y eliminado el import de `Autowired`.
+- [x] **HTML (`index.html`, 101 issues):** asociados los 47 `<label>` con su control mediante `for`/`id` (`Web:S6853`), añadido `aria-label` a los 4 controles sin etiqueta visible (`Web:InputWithoutLabelCheck`) y cambiado `autocomplete="street-address"` por `address-line1` en los 3 inputs de dirección (`Web:S6840`). Sin cambios de comportamiento ni estilos; cache-busting de `app.js` a `?v=20261226-sonar-reliability`.
+- [x] **Tests:** actualizado `csp-static.test.js` para esperar `autocomplete="address-line1"` en los campos de dirección. Suite JS: **88 pass**. `./mvnw clean compile` → BUILD SUCCESS; `./mvnw test` (H2, perfil `test`) → **641 tests, 0 failures, 0 errors**.
+- [x] **Sin tocar:** auth-restore UI, carrito localStorage/sessionStorage, panel admin, stock crítico, encodings/JDK/env, Docker ni aislamiento H2/test.
+
+## Actualización Anterior: Fix de SonarCloud DOM XSS en Filtros de Subcategorías (`app.js`)
 
 - [x] **DOM XSS `jssecurity:S5696` (`renderizarFiltrosSubcategorias`):** reemplazado `container.innerHTML` dinámico por construcción DOM segura (`replaceChildren()`, `document.createElement('span'/'button')`, `textContent`, `className`, `dataset.subcategoria` y `style`), conservando etiqueta, botones, estado activo y lógica de `tipoFiltro` (`CELULAR`/`ACCESORIO`) y `categoriaActiva`. Se mantiene la delegación de click existente con `addEventListener`.
 - [x] **Tabla admin de subcategorías (`renderizarTablaSubcategoriasAdmin`):** también se reemplazó la construcción dinámica de filas (`tbody.innerHTML = filas`) por nodos DOM seguros con los mismos datos, estilos, badges y botones `data-action`; los `innerHTML` restantes de carga/estado vacío/error en ese bloque son estáticos y se conservaron.
@@ -742,8 +750,4 @@
   - Pestaña "Ventas" siempre visible: `#adminTabs` usa `flex-wrap: wrap`, `gap: 8px` y `overflow: visible` en desktop y móvil (sin recorte ni ensanchamiento vertical de botones).
   - Tablas admin con `table-layout: auto`, scroll horizontal propio (`overflow: auto`) y `min-width` por sección para mantener columnas legibles; acciones (Stock/Editar/Eliminar) con `flex-wrap` y sin desbordar la fila; nombres de producto con salto de línea seguro.
   - Verificación aislada en navegador a 1280px, 768px y 375px: todos los tabs dentro del viewport, tablas con scroll horizontal y botones de acción dentro de la tabla; sin errores JS nuevos. `node --check` OK, `node --test src/test/js/*.test.js` → 73 tests OK; `./mvnw test -Dspring.profiles.active=test` → 578 tests, 0 fallos/errores (H2).
-- [x] **Auditoría de Decremento de Stock en Compras (`VentaService`, `ProductoRepository`):** Se verificó que el stock SÍ se descuenta correctamente en la misma transacción de creación de la venta.
-  - **Flujo:** `VentaService.guardar()` (clase `@Transactional`) consolida líneas, y por cada producto ejecuta `ProductoRepository.reducirStockAtomico(id, cantidad)` (UPDATE JPQL atómico `stock = stock - cantidad WHERE stock >= cantidad AND activo`), que valida `stock >= cantidad` en la propia sentencia y lanza `StockInsuficienteException` (400) si no alcanza. Luego persiste `Venta` + `DetalleVenta` en la misma transacción.
-  - **Modelo de reserva:** la venta se crea `Pendiente` (stock reservado de inmediato); `Pagada`/`Entregada` conservan el descuento; `Cancelada`/`Rechazada`/`Reembolsada`/`Contracargo` restauran stock (`devolverStock`). EFECTIVO/TRANSFERENCIA quedan `Pendiente` hasta confirmación manual; Mercado Pago confirma por webhook/simulación.
-  - **Verificación manual en dev (PostgreSQL):** compra 1 celular + 1 accesorio redujo stock 25→24 y 39→38; al cancelar la venta de prueba se restauró a 25 y 39 (sin datos residuales).
-  - **Test de regresión:** nuevo `compraConCelularYAccesorioDecrementaStockDeAmbosProductosEnLaMismaTransaccion` en `BackofficeStorefrontEndToEndIntegrationTest` (compra mixta 2 productos, verifica decremento en creación y no-duplicación tras confirmar). `./mvnw test -Dspring.profiles.active=test` → 579 tests, 0 fallos/errores (H2).
+- [x] **Auditoría de Decremento de Stock en Compras (`VentaService`, `ProductoRepository`):** Se verificó que el st

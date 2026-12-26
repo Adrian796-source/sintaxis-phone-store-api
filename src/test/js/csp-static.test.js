@@ -57,17 +57,17 @@ test('los campos de identificación y perfil tienen atributos autocomplete semá
         regEmail: 'email',
         regPassword: 'new-password',
         regTelefono: 'tel',
-        regDireccion: 'street-address',
+        regDireccion: 'address-line1',
         adminUserNombre: 'given-name',
         adminUserApellido: 'family-name',
         adminUserEmail: 'email',
         adminUserTelefono: 'tel',
-        adminUserDireccion: 'street-address',
+        adminUserDireccion: 'address-line1',
         adminUserPassword: 'new-password',
         formClienteNombre: 'given-name',
         formClienteApellido: 'family-name',
         formClienteTelefono: 'tel',
-        formClienteDireccion: 'street-address'
+        formClienteDireccion: 'address-line1'
     };
 
     for (const [id, valor] of Object.entries(esperados)) {

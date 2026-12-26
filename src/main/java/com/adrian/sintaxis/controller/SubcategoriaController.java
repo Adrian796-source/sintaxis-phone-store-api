@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,8 +18,11 @@ import java.util.List;
 @Tag(name = "Subcategorías", description = "Gestión de subcategorías para celulares y accesorios")
 public class SubcategoriaController {
 
-    @Autowired
-    private SubcategoriaService subcategoriaService;
+    private final SubcategoriaService subcategoriaService;
+
+    public SubcategoriaController(SubcategoriaService subcategoriaService) {
+        this.subcategoriaService = subcategoriaService;
+    }
 
     @GetMapping
     @Operation(summary = "Listar subcategorías (Público)",

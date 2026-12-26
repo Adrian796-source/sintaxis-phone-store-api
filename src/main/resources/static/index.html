@@ -239,7 +239,7 @@
     <div class="toolbar">
         <div class="filters">
             <div class="search-container">
-                <input type="text" id="searchInput" class="search-input" placeholder="Buscar por nombre, marca..." data-input-action="filtrar-productos" autocomplete="off">
+                <input aria-label="Buscar productos por nombre o marca" type="text" id="searchInput" class="search-input" placeholder="Buscar por nombre, marca..." data-input-action="filtrar-productos" autocomplete="off">
             </div>
             <select id="filterEstado" class="select-filter" data-change-action="filtrar-productos">
                 <option value="todos">Todos los estados</option>
@@ -370,7 +370,7 @@
                     Ingresa tu correo electrónico registrado. Te enviaremos un código de recuperación de 64 caracteres.
                 </p>
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Email</label>
+                    <label for="forgotEmail" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Email</label>
                     <input type="email" id="forgotEmail" class="search-input" required autocomplete="email" placeholder="ejemplo@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%;">
                 </div>
                 <div id="forgotErrorMsg" style="color: var(--danger-rose); font-size: 0.8rem; display: none;"></div>
@@ -389,15 +389,15 @@
                     Ingresa el código de recuperación de 64 caracteres hexadecimales recibido y tu nueva contraseña (mínimo 8 caracteres, con mayúsculas, minúsculas y números).
                 </p>
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Email de la Cuenta</label>
+                    <label for="resetEmail" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Email de la Cuenta</label>
                     <input type="email" id="resetEmail" class="search-input" required autocomplete="email" placeholder="ejemplo@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%;">
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Código de Recuperación (64 Caracteres)</label>
+                    <label for="resetTokenInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Código de Recuperación (64 Caracteres)</label>
                     <input type="text" id="resetTokenInput" class="search-input" required maxlength="64" autocomplete="one-time-code" placeholder="64 caracteres hexadecimales" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%; font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; text-align: center;">
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nueva Contraseña (mín 8 car., mayúscula, minúscula y número)</label>
+                    <label for="resetPasswordNueva" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nueva Contraseña (mín 8 car., mayúscula, minúscula y número)</label>
                     <input type="password" id="resetPasswordNueva" minlength="8" class="search-input" required autocomplete="new-password" placeholder="••••••••" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%;">
                 </div>
                 <div id="resetErrorMsg" style="color: var(--danger-rose); font-size: 0.8rem; display: none;"></div>
@@ -425,11 +425,11 @@
 
             <form id="loginForm" data-submit-action="login" style="display: flex; flex-direction: column; gap: 1rem;">
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Email</label>
+                    <label for="loginEmail" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Email</label>
                     <input type="email" id="loginEmail" class="search-input" required autocomplete="username" placeholder="ejemplo@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%;">
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Contraseña</label>
+                    <label for="loginPassword" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Contraseña</label>
                     <input type="password" id="loginPassword" class="search-input" required autocomplete="current-password" placeholder="••••••••" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.75rem; border-radius: var(--radius); width: 100%;">
                 </div>
                 <div id="loginErrorMsg" style="color: var(--danger-rose); font-size: 0.8rem; display: none;"></div>
@@ -460,29 +460,29 @@
             <form id="registerForm" data-submit-action="registro-publico" style="display: flex; flex-direction: column; gap: 0.85rem;">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                     <div>
-                        <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Nombre *</label>
+                        <label for="regNombre" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Nombre *</label>
                         <input type="text" id="regNombre" required autocomplete="given-name" class="search-input" placeholder="Juan" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Apellido *</label>
+                        <label for="regApellido" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Apellido *</label>
                         <input type="text" id="regApellido" required autocomplete="family-name" class="search-input" placeholder="Pérez" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Email *</label>
+                    <label for="regEmail" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Email *</label>
                     <input type="email" id="regEmail" required autocomplete="email" class="search-input" placeholder="juan@email.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Contraseña (mín 6 car.) *</label>
+                    <label for="regPassword" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Contraseña (mín 6 car.) *</label>
                     <input type="password" id="regPassword" required minlength="6" class="search-input" autocomplete="new-password" placeholder="••••••••" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Teléfono</label>
+                    <label for="regTelefono" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Teléfono</label>
                     <input type="text" id="regTelefono" autocomplete="tel" class="search-input" placeholder="+54 11 1234-5678" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Dirección</label>
-                    <input type="text" id="regDireccion" autocomplete="street-address" class="search-input" placeholder="Av. Corrientes 1234" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                    <label for="regDireccion" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Dirección</label>
+                    <input type="text" id="regDireccion" autocomplete="address-line1" class="search-input" placeholder="Av. Corrientes 1234" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                 </div>
                 <div id="registerErrorMsg" style="color: var(--danger-rose); font-size: 0.8rem; display: none;"></div>
                 <button type="submit" id="registerSubmitBtn" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 0.25rem; padding: 0.7rem;">
@@ -502,35 +502,35 @@
             <form id="userForm" data-submit-action="guardar-usuario-admin" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 0.85rem;">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                     <div>
-                        <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Nombre *</label>
+                        <label for="adminUserNombre" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Nombre *</label>
                         <input type="text" id="adminUserNombre" required autocomplete="given-name" class="search-input" placeholder="Nombre" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Apellido *</label>
+                        <label for="adminUserApellido" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Apellido *</label>
                         <input type="text" id="adminUserApellido" autocomplete="family-name" class="search-input" required maxlength="50" placeholder="Apellido" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Email *</label>
+                    <label for="adminUserEmail" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Email *</label>
                     <input type="email" id="adminUserEmail" required autocomplete="email" class="search-input" placeholder="empleado@sintaxis.com" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                     <div>
-                        <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Teléfono</label>
+                        <label for="adminUserTelefono" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Teléfono</label>
                         <input type="text" id="adminUserTelefono" autocomplete="tel" maxlength="15" class="search-input" placeholder="+54 9 11 1234-5678" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Dirección</label>
-                        <input type="text" id="adminUserDireccion" autocomplete="street-address" class="search-input" placeholder="Av. Corrientes 1234, CABA" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
+                        <label for="adminUserDireccion" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Dirección</label>
+                        <input type="text" id="adminUserDireccion" autocomplete="address-line1" class="search-input" placeholder="Av. Corrientes 1234, CABA" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                     </div>
                 </div>
                 <p style="font-size: 0.68rem; color: var(--text-muted); margin: -0.25rem 0 0;">Teléfono y dirección solo se guardan en el perfil comercial de los usuarios con rol CLIENTE.</p>
                 <div>
-                    <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Contraseña</label>
+                    <label for="adminUserPassword" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Contraseña</label>
                     <input type="password" id="adminUserPassword" minlength="6" class="search-input" autocomplete="new-password" placeholder="••••••••" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem; width: 100%;">
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Rol Asignado *</label>
+                    <label for="adminUserRol" style="display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.3rem;">Rol Asignado *</label>
                     <select id="adminUserRol" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.85rem;">
                         <option value="EMPLEADO">EMPLEADO</option>
                         <option value="CLIENTE">CLIENTE</option>
@@ -580,7 +580,7 @@
 
             <!-- Admin Toolbar -->
             <div id="adminToolbar" style="padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); background: var(--bg-canvas); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
-                <input type="text" id="adminSearchInput" class="search-input" autocomplete="off" placeholder="Buscar producto en panel admin..." data-input-action="filtrar-productos-admin" style="background: var(--surface); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.5rem 0.8rem; border-radius: var(--radius); width: 320px; font-size: 0.85rem;">
+                <input aria-label="Buscar producto en panel admin" type="text" id="adminSearchInput" class="search-input" autocomplete="off" placeholder="Buscar producto en panel admin..." data-input-action="filtrar-productos-admin" style="background: var(--surface); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.5rem 0.8rem; border-radius: var(--radius); width: 320px; font-size: 0.85rem;">
                 <div id="adminTabs" style="display: flex; flex-wrap: wrap; gap: 8px; overflow: visible; justify-content: flex-start; flex: 1 1 360px; min-width: 0;">
                     <button class="btn" id="admin-tab-todos" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: var(--accent-cyan); color: #090A0F; border: none; font-weight: 600;" data-action="cambiar-admin-tab" data-tab="todos">Todos</button>
                     <button class="btn" id="admin-tab-celulares" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color);" data-action="cambiar-admin-tab" data-tab="celulares">Celulares</button>
@@ -744,7 +744,7 @@
                 <input type="hidden" id="formProductId">
                 
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Tipo de Producto *</label>
+                    <label for="formTipoProducto" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Tipo de Producto *</label>
                     <select id="formTipoProducto" data-change-action="actualizar-campos-tipo" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         <option value="celular">Celular</option>
                         <option value="accesorio">Accesorio</option>
@@ -754,37 +754,37 @@
                 <!-- Campos Comunes -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div>
-                        <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nombre *</label>
+                        <label for="formNombre" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nombre *</label>
                         <input type="text" id="formNombre" required class="search-input" placeholder="Ej: iPhone 15 Pro / Funda MagSafe" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem; width: 100%;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Marca *</label>
+                        <label for="formMarca" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Marca *</label>
                         <input type="text" id="formMarca" required class="search-input" placeholder="Ej: Apple, Samsung" style="background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem; width: 100%;">
                     </div>
                 </div>
 
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Descripción</label>
+                    <label for="formDescripcion" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Descripción</label>
                     <textarea id="formDescripcion" rows="2" placeholder="Detalles del producto..." style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem; font-family: inherit; resize: vertical;"></textarea>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
                     <div>
-                        <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Precio ($) *</label>
+                        <label for="formPrecio" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Precio ($) *</label>
                         <input type="number" step="0.01" min="0.01" id="formPrecio" required style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Stock Actual *</label>
+                        <label for="formStock" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Stock Actual *</label>
                         <input type="number" min="0" id="formStock" required style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Stock Mínimo *</label>
+                        <label for="formStockMinimo" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Stock Mínimo *</label>
                         <input type="number" min="0" id="formStockMinimo" required value="5" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                     </div>
                 </div>
 
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">URL de la Imagen</label>
+                    <label for="formImagenUrl" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">URL de la Imagen</label>
                     <input type="url" id="formImagenUrl" placeholder="https://..." style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                 </div>
 
@@ -792,46 +792,46 @@
                 <div id="camposCelularGroup" style="display: flex; flex-direction: column; gap: 1rem; border-top: 1px dashed var(--border-color); padding-top: 1rem;">
                     <div style="font-size: 0.8rem; font-weight: 600; color: var(--accent-cyan); text-transform: uppercase;">📱 Especificaciones de Celular</div>
                     <div>
-                        <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Subcategoría / Marca</label>
+                        <label for="formSubcategoriaCelular" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Subcategoría / Marca</label>
                         <select id="formSubcategoriaCelular" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                             <!-- Se llena dinámicamente con subcategorías de tipo CELULAR -->
                         </select>
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Modelo *</label>
+                            <label for="formModelo" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Modelo *</label>
                             <input type="text" id="formModelo" placeholder="Ej: Galaxy S24" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         </div>
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Sistema Operativo *</label>
+                            <label for="formSistemaOperativo" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Sistema Operativo *</label>
                             <input type="text" id="formSistemaOperativo" placeholder="Ej: Android 14, iOS 17" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         </div>
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Almacenamiento (GB) *</label>
+                            <label for="formAlmacenamientoGB" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Almacenamiento (GB) *</label>
                             <input type="number" min="1" id="formAlmacenamientoGB" value="128" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         </div>
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">RAM (GB) *</label>
+                            <label for="formRamGB" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">RAM (GB) *</label>
                             <input type="number" min="1" id="formRamGB" value="8" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         </div>
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Procesador *</label>
+                            <label for="formProcesador" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Procesador *</label>
                             <input type="text" id="formProcesador" placeholder="Ej: Snapdragon 8 Gen 3" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         </div>
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Pantalla (Pulgadas) *</label>
+                            <label for="formPantallaPulgadas" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Pantalla (Pulgadas) *</label>
                             <input type="number" step="0.1" min="0.1" id="formPantallaPulgadas" value="6.5" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         </div>
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Batería (mAh) *</label>
+                            <label for="formBateriaMAh" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Batería (mAh) *</label>
                             <input type="number" min="1" id="formBateriaMAh" value="5000" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         </div>
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Color</label>
+                            <label for="formColorCelular" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Color</label>
                             <input type="text" id="formColorCelular" placeholder="Ej: Negro, Titanium" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         </div>
                     </div>
@@ -848,13 +848,13 @@
                     <div style="font-size: 0.8rem; font-weight: 600; color: var(--accent-cyan); text-transform: uppercase;">🎧 Especificaciones de Accesorio</div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Subcategoría *</label>
+                            <label for="formSubcategoriaAccesorio" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Subcategoría *</label>
                             <select id="formSubcategoriaAccesorio" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                                 <!-- Se llena dinámicamente desde /api/subcategorias -->
                             </select>
                         </div>
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Tipo de Accesorio</label>
+                            <label for="formTipoAccesorio" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Tipo de Accesorio</label>
                             <select id="formTipoAccesorio" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                                 <option value="Funda">Funda</option>
                                 <option value="Protector de Pantalla">Protector de Pantalla</option>
@@ -868,11 +868,11 @@
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Color</label>
+                            <label for="formColorAccesorio" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Color</label>
                             <input type="text" id="formColorAccesorio" placeholder="Ej: Transparente, Negro" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         </div>
                         <div>
-                            <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Marcas Compatibles (separadas por coma)</label>
+                            <label for="formMarcasCompatibles" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Marcas Compatibles (separadas por coma)</label>
                             <input type="text" id="formMarcasCompatibles" placeholder="Ej: Apple, Samsung" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                         </div>
                     </div>
@@ -907,7 +907,7 @@
 
                 <div>
                     <div id="stockProdInfo" style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;"></div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Cantidad a Agregar (+ unidades) *</label>
+                    <label for="stockCantidadInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Cantidad a Agregar (+ unidades) *</label>
                     <input type="number" id="stockCantidadInput" min="1" value="10" required style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 1rem; font-family: 'JetBrains Mono', monospace;">
                 </div>
 
@@ -940,7 +940,7 @@
     </div>
 
     <script src="modal_pago.js?v=20261215-cart-review" defer></script>
-    <script src="app.js?v=20261226-sonar-xss-filtros" defer></script>
+    <script src="app.js?v=20261226-sonar-reliability" defer></script>
 
     <!-- Contenedor de Notificaciones Toast (Kyū Dark Mode) -->
     <div id="toastContainer" style="position: fixed; bottom: 2rem; right: 2rem; z-index: 9999; display: flex; flex-direction: column; gap: 0.75rem; pointer-events: none;"></div>
@@ -958,23 +958,23 @@
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div>
-                        <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nombre *</label>
+                        <label for="formClienteNombre" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nombre *</label>
                         <input type="text" id="formClienteNombre" required autocomplete="given-name" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Apellido *</label>
+                        <label for="formClienteApellido" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Apellido *</label>
                         <input type="text" id="formClienteApellido" required autocomplete="family-name" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                     </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                     <div>
-                        <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Teléfono *</label>
+                        <label for="formClienteTelefono" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Teléfono *</label>
                         <input type="text" id="formClienteTelefono" required autocomplete="tel" placeholder="Ej: 3514856789" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                     </div>
                     <div>
-                        <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Dirección *</label>
-                        <input type="text" id="formClienteDireccion" required autocomplete="street-address" placeholder="Ej: Av. Colón 1234" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
+                        <label for="formClienteDireccion" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Dirección *</label>
+                        <input type="text" id="formClienteDireccion" required autocomplete="address-line1" placeholder="Ej: Av. Colón 1234" style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.875rem;">
                     </div>
                 </div>
 
@@ -1035,14 +1035,14 @@
             <form id="subcategoriaForm" data-submit-action="guardar-subcategoria-admin" autocomplete="off" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
                 <input type="hidden" id="subcatId">
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Tipo de Subcategoría *</label>
+                    <label for="subcatTipoInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Tipo de Subcategoría *</label>
                     <select id="subcatTipoInput" required style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.9rem;">
                         <option value="ACCESORIO">Accesorio (Fundas, Cargadores, Audio...)</option>
                         <option value="CELULAR">Celular (Samsung, Motorola, Xiaomi, iPhone...)</option>
                     </select>
                 </div>
                 <div>
-                    <label style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nombre de la Subcategoría *</label>
+                    <label for="subcatNombreInput" style="display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.4rem;">Nombre de la Subcategoría *</label>
                     <input type="text" id="subcatNombreInput" required maxlength="60" placeholder="Ej: Fundas de Silicona, Samsung, Xiaomi..." style="width: 100%; background: var(--bg-canvas); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem; border-radius: var(--radius); font-size: 0.9rem;">
                 </div>
                 <p id="subcatModalHint" style="font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4; display: none;"></p>
