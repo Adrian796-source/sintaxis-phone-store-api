@@ -101,9 +101,17 @@ async function cargarProductos() {
     if (containerAccesoriosSubcats) containerAccesoriosSubcats.innerHTML = loadingHtml;
 
     try {
+        // El DTO de backoffice (con stockMinimo/activo) solo se entrega a
+        // ADMIN/EMPLEADO autenticados; el público recibe la proyección sin
+        // campos internos. Enviamos el JWT solo si existe en sessionStorage.
+        const token = (sessionStorage.getItem('sintaxis_token') || '').trim();
+        const opcionesCatalogo = { cache: 'no-store' };
+        if (token) {
+            opcionesCatalogo.headers = { 'Authorization': 'Bearer ' + token };
+        }
         const [resCelulares, resAccesorios] = await Promise.all([
-            fetch('/api/celulares', { cache: 'no-store' }),
-            fetch('/api/accesorios', { cache: 'no-store' })
+            fetch('/api/celulares', opcionesCatalogo),
+            fetch('/api/accesorios', opcionesCatalogo)
         ]);
 
         let dataCelulares = [];
@@ -196,6 +204,19 @@ function filtrarPorSubcategoriaActiva(productos) {
 }
 
 /**
+ * Predicado compartido de stock crítico (badge, filtro de catálogo y panel).
+ * Si el producto no expone stockMinimo (DTO público) devuelve false para no
+ * marcar falsos positivos comparando contra 0/undefined.
+ */
+function esStockCritico(p) {
+    if (!p || p.stockMinimo === undefined || p.stockMinimo === null || p.stockMinimo === '') return false;
+    const stock = Number(p.stock ?? 0);
+    const minimo = Number(p.stockMinimo);
+    if (!Number.isFinite(stock) || !Number.isFinite(minimo)) return false;
+    return stock <= minimo;
+}
+
+/**
  * Aplica búsqueda, estado, disponibilidad y ordenamiento al catálogo.
  * Es una función pura (no toca el DOM) para poder testearla de forma aislada.
  */
@@ -216,7 +237,7 @@ function aplicarFiltrosCatalogo(productos, opciones = {}) {
         if (estadoFiltro === 'activos') {
             matchEstado = p.activo === true;
         } else if (estadoFiltro === 'stock-bajo') {
-            matchEstado = Number(p.stock || 0) <= Number(p.stockMinimo || 0);
+            matchEstado = esStockCritico(p);
         }
 
         const matchDisponibilidad = !soloDisponibles || Number(p.stock || 0) > 0;
@@ -369,7 +390,7 @@ function renderizarProductos(productos) {
 function crearTarjetaProducto(p) {
     const stockActual = p.stock !== undefined ? p.stock : 0;
     const esAgotado = stockActual <= 0;
-    const esStockBajo = !esAgotado && (stockActual <= p.stockMinimo);
+    const esStockBajo = !esAgotado && esStockCritico(p);
 
     const imagenDefault = p.imagenUrl && p.imagenUrl.trim() !== '' 
         ? (p.imagenUrl.startsWith('http://localhost:8080/api/productos/') 
@@ -435,11 +456,7 @@ function actualizarMetricas(productos) {
 
 function actualizarContadorStockCritico() {
     const todos = [...celularesGlobal, ...accesoriosGlobal];
-    const criticos = todos.filter(p => {
-        const stock = p.stock !== undefined ? p.stock : 0;
-        const minimo = p.stockMinimo !== undefined ? p.stockMinimo : 5;
-        return stock <= minimo;
-    });
+    const criticos = todos.filter(p => esStockCritico(p));
     const badgeEl = document.getElementById('adminStockCriticoCount');
     if (badgeEl) {
         badgeEl.textContent = criticos.length;
@@ -1652,6 +1669,12 @@ async function ejecutarLogin(event) {
         activarCarritoDeUsuarioActual();
         toggleLoginModal(false, true);
         actualizarUIAuth();
+        const esStaff = rolGuardar === 'ROLE_ADMIN' || rolGuardar === 'ROLE_EMPLEADO';
+        if (esStaff && typeof cargarProductos === 'function') {
+            // Recarga con Authorization para obtener el DTO de backoffice
+            // (stockMinimo/activo) y habilitar el panel sin falsos críticos.
+            await cargarProductos();
+        }
         mostrarToast(`¡Bienvenido de nuevo, ${data.email}!`, 'success');
         sincronizarEstadoVipCliente();
         reanudarAccionPendiente();
@@ -1682,6 +1705,11 @@ async function cerrarSesion() {
         window.ventasClienteCache = {};
         detenerTemporizadorInactividad();
         actualizarUIAuth();
+        if (typeof cargarProductos === 'function') {
+            // Sin token el catálogo vuelve a la proyección pública (sin campos
+            // internos de backoffice) y se limpian los datos del staff.
+            await cargarProductos();
+        }
         alert('Sesión cerrada correctamente.');
     }
 }
@@ -2855,6 +2883,10 @@ async function toggleAdminModal(abrir) {
     const modal = document.getElementById('adminModal');
     if (abrir) {
         modal.style.display = 'flex';
+        if (typeof cargarProductos === 'function') {
+            // Asegura stockMinimo/activo actualizados con el JWT del staff.
+            await cargarProductos();
+        }
         actualizarContadorStockCritico();
         cambiarAdminTab('todos');
     } else {
@@ -3417,7 +3449,7 @@ function filtrarProductosAdmin() {
     } else if (adminTabActiva === 'accesorios') {
         fuente = accesoriosGlobal;
     } else if (adminTabActiva === 'stock-critico') {
-        fuente = [...celularesGlobal, ...accesoriosGlobal].filter(p => p.stock <= p.stockMinimo);
+        fuente = [...celularesGlobal, ...accesoriosGlobal].filter(p => esStockCritico(p));
     }
 
     const query = (document.getElementById('adminSearchInput')?.value || '').trim().toLowerCase();
@@ -3465,7 +3497,7 @@ function renderizarTablaAdmin(productos) {
                 ? p.imagenUrl.replace('/api/productos/', '/api/imagenes/') 
                 : p.imagenUrl)
             : 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=100&auto=format&fit=crop&q=60';
-        const esStockBajo = p.stock <= p.stockMinimo;
+        const esStockBajo = esStockCritico(p);
 
         return `
             <tr>
@@ -4633,6 +4665,9 @@ async function cerrarSesionPorInactividad() {
     } catch (e) {
         console.error('No se pudo invalidar el token en el servidor', e);
     }
+    if (typeof cargarProductos === 'function') {
+        await cargarProductos();
+    }
 }
 
 function detenerTemporizadorInactividad() {
@@ -4820,7 +4855,7 @@ function abrirModalDetalleProducto(p) {
 
     const stockActual = p.stock !== undefined ? p.stock : 0;
     const esAgotado = stockActual <= 0;
-    const esStockBajo = !esAgotado && (stockActual <= p.stockMinimo);
+    const esStockBajo = !esAgotado && esStockCritico(p);
 
     const imagenes = obtenerImagenesProducto(p);
     detalleGaleriaActual = { imagenes, indice: 0, zoomFijado: false };

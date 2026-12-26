@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -169,6 +170,38 @@ class ProductDtoExposureIntegrationTest {
                         .header(AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].stockMinimo").exists());
+    }
+
+    @Test
+    void accesorioCriticoActivoExponeStockMinimoAlStaffYApareceEnStockBajo() throws Exception {
+        // El accesorio base tiene stock=1 <= stockMinimo=1 y activo=true.
+        mockMvc.perform(get("/api/accesorios/{id}", idAccesorio))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stock").value(1))
+                .andExpect(jsonPath("$.stockMinimo").doesNotExist())
+                .andExpect(jsonPath("$.activo").doesNotExist());
+
+        String adminToken = crearUsuarioYToken("dto.critico." + System.nanoTime() + "@sintaxis.test", Rol.ADMIN);
+        mockMvc.perform(get("/api/accesorios/{id}", idAccesorio)
+                        .header(AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stock").value(1))
+                .andExpect(jsonPath("$.stockMinimo").value(1))
+                .andExpect(jsonPath("$.activo").value(true));
+
+        // El catálogo paginado autenticado como staff devuelve el DTO completo.
+        mockMvc.perform(get("/api/accesorios")
+                        .header(AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.idProducto == " + idAccesorio + ")].stockMinimo", hasItem(1)))
+                .andExpect(jsonPath("$.content[?(@.idProducto == " + idAccesorio + ")].activo", hasItem(true)));
+
+        // El reporte de stock bajo incluye el accesorio crítico activo.
+        mockMvc.perform(get("/api/accesorios/stock-bajo")
+                        .header(AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.idProducto == " + idAccesorio + ")].stockMinimo", hasItem(1)))
+                .andExpect(jsonPath("$[?(@.idProducto == " + idAccesorio + ")].activo", hasItem(true)));
     }
 
     private String crearUsuarioYToken(String email, Rol rol) {
