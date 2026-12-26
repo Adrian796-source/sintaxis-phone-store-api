@@ -914,7 +914,7 @@ function toggleCartDrawer() {
         return;
     }
     drawer.classList.add('open');
-    sincronizarEstadoVipCliente();
+    void sincronizarEstadoVipCliente();
 }
 
 function vaciarCarrito() {
@@ -1152,11 +1152,24 @@ const METODOS_MERCADO_PAGO_ONLINE = [
 let claveIdempotenciaCheckout = null;
 let huellaCarritoClave = null;
 
+let secuenciaClaveIdempotencia = 0;
+
 function generarClaveIdempotencia() {
-    if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
-        return crypto.randomUUID();
+    if (typeof crypto !== 'undefined' && crypto) {
+        if (typeof crypto.randomUUID === 'function') {
+            return crypto.randomUUID();
+        }
+        if (typeof crypto.getRandomValues === 'function') {
+            const bytes = new Uint8Array(16);
+            crypto.getRandomValues(bytes);
+            const sufijo = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+            return 'idem-' + Date.now().toString(36) + '-' + sufijo;
+        }
     }
-    return 'idem-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    // Último recurso sin Web Crypto disponible (entornos muy antiguos o tests):
+    // combinación de marca temporal y contador, sin generador aleatorio inseguro.
+    secuenciaClaveIdempotencia = (secuenciaClaveIdempotencia + 1) % 1000000;
+    return 'idem-' + Date.now().toString(36) + '-' + secuenciaClaveIdempotencia.toString(36);
 }
 
 function resetearClaveIdempotencia() {
@@ -1167,7 +1180,7 @@ function resetearClaveIdempotencia() {
 async function procesarCompraConMetodo(metodoPago) {
     // Regla de negocio: solo un cliente autenticado puede completar la compra.
     if (!esClienteAutenticado()) {
-        exigirClienteParaComprar(() => procesarCompraConMetodo(metodoPago));
+        exigirClienteParaComprar(() => { void procesarCompraConMetodo(metodoPago); });
         return;
     }
 
@@ -1463,7 +1476,7 @@ function mostrarConfirmacionCompra({ idVenta = null, estado = 'Pendiente', mensa
         // En retornos de Mercado Pago la landing sigue visible y tiene z-index
         // superior al perfil; hay que ocultarla para que Mi Perfil quede al frente.
         mostrarLandingPage(false);
-        abrirModalMiPerfil();
+        void abrirModalMiPerfil();
     });
 
     modal.querySelector('#purchaseConfirmationContinue').addEventListener('click', () => {
@@ -1474,7 +1487,7 @@ function mostrarConfirmacionCompra({ idVenta = null, estado = 'Pendiente', mensa
 
     modal.querySelector('#purchaseConfirmationLogout').addEventListener('click', () => {
         cerrar();
-        cerrarSesion();
+        void cerrarSesion();
     });
 }
 
@@ -1676,7 +1689,7 @@ async function ejecutarLogin(event) {
             await cargarProductos();
         }
         mostrarToast(`¡Bienvenido de nuevo, ${data.email}!`, 'success');
-        sincronizarEstadoVipCliente();
+        void sincronizarEstadoVipCliente();
         reanudarAccionPendiente();
     } catch (err) {
         console.error(err);
@@ -1715,7 +1728,7 @@ async function cerrarSesion() {
 }
 
 function irPanelAdmin() {
-    toggleAdminModal(true);
+    void toggleAdminModal(true);
 }
 
 // --- Gestión de Perfil de Cliente y Cambio de Contraseña ---
@@ -2447,7 +2460,7 @@ async function ejecutarRegistroPublico(event) {
         toggleRegisterModal(false, true);
         actualizarUIAuth();
         alert(`¡Cuenta creada con éxito! Bienvenido, ${data.email}`);
-        sincronizarEstadoVipCliente();
+        void sincronizarEstadoVipCliente();
         reanudarAccionPendiente();
     } catch (err) {
         console.error(err);
@@ -2488,7 +2501,7 @@ async function cargarUsuariosAdmin() {
     if (!token) {
         alert('Sesión expirada o no iniciada.');
         limpiarSesionLocal();
-        toggleAdminModal(false);
+        void toggleAdminModal(false);
         toggleLoginModal(true);
         return;
     }
@@ -2502,13 +2515,13 @@ async function cargarUsuariosAdmin() {
 
         if (res.status === 401) {
             // El interceptor global ya limpió la sesión y notificó al usuario.
-            toggleAdminModal(false);
+            void toggleAdminModal(false);
             return;
         }
 
         if (res.status === 403) {
             limpiarSesionLocal();
-            toggleAdminModal(false);
+            void toggleAdminModal(false);
             alert('Su sesión ha expirado o no tiene permisos de Administrador. Por favor, vuelva a iniciar sesión.');
             toggleLoginModal(true);
             return;
@@ -2764,7 +2777,7 @@ async function guardarUsuarioAdmin(event) {
         }
 
         toggleUserFormModal(false);
-        cargarUsuariosAdmin();
+        void cargarUsuariosAdmin();
     } catch (err) {
         console.error(err);
         errorMsg.textContent = err instanceof TypeError
@@ -2804,7 +2817,7 @@ async function eliminarUsuarioAdmin(idUsuario, emailUsuario) {
         }
 
         alert('Usuario eliminado correctamente.');
-        cargarUsuariosAdmin();
+        void cargarUsuariosAdmin();
     } catch (err) {
         console.error(err);
         alert('Error: ' + err.message);
@@ -2941,7 +2954,7 @@ function cambiarAdminTab(tab) {
             headerActionsContainer.prepend(newBtn);
         }
 
-        cargarUsuariosAdmin();
+        void cargarUsuariosAdmin();
     } else if (tab === 'clientes') {
         if (prodSection) prodSection.style.display = 'none';
         if (userSection) userSection.style.display = 'none';
@@ -2951,7 +2964,7 @@ function cambiarAdminTab(tab) {
         if (clientesSection) clientesSection.style.display = 'block';
         if (searchInput) searchInput.style.display = 'none';
 
-        cargarClientesAdmin();
+        void cargarClientesAdmin();
     } else if (tab === 'subcategorias') {
         if (prodSection) prodSection.style.display = 'none';
         if (userSection) userSection.style.display = 'none';
@@ -2973,7 +2986,7 @@ function cambiarAdminTab(tab) {
             headerActionsContainer.prepend(newBtn);
         }
 
-        cargarSubcategoriasAdmin();
+        void cargarSubcategoriasAdmin();
     } else if (tab === 'ventas') {
         if (prodSection) prodSection.style.display = 'none';
         if (userSection) userSection.style.display = 'none';
@@ -2986,7 +2999,7 @@ function cambiarAdminTab(tab) {
             searchInput.value = ''; // limpiar búsqueda al cambiar de pestaña
         }
 
-        cargarVentasAdmin();
+        void cargarVentasAdmin();
     } else {
         if (prodSection) prodSection.style.display = 'block';
         if (userSection) userSection.style.display = 'none';
@@ -3001,7 +3014,7 @@ function cambiarAdminTab(tab) {
             newBtn.id = 'btnAdminAccionPrincipal';
             newBtn.className = 'btn btn-primary';
             newBtn.innerHTML = '➕ Nuevo Producto';
-            newBtn.addEventListener('click', () => abrirModalFormProducto('crear'));
+            newBtn.addEventListener('click', () => { void abrirModalFormProducto('crear'); });
             headerActionsContainer.prepend(newBtn);
         }
 
@@ -3018,7 +3031,7 @@ async function cargarClientesAdmin() {
 
     if (!token) {
         alert('Sesión expirada o no iniciada.');
-        toggleAdminModal(false);
+        void toggleAdminModal(false);
         toggleLoginModal(true);
         return;
     }
@@ -3032,13 +3045,13 @@ async function cargarClientesAdmin() {
 
         if (res.status === 401) {
             // El interceptor global ya limpió la sesión y notificó al usuario.
-            toggleAdminModal(false);
+            void toggleAdminModal(false);
             return;
         }
 
         if (res.status === 403) {
             limpiarSesionLocal();
-            toggleAdminModal(false);
+            void toggleAdminModal(false);
             alert('No tiene permisos para ver el listado de clientes.');
             toggleLoginModal(true);
             return;
@@ -3195,7 +3208,7 @@ async function guardarClienteAdmin(event) {
 
         toggleClienteFormModal(false);
         alert(id ? '✅ ¡Cliente actualizado exitosamente!' : '✅ ¡Cliente creado exitosamente!');
-        cargarClientesAdmin();
+        void cargarClientesAdmin();
     } catch (err) {
         console.error(err);
         if (errorMsg) {
@@ -3231,7 +3244,7 @@ async function eliminarClienteAdmin(idCliente, nombreCliente) {
         }
 
         alert('Cliente dado de baja correctamente.');
-        cargarClientesAdmin();
+        void cargarClientesAdmin();
     } catch (err) {
         console.error(err);
         alert('Error: ' + err.message);
@@ -3247,7 +3260,7 @@ async function cargarVentasAdmin() {
 
     if (!token) {
         alert('Sesión expirada o no iniciada.');
-        toggleAdminModal(false);
+        void toggleAdminModal(false);
         toggleLoginModal(true);
         return;
     }
@@ -3261,19 +3274,19 @@ async function cargarVentasAdmin() {
 
         if (res.status === 401) {
             // El interceptor global ya limpió la sesión y notificó al usuario.
-            toggleAdminModal(false);
+            void toggleAdminModal(false);
             return;
         }
 
         if (res.status === 403) {
             const rolActual = sessionStorage.getItem('sintaxis_rol');
             if (rolActual === 'ROLE_CLIENTE' || rolActual === 'CLIENTE') {
-                toggleAdminModal(false);
+                void toggleAdminModal(false);
                 alert('La sección de gestión de ventas está reservada para Administradores y Empleados.');
                 return;
             }
             limpiarSesionLocal();
-            toggleAdminModal(false);
+            void toggleAdminModal(false);
             alert('No tiene permisos de Administrador o Empleado para ver el reporte de ventas.');
             toggleLoginModal(true);
             return;
@@ -3411,7 +3424,7 @@ async function cambiarEstadoVentaAdmin(idVenta, nuevoEstado) {
     }
 
     if (!confirm(`¿Desea cambiar el estado de la venta #${idVenta} a "${nuevoEstado}"?`)) {
-        cargarVentasAdmin();
+        void cargarVentasAdmin();
         return;
     }
 
@@ -3427,11 +3440,11 @@ async function cambiarEstadoVentaAdmin(idVenta, nuevoEstado) {
         }
 
         alert(`¡Venta #${idVenta} actualizada a "${nuevoEstado}" con éxito!`);
-        cargarVentasAdmin();
+        void cargarVentasAdmin();
     } catch (err) {
         console.error(err);
         alert(err.message || 'Error al cambiar estado de venta.');
-        cargarVentasAdmin();
+        void cargarVentasAdmin();
     }
 }
 
@@ -3648,7 +3661,7 @@ function prepararEditarProducto(id, tipo) {
     }
 
     if (producto) {
-        abrirModalFormProducto('editar', producto);
+        void abrirModalFormProducto('editar', producto);
     } else {
         alert('No se encontró la información del producto.');
     }
@@ -3820,15 +3833,24 @@ function poblarSelectSubcategoriasForm() {
         const select = document.getElementById(id);
         if (!select) return;
 
-        const opciones = (subcategoriasGlobal || [])
+        if (typeof document.createElement !== 'function' || typeof select.replaceChildren !== 'function') return;
+
+        select.replaceChildren();
+        const opcionVacia = document.createElement('option');
+        opcionVacia.value = '';
+        opcionVacia.textContent = vacio;
+        select.appendChild(opcionVacia);
+
+        (subcategoriasGlobal || [])
             .filter(s => normalizarTipoSubcategoria(s.tipo) === tipo)
-            .map(s => {
+            .forEach(s => {
                 const idSub = s.idSubcategoria || s.id || '';
                 const nombreSub = typeof s === 'string' ? s : (s.nombre || '');
-                return `<option value="${idSub}">${escapeHtml(nombreSub)}</option>`;
+                const opcion = document.createElement('option');
+                opcion.value = String(idSub);
+                opcion.textContent = nombreSub;
+                select.appendChild(opcion);
             });
-
-        select.innerHTML = `<option value="">${vacio}</option>` + opciones.join('');
     });
 }
 
@@ -4524,11 +4546,11 @@ restaurarEstadoAuthAlCargar();
 // La página de inicio (landing page) siempre aparece primero al cargar la aplicación
 document.addEventListener('DOMContentLoaded', () => {
     restaurarEstadoAuthAlCargar();
-    cargarProductos();
+    void cargarProductos();
     mostrarLandingPage(true);
-    procesarRetornoPagoMercadoPago();
+    void procesarRetornoPagoMercadoPago();
 });
-cargarSubcategorias();
+void cargarSubcategorias();
 
 // ==================== GESTIÓN DE INACTIVIDAD (IDLE TIMEOUT - 5 MINUTOS) ====================
 let inactivityTimer = null;
@@ -4567,7 +4589,7 @@ function registrarActividadUsuario() {
     // Si el navegador estuvo suspendido o el timer se retrasó, no renovar:
     // ya se superaron los 5 minutos reales de inactividad.
     if (Date.now() - ultimaActividad >= TOTAL_IDLE_TIME_MS) {
-        cerrarSesionPorInactividad();
+        void cerrarSesionPorInactividad();
         return;
     }
 
@@ -4578,7 +4600,7 @@ function verificarInactividadAlVolver() {
     if (document.hidden) return;
     if (!sessionStorage.getItem('sintaxis_token')) return;
     if (Date.now() - ultimaActividad >= TOTAL_IDLE_TIME_MS) {
-        cerrarSesionPorInactividad();
+        void cerrarSesionPorInactividad();
     }
 }
 
@@ -4605,7 +4627,7 @@ function mostrarModalInactividad() {
 
     const inactivoMs = Date.now() - ultimaActividad;
     if (inactivoMs >= TOTAL_IDLE_TIME_MS) {
-        cerrarSesionPorInactividad();
+        void cerrarSesionPorInactividad();
         return;
     }
 
@@ -4624,7 +4646,7 @@ function mostrarModalInactividad() {
 
         if (remainingSeconds <= 0) {
             clearInterval(countdownInterval);
-            cerrarSesionPorInactividad();
+            void cerrarSesionPorInactividad();
         }
     }, 1000);
 }
@@ -5084,10 +5106,10 @@ function ejecutarAccionClick(objetivo) {
             resetInactivityTimer();
             break;
         case 'logout-inactivity':
-            cerrarSesionPorInactividad();
+            void cerrarSesionPorInactividad();
             break;
         case 'toggle-admin-off':
-            toggleAdminModal(false);
+            void toggleAdminModal(false);
             break;
         case 'cambiar-admin-tab':
             cambiarAdminTab(tab || 'todos');
@@ -5126,7 +5148,7 @@ function ejecutarAccionClick(objetivo) {
             toggleEliminarSubcategoriaModal(false);
             break;
         case 'confirmar-eliminar-subcategoria':
-            confirmarEliminacionSubcategoria();
+            void confirmarEliminacionSubcategoria();
             break;
         case 'limpiar-filtros':
             limpiarFiltrosCatalogo();
@@ -5151,16 +5173,16 @@ function ejecutarAccionClick(objetivo) {
             eliminarDelCarrito(resolverIdProductoCarrito(objetivo.dataset.id));
             break;
         case 'actualizar-catalogo':
-            cargarProductos();
+            void cargarProductos();
             break;
         case 'login-abrir':
             toggleLoginModal(true);
             break;
         case 'cerrar-sesion':
-            cerrarSesion();
+            void cerrarSesion();
             break;
         case 'abrir-perfil':
-            abrirModalMiPerfil();
+            void abrirModalMiPerfil();
             break;
         case 'abrir-panel-admin':
             irPanelAdmin();
@@ -5172,12 +5194,12 @@ function ejecutarAccionClick(objetivo) {
             abrirReciboVenta(normalizarIdDataset(objetivo.dataset.ventaId));
             break;
         case 'editar-usuario':
-            abrirModalEditarUsuario(normalizarIdDataset(objetivo.dataset.userId));
+            void abrirModalEditarUsuario(normalizarIdDataset(objetivo.dataset.userId));
             break;
         case 'eliminar-usuario': {
             const id = normalizarIdDataset(objetivo.dataset.userId);
             const usuario = obtenerUsuarioPorId(id);
-            eliminarUsuarioAdmin(id, usuario ? (usuario.email || '') : '');
+            void eliminarUsuarioAdmin(id, usuario ? (usuario.email || '') : '');
             break;
         }
         case 'editar-cliente': {
@@ -5195,11 +5217,11 @@ function ejecutarAccionClick(objetivo) {
             const nombreCompleto = cliente
                 ? `${cliente.nombre || ''} ${cliente.apellido || ''}`.trim() || 'Sin Nombre'
                 : 'Sin Nombre';
-            eliminarClienteAdmin(id, nombreCompleto);
+            void eliminarClienteAdmin(id, nombreCompleto);
             break;
         }
         case 'ver-detalle-venta':
-            abrirDetalleVentaAdmin(normalizarIdDataset(objetivo.dataset.ventaId));
+            void abrirDetalleVentaAdmin(normalizarIdDataset(objetivo.dataset.ventaId));
             break;
         case 'agregar-stock-producto': {
             const producto = obtenerProductoPorIdTipo(objetivo.dataset.productId, objetivo.dataset.productTipo);
@@ -5225,7 +5247,7 @@ function ejecutarAccionClick(objetivo) {
                 mostrarToast('No se encontró el producto seleccionado.', 'error');
                 break;
             }
-            eliminarProductoAdmin(producto.idProducto ?? producto.id, producto._tipo || objetivo.dataset.productTipo, producto.nombre || '');
+            void eliminarProductoAdmin(producto.idProducto ?? producto.id, producto._tipo || objetivo.dataset.productTipo, producto.nombre || '');
             break;
         }
         case 'editar-subcategoria':
@@ -5265,34 +5287,34 @@ function manejarSubmitDelegado(event) {
     event.preventDefault();
     switch (form.dataset.submitAction) {
         case 'solicitud-forgot':
-            ejecutarSolicitudForgotPassword(event);
+            void ejecutarSolicitudForgotPassword(event);
             break;
         case 'reset-password':
-            ejecutarResetPassword(event);
+            void ejecutarResetPassword(event);
             break;
         case 'login':
-            ejecutarLogin(event);
+            void ejecutarLogin(event);
             break;
         case 'registro-publico':
-            ejecutarRegistroPublico(event);
+            void ejecutarRegistroPublico(event);
             break;
         case 'guardar-usuario-admin':
-            guardarUsuarioAdmin(event);
+            void guardarUsuarioAdmin(event);
             break;
         case 'guardar-producto-admin':
-            guardarProductoAdmin(event);
+            void guardarProductoAdmin(event);
             break;
         case 'agregar-stock':
-            ejecutarAgregarStock(event);
+            void ejecutarAgregarStock(event);
             break;
         case 'guardar-cliente-admin':
-            guardarClienteAdmin(event);
+            void guardarClienteAdmin(event);
             break;
         case 'guardar-subcategoria-admin':
-            guardarSubcategoriaAdmin(event);
+            void guardarSubcategoriaAdmin(event);
             break;
         case 'cambiar-password':
-            ejecutarCambiarPassword(event);
+            void ejecutarCambiarPassword(event);
             break;
         default:
             break;
@@ -5313,7 +5335,7 @@ function manejarChangeDelegado(event) {
             break;
         case 'cambiar-estado-venta':
             if (elemento.value) {
-                cambiarEstadoVentaAdmin(normalizarIdDataset(elemento.dataset.ventaId), elemento.value);
+                void cambiarEstadoVentaAdmin(normalizarIdDataset(elemento.dataset.ventaId), elemento.value);
             }
             break;
         default:

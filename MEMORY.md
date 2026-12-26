@@ -1,5 +1,13 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
+## Última Actualización: Fix de SonarCloud Quality Gate en `app.js` (XSS DOM, Math.random, promesas sin manejar)
+
+- [x] **DOM XSS `jssecurity:S5696` (`poblarSelectSubcategoriasForm`):** reemplazado `select.innerHTML` por construcción DOM segura (`select.replaceChildren()`, `document.createElement('option')`, `value`/`textContent` y `appendChild`), conservando opción vacía y opciones filtradas por tipo con los mismos valores/textos. Sin `innerHTML` con datos dinámicos en ese bloque.
+- [x] **Math.random (`generarClaveIdempotencia`):** ya no usa `Math.random()`. Mantiene `crypto.randomUUID()` y usa `crypto.getRandomValues()` como fallback seguro; último recurso sin Web Crypto usa marca temporal + contador (sin aleatoriedad insegura).
+- [x] **Promesas sin manejar:** llamadas fire-and-forget a funciones `async` marcadas explícitamente con `void` (incluidas `sincronizarEstadoVipCliente`, `abrirModalMiPerfil`, `cerrarSesion`, `toggleAdminModal`, cargas admin y handlers delegados), preservando orden y semántica async existentes.
+- [x] **Frontend:** cache-busting de `app.js` en `index.html` a `?v=20261226-sonar-fixes`. Sin tocar auth-restore, carrito localStorage/sessionStorage, panel admin, encoding/JDK/env, Docker ni aislamiento H2/test.
+- [x] **Tests:** nuevo `src/test/js/subcategoria-select.test.js` (DOM seguro/opciones exactas + clave idempotencia con Web Crypto sin `Math.random`). Suite JS: **87 pass**. `mvn clean compile` → BUILD SUCCESS; `mvn test` (H2, perfil `test`) → **641 tests, 0 failures, 0 errors, BUILD SUCCESS**.
+
 ## Última Actualización: Fix de Stock Crítico de Accesorios en Panel/Catálogo (auth en catálogo + predicado compartido)
 
 - [x] **Causa raíz:** `cargarProductos()` pedía `/api/celulares` y `/api/accesorios` sin `Authorization`, así que el staff recibía el DTO público (sin `stockMinimo`/`activo`) y el panel/filtro de stock crítico no podía clasificar correctamente los accesorios (ej. accesorio real `id 29` "Templado G60s", `stock=3 <= stock_minimo=5`, `activo=true` en `sintaxisdb_dev`, verificado por SELECT read-only). Además el filtro/filtro admin comparaban `stock <= stockMinimo` y el filtro público usaba `|| 0`, marcando falsos positivos cuando faltaba `stockMinimo`.
