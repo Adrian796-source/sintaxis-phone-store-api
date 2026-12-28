@@ -241,7 +241,8 @@
             <div class="search-container">
                 <input aria-label="Buscar productos por nombre o marca" type="text" id="searchInput" class="search-input" placeholder="Buscar por nombre, marca..." data-input-action="filtrar-productos" autocomplete="off">
             </div>
-            <select id="filterEstado" class="select-filter" data-change-action="filtrar-productos">
+            <label for="filterEstado" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;">Filtrar por estado</label>
+            <select id="filterEstado" class="select-filter" data-change-action="filtrar-productos" aria-label="Filtrar por estado">
                 <option value="todos">Todos los estados</option>
                 <option value="activos">Solo activos</option>
                 <option value="stock-bajo">Stock bajo / crítico</option>
@@ -250,7 +251,8 @@
                 <input type="checkbox" id="filterInStock" data-change-action="filtrar-productos" style="accent-color: var(--accent-cyan); width: 16px; height: 16px;">
                 <span>Solo con stock</span>
             </label>
-            <select id="filterSort" class="select-filter" data-change-action="filtrar-productos">
+            <label for="filterSort" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;">Ordenar productos</label>
+            <select id="filterSort" class="select-filter" data-change-action="filtrar-productos" aria-label="Ordenar productos">
                 <option value="default">Ordenar por: Relevancia</option>
                 <option value="precio-asc">Precio: Menor a Mayor</option>
                 <option value="precio-desc">Precio: Mayor a Menor</option>

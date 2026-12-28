@@ -1,6 +1,14 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Fix de SonarCloud Reliability (114 issues de impacto RELIABILITY)
+## Última Actualización: Fix de SonarCloud Reliability (2 selects de filtros sin label)
+
+- [x] **HTML (`index.html` L244/L253):** añadidos `<label for="filterEstado">` ("Filtrar por estado") y `<label for="filterSort">` ("Ordenar productos") visualmente ocultos con estilo inline `position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;` y `aria-label` equivalente en ambos `<select>`. Sin cambios de layout, IDs ni valores de opciones.
+- [x] **Auditoría de controles:** resto de inputs/selects de `index.html` ya tienen label asociado, `aria-label` o checkbox envuelto en `<label>`; no se encontraron otros controles sin etiqueta.
+- [x] **Sin cambios de assets:** no se modificó ningún `.js`/`.css`, cache-busting sin cambios.
+- [x] **Tests:** JS `node --test src/test/js/*.test.js` → **88 pass**; `./mvnw clean compile` → BUILD SUCCESS; `./mvnw test` (H2, perfil `test`) → **641 tests, 0 failures, 0 errors**.
+- [x] **Sin tocar:** auth-restore, carrito localStorage/sessionStorage, panel admin, stock, pagos/webhooks, encoding/JDK/env, Docker ni aislamiento H2/test.
+
+## Actualización Anterior: Fix de SonarCloud Reliability (114 issues de impacto RELIABILITY)
 
 - [x] **JS (`app.js`, 12 issues `javascript:S7773`):** reemplazados `parseInt`/`parseFloat` por `Number.parseInt`/`Number.parseFloat`, `NaN` por `Number.NaN` e `isNaN` por `Number.isNaN`, preservando argumentos/radix y comportamiento.
 - [x] **Java (`SubcategoriaController`, `java:S6813`):** inyección por campo con `@Autowired` reemplazada por inyección por constructor (`private final SubcategoriaService`) y eliminado el import de `Autowired`.
