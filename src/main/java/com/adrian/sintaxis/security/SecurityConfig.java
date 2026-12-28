@@ -36,6 +36,7 @@ public class SecurityConfig {
     // Constantes para rutas de productos
     private static final String CELULARES_PATH = "/api/celulares/**";
     private static final String ACCESORIOS_PATH = "/api/accesorios/**";
+    private static final String VENTAS_PATH = "/api/ventas/**";
 
     // 🔐 Constantes para roles con prefijo ROLE_
     private static final String ROLE_ADMIN = "ROLE_ADMIN";
@@ -186,10 +187,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/ventas/mis-ventas").hasAnyAuthority(ROLE_CLIENTE, ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers("/api/ventas/reportes/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
                         .requestMatchers(HttpMethod.POST, "/api/ventas", "/api/ventas/").hasAnyAuthority(ROLE_CLIENTE, ROLE_ADMIN, ROLE_EMPLEADO)
-                        .requestMatchers(HttpMethod.GET, "/api/ventas/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
-                        .requestMatchers(HttpMethod.PUT, "/api/ventas/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
-                        .requestMatchers(HttpMethod.DELETE, "/api/ventas/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
-                        .requestMatchers(HttpMethod.PATCH, "/api/ventas/**").hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
+                        .requestMatchers(HttpMethod.GET, VENTAS_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
+                        .requestMatchers(HttpMethod.PUT, VENTAS_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
+                        .requestMatchers(HttpMethod.DELETE, VENTAS_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
+                        .requestMatchers(HttpMethod.PATCH, VENTAS_PATH).hasAnyAuthority(ROLE_ADMIN, ROLE_EMPLEADO)
 
                         // Cualquier otro endpoint requiere autenticación
                         .anyRequest().authenticated()

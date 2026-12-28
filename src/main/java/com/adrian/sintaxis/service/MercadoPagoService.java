@@ -36,6 +36,8 @@ import java.util.Set;
 @Slf4j
 public class MercadoPagoService {
 
+    private static final String ESTADO_PENDIENTE = "Pendiente";
+    private static final String PREFIJO_REFERENCIA = "SINTAXIS-";
     private static final Set<String> METODOS_ONLINE = Set.of(
             "MERCADO_PAGO_CREDITO",
             "MERCADO_PAGO_DEBITO",
@@ -78,7 +80,7 @@ public class MercadoPagoService {
 
         // Solo una venta Pendiente puede generar un checkout. Una venta ya
         // pagada, cancelada o rechazada no debe volver a cobrarse.
-        if (!"Pendiente".equals(venta.getEstado())) {
+        if (!ESTADO_PENDIENTE.equals(venta.getEstado())) {
             throw new EstadoInvalidoException(
                     "Solo se puede generar un pago para una venta Pendiente. Estado actual: "
                             + venta.getEstado());
@@ -157,7 +159,7 @@ public class MercadoPagoService {
         validarMetodoOnline(venta);
         validarPropietario(venta);
 
-        if (!"Pendiente".equals(venta.getEstado())) {
+        if (!ESTADO_PENDIENTE.equals(venta.getEstado())) {
             throw new EstadoInvalidoException(
                     "Solo se puede simular el pago de una venta Pendiente");
         }
@@ -179,7 +181,7 @@ public class MercadoPagoService {
     public void cancelarVentaPorFalloPago(Long idVenta) {
         try {
             ventaRepository.findById(idVenta).ifPresent(venta -> {
-                if ("Pendiente".equals(venta.getEstado())) {
+                if (ESTADO_PENDIENTE.equals(venta.getEstado())) {
                     ventaService.cambiarEstado(idVenta, "Cancelada");
                 }
             });
@@ -190,15 +192,15 @@ public class MercadoPagoService {
     }
 
     public static String externalReference(Long idVenta) {
-        return "SINTAXIS-" + idVenta;
+        return PREFIJO_REFERENCIA + idVenta;
     }
 
     public static Long idVentaDesdeReferencia(String externalReference) {
-        if (!StringUtils.hasText(externalReference) || !externalReference.startsWith("SINTAXIS-")) {
+        if (!StringUtils.hasText(externalReference) || !externalReference.startsWith(PREFIJO_REFERENCIA)) {
             return null;
         }
         try {
-            return Long.valueOf(externalReference.substring("SINTAXIS-".length()));
+            return Long.valueOf(externalReference.substring(PREFIJO_REFERENCIA.length()));
         } catch (NumberFormatException ex) {
             return null;
         }

@@ -270,7 +270,7 @@ class SecurityDataIntegrityIntegrationTest {
 
         // La primera rebaja consume la única unidad; la segunda no actualiza filas.
         assertThat(productoRepository.reducirStockAtomico(idProducto, 1)).isEqualTo(1);
-        assertThat(productoRepository.reducirStockAtomico(idProducto, 1)).isEqualTo(0);
+        assertThat(productoRepository.reducirStockAtomico(idProducto, 1)).isZero();
 
         entityManager.clear();
         Celular producto = celularRepository.findById(idProducto).orElseThrow();

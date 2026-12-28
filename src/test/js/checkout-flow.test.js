@@ -47,11 +47,11 @@ function crearEntorno({ rol = 'ROLE_CLIENTE', token = 'jwt-cliente', carrito = [
         localStorage,
         sessionStorage,
         carrito,
-        METODOS_MERCADO_PAGO_ONLINE: [
+        METODOS_MERCADO_PAGO_ONLINE: new Set([
             'MERCADO_PAGO_CREDITO',
             'MERCADO_PAGO_DEBITO',
             'MERCADO_PAGO_QR'
-        ],
+        ]),
         normalizarIdProducto: id => id,
         esClienteAutenticado: () => Boolean(sessionStorage.getItem('sintaxis_token'))
             && sessionStorage.getItem('sintaxis_rol') === 'ROLE_CLIENTE',

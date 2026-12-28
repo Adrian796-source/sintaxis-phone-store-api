@@ -4,7 +4,6 @@ import com.adrian.sintaxis.exception.TipoArchivoInvalidoException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
@@ -33,7 +32,7 @@ class ImagenStorageServiceTest {
     }
 
     @Test
-    void guardarImagen_shouldAcceptRealPngAndIgnoreClientFilename() throws Exception {
+    void guardarImagen_shouldAcceptRealPngAndIgnoreClientFilename() {
         MockMultipartFile archivo = new MockMultipartFile(
                 "imagen", "mi-foto.png", "image/png", pngBytes());
 
@@ -86,11 +85,11 @@ class ImagenStorageServiceTest {
         assertThat(respuesta.getHeaders().getFirst("X-Content-Type-Options"))
                 .isEqualTo("nosniff");
         assertThat(respuesta.getHeaders().getContentType()).isNotNull();
-        assertThat(respuesta.getHeaders().getContentType().toString()).isEqualTo("image/png");
+        assertThat(respuesta.getHeaders().getContentType()).hasToString("image/png");
     }
 
     private byte[] pngBytes() {
-        byte[] firma = new byte[]{
+        byte[] firma = {
                 (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A
         };
         byte[] contenido = "contenido-de-prueba".getBytes(StandardCharsets.UTF_8);

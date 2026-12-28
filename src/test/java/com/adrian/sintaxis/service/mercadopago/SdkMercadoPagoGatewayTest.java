@@ -19,7 +19,8 @@ class SdkMercadoPagoGatewayTest {
         ReflectionTestUtils.setField(gateway, "accessToken", "");
         ReflectionTestUtils.setField(gateway, "simulationEnabled", false);
 
-        assertThatThrownBy(() -> gateway.crearPreferencia(command()))
+        MercadoPagoGateway.PreferenceCommand command = command();
+        assertThatThrownBy(() -> gateway.crearPreferencia(command))
                 .isInstanceOf(MercadoPagoIntegrationException.class)
                 .hasMessageContaining("MP_ACCESS_TOKEN");
     }

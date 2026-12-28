@@ -169,8 +169,9 @@ class VentaServiceMercadoPagoTest {
 
     @Test
     void approved_ShouldRejectAmountMismatch() {
+        BigDecimal monto = new BigDecimal("1.00");
         assertThatThrownBy(() -> ventaService.aplicarResultadoPago(
-                4L, 777L, "approved", "accredited", new BigDecimal("1.00")))
+                4L, 777L, "approved", "accredited", monto))
                 .isInstanceOf(PagoMontoInvalidoException.class);
 
         assertThat(venta.getEstado()).isEqualTo("Pendiente");

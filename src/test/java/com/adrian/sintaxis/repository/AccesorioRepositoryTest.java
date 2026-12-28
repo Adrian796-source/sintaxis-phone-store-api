@@ -221,7 +221,7 @@ class AccesorioRepositoryTest {
         auriculares.setNombre("Auriculares Test");
         entityManager.persist(auriculares);
 
-        Accesorio auricularViejo = crearAccesorio("Auricular viejo", auriculares);
+        crearAccesorio("Auricular viejo", auriculares);
         Accesorio auricularNuevo = crearAccesorio("Auricular nuevo", auriculares);
         entityManager.flush();
 

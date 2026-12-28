@@ -49,7 +49,7 @@ class MercadoPagoWebhookControllerTest {
                 .andExpect(status().isOk());
 
         verify(webhookService).procesarNotificacion(
-                eq("ts=1,v1=hash"), eq("req-1"), eq("555"), eq("payment"));
+                "ts=1,v1=hash", "req-1", "555", "payment");
     }
 
     @Test

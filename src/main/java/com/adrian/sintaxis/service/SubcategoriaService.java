@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Service
 public class SubcategoriaService {
@@ -35,7 +34,7 @@ public class SubcategoriaService {
     public List<SubcategoriaDTO> listarTodas() {
         return subcategoriaRepository.findAll().stream()
                 .map(this.subcategoriaToDTO)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -51,7 +50,7 @@ public class SubcategoriaService {
 
         return subcategorias.stream()
                 .map(this.subcategoriaToDTO)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Transactional

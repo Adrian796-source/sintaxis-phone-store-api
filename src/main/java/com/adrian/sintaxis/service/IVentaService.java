@@ -4,8 +4,6 @@ import com.adrian.sintaxis.dto.ReporteVentaDTO;
 import com.adrian.sintaxis.dto.VentaCreacionResult;
 import com.adrian.sintaxis.dto.VentaRequestDTO;
 import com.adrian.sintaxis.dto.VentaResponseDTO;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

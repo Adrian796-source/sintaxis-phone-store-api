@@ -57,6 +57,7 @@ public class AuthService {
     private static final long RESET_REQUEST_COOLDOWN_MS = 60_000L;
     // Token de recuperación: 32 bytes aleatorios → 64 caracteres hexadecimales.
     private static final int RESET_TOKEN_BYTES = 32;
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Argentina/Buenos_Aires");
 
     private final UsuarioRepository usuarioRepository;
     private final ClienteRepository clienteRepository;
@@ -148,7 +149,7 @@ public class AuthService {
                 nuevoCliente.setEmail(email);
                 nuevoCliente.setTelefono(dto.getTelefono() != null ? dto.getTelefono() : "");
                 nuevoCliente.setDireccion(dto.getDireccion() != null ? dto.getDireccion() : "");
-                nuevoCliente.setFechaRegistro(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")));
+                nuevoCliente.setFechaRegistro(LocalDateTime.now(ZONA_HORARIA));
                 nuevoCliente.setEsVip(false);
                 nuevoCliente.setPuntosAcumulados(0);
                 nuevoCliente.setActivo(true);
@@ -212,7 +213,7 @@ public class AuthService {
             usuario.setResetToken(hashResetToken(tokenReset));
             usuario.setResetTokenAttempts(0);
             usuario.setResetTokenExpiry(
-                    LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")).plusMinutes(10));
+                    LocalDateTime.now(ZONA_HORARIA).plusMinutes(10));
             usuarioRepository.save(usuario);
         });
     }
@@ -240,7 +241,7 @@ public class AuthService {
             throw new ResetTokenInvalidoException(CODIGO_RECUPERACION_INVALIDO);
         }
 
-        if (expiracion.isBefore(LocalDateTime.now(ZoneId.of("America/Argentina/Buenos_Aires")))) {
+        if (expiracion.isBefore(LocalDateTime.now(ZONA_HORARIA))) {
             limpiarCodigoRecuperacion(usuario);
             usuarioRepository.save(usuario);
             throw new ResetTokenInvalidoException(CODIGO_RECUPERACION_INVALIDO);

@@ -72,7 +72,7 @@ function irAlCatalogoDesdeLanding(tab = 'todos') {
     mostrarLandingPage(false);
     cambiarTab(tab);
     const toolbar = document.querySelector('.toolbar');
-    if (toolbar && toolbar.scrollIntoView) {
+    if (toolbar?.scrollIntoView) {
         requestAnimationFrame(() => toolbar.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     }
 }
@@ -199,7 +199,7 @@ function filtrarPorSubcategoriaActiva(productos) {
     const buscada = subcategoriaActiva.trim().toLowerCase();
     return productos.filter(p => {
         const subNorm = obtenerNombreSubcategoria(p).toLowerCase();
-        return subNorm === buscada || (subNorm && subNorm.includes(buscada));
+        return subNorm === buscada || (subNorm?.includes(buscada));
     });
 }
 
@@ -209,7 +209,7 @@ function filtrarPorSubcategoriaActiva(productos) {
  * marcar falsos positivos comparando contra 0/undefined.
  */
 function esStockCritico(p) {
-    if (!p || p.stockMinimo === undefined || p.stockMinimo === null || p.stockMinimo === '') return false;
+    if (p?.stockMinimo === undefined || p.stockMinimo === null || p.stockMinimo === '') return false;
     const stock = Number(p.stock ?? 0);
     const minimo = Number(p.stockMinimo);
     if (!Number.isFinite(stock) || !Number.isFinite(minimo)) return false;
@@ -271,7 +271,7 @@ function filtrarProductos() {
         query: document.getElementById('searchInput').value,
         estado: document.getElementById('filterEstado').value,
         orden: document.getElementById('filterSort') ? document.getElementById('filterSort').value : 'default',
-        soloDisponibles: Boolean(document.getElementById('filterInStock') && document.getElementById('filterInStock').checked)
+        soloDisponibles: Boolean(document.getElementById('filterInStock')?.checked)
     });
 
     renderizarProductos(filtrados);
@@ -294,7 +294,7 @@ function irAlCatalogoDesdePerfil() {
     toggleMiPerfilModal(false);
     mostrarLandingPage(false);
     const toolbar = document.querySelector('.toolbar');
-    if (toolbar && toolbar.scrollIntoView) {
+    if (toolbar?.scrollIntoView) {
         toolbar.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 }
@@ -304,7 +304,7 @@ function cerrarCarritoYVerCatalogo() {
     if (drawer) drawer.classList.remove('open');
     mostrarLandingPage(false);
     const toolbar = document.querySelector('.toolbar');
-    if (toolbar && toolbar.scrollIntoView) {
+    if (toolbar?.scrollIntoView) {
         toolbar.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 }
@@ -501,13 +501,13 @@ function obtenerProductoPorIdTipo(id, tipo) {
 
 function obtenerUsuarioPorId(id) {
     const idTexto = String(normalizarIdDataset(id));
-    const usuarios = (typeof usuariosGlobal !== 'undefined' && Array.isArray(usuariosGlobal)) ? usuariosGlobal : [];
+    const usuarios = (usuariosGlobal !== undefined && Array.isArray(usuariosGlobal)) ? usuariosGlobal : [];
     return usuarios.find(u => String(u.idUsuario ?? u.id) === idTexto);
 }
 
 function obtenerClientePorId(id) {
     const idTexto = String(normalizarIdDataset(id));
-    const clientes = (typeof clientesGlobal !== 'undefined' && Array.isArray(clientesGlobal)) ? clientesGlobal : [];
+    const clientes = (clientesGlobal !== undefined && Array.isArray(clientesGlobal)) ? clientesGlobal : [];
     return clientes.find(c => String(c.idCliente ?? c.id) === idTexto);
 }
 
@@ -976,25 +976,23 @@ function agregarAlCarrito(producto) {
             mostrarToast(`Stock máximo alcanzado (${stockDisponible} unidades disponibles).`, 'error');
             return false;
         }
-    } else {
-        if (stockDisponible > 0) {
-            const nuevoItem = crearItemCarritoSanitizado({
-                idProducto: idProd,
-                nombre: producto.nombre,
-                precio: producto.precio,
-                imagenUrl: producto.imagenUrl,
-                stock: producto.stock
-            }, 1);
-            if (!nuevoItem) {
-                mostrarToast('El producto no tiene datos válidos para agregarse.', 'error');
-                return false;
-            }
-            carrito.push(nuevoItem);
-            mostrarToast(`"${producto.nombre}" añadido al carrito.`, 'success');
-        } else {
-            mostrarToast(`Lo sentimos, "${producto.nombre}" está agotado.`, 'error');
+    } else if (stockDisponible > 0) {
+        const nuevoItem = crearItemCarritoSanitizado({
+            idProducto: idProd,
+            nombre: producto.nombre,
+            precio: producto.precio,
+            imagenUrl: producto.imagenUrl,
+            stock: producto.stock
+        }, 1);
+        if (!nuevoItem) {
+            mostrarToast('El producto no tiene datos válidos para agregarse.', 'error');
             return false;
         }
+        carrito.push(nuevoItem);
+        mostrarToast(`"${producto.nombre}" añadido al carrito.`, 'success');
+    } else {
+        mostrarToast(`Lo sentimos, "${producto.nombre}" está agotado.`, 'error');
+        return false;
     }
     guardarCarrito();
     
@@ -1139,11 +1137,11 @@ function formatearMetodoPago(metodo, idVenta = null) {
     return metodo;
 }
 
-const METODOS_MERCADO_PAGO_ONLINE = [
+const METODOS_MERCADO_PAGO_ONLINE = new Set([
     'MERCADO_PAGO_CREDITO',
     'MERCADO_PAGO_DEBITO',
     'MERCADO_PAGO_QR'
-];
+]);
 
 // === Idempotencia de checkout (clave por intento) ===
 // Clave Idempotency-Key reutilizada entre reintentos del mismo carrito. El
@@ -1215,7 +1213,7 @@ async function procesarCompraConMetodo(metodoPago) {
             'MERCADO_PAGO_QR'
         ];
         const metodoFinal = metodosPermitidos.includes(metodoNorm) ? metodoNorm : 'EFECTIVO';
-        const esPagoOnline = METODOS_MERCADO_PAGO_ONLINE.includes(metodoFinal);
+        const esPagoOnline = METODOS_MERCADO_PAGO_ONLINE.has(metodoFinal);
 
         // Preflight: no crear una venta pendiente si Mercado Pago no está configurado.
         if (esPagoOnline) {
@@ -1386,7 +1384,7 @@ async function procesarRetornoPagoMercadoPago() {
                 ventaMercadoPago = Array.isArray(ventas)
                     ? ventas.find(v => String(v.idVenta) === String(idVenta))
                     : null;
-                if (ventaMercadoPago && ventaMercadoPago.estado) {
+                if (ventaMercadoPago?.estado) {
                     estadoVenta = ventaMercadoPago.estado;
                 }
             }
@@ -1819,7 +1817,7 @@ async function abrirModalMiPerfil() {
         window.ventasClienteCache = {};
         if (data.historialCompras && Array.isArray(data.historialCompras)) {
             data.historialCompras.forEach(v => {
-                if (v && v.idVenta !== undefined) {
+                if (v?.idVenta !== undefined) {
                     window.ventasClienteCache[String(v.idVenta)] = v;
                 }
             });
@@ -1943,7 +1941,7 @@ async function abrirModalMiPerfil() {
 
 function validarContrasenaSegura(password) {
     if (!password || password.length < 8) return false;
-    return /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password);
+    return /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password);
 }
 
 async function ejecutarCambiarPassword(event) {
@@ -2022,7 +2020,7 @@ async function abrirModalMisCompras() {
         window.ventasClienteCache = {};
         if (Array.isArray(ventas)) {
             ventas.forEach(v => {
-                if (v && v.idVenta !== undefined) {
+                if (v?.idVenta !== undefined) {
                     window.ventasClienteCache[String(v.idVenta)] = v;
                 }
             });
@@ -2110,18 +2108,18 @@ function formatearFechaRecibo(fecha) {
  * Se usa para confirmaciones, perfil, panel admin y recibos.
  */
 function calcularTotalesVenta(venta) {
-    const detalles = Array.isArray(venta && venta.detalles) ? venta.detalles : [];
+    const detalles = Array.isArray(venta?.detalles) ? venta.detalles : [];
     const subtotalCalculado = detalles.reduce((sum, d) => {
         const valor = (d.subtotalDetalle !== undefined && d.subtotalDetalle !== null)
             ? d.subtotalDetalle
             : (Number(d.cantidad) || 0) * (Number(d.precioUnitario) || 0);
         return sum + (Number(valor) || 0);
     }, 0);
-    const subtotal = Number(venta && venta.subtotal !== undefined && venta.subtotal !== null
+    const subtotal = Number(venta?.subtotal !== undefined && venta.subtotal !== null
         ? venta.subtotal
         : subtotalCalculado);
-    const descuento = Number(venta && venta.descuento ? venta.descuento : 0);
-    const total = Number(venta && venta.total !== undefined && venta.total !== null
+    const descuento = Number(venta?.descuento ? venta.descuento : 0);
+    const total = Number(venta?.total !== undefined && venta.total !== null
         ? venta.total
         : Math.max(0, subtotal - descuento));
     return { detalles, subtotal, descuento, total };
@@ -2279,7 +2277,7 @@ function generarDocumentoReciboCompleto(venta) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Recibo Sintaxis #${escapeHtml(String(venta && venta.idVenta || 'N/A'))}</title>
+<title>Recibo Sintaxis #${escapeHtml(String(venta?.idVenta || 'N/A'))}</title>
 <style>
     :root { color-scheme: dark; }
     body { margin: 0; padding: 24px; background: #090A0F; color: #F3F4F6; font-family: Inter, Arial, sans-serif; }
@@ -2401,7 +2399,7 @@ async function ejecutarRegistroPublico(event) {
 
     const errorMsg = document.getElementById('registerErrorMsg');
     errorMsg.style.display = 'none';
-    const form = event && event.target && typeof event.target.querySelector === 'function'
+    const form = typeof event?.target?.querySelector === 'function'
         ? event.target
         : null;
     const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
@@ -2721,7 +2719,7 @@ async function guardarUsuarioAdmin(event) {
     const token = sessionStorage.getItem('sintaxis_token');
     const errorMsg = document.getElementById('userFormErrorMsg');
     errorMsg.style.display = 'none';
-    const form = event && event.target && typeof event.target.querySelector === 'function'
+    const form = typeof event?.target?.querySelector === 'function'
         ? event.target
         : null;
     const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
@@ -2742,7 +2740,7 @@ async function guardarUsuarioAdmin(event) {
     try {
         if (usuarioEnEdicionId) {
             // Modo Edición (PUT)
-            const dto = { nombre, apellido, email, telefono, direccion, password: password ? password : null, rol, activo: true };
+            const dto = { nombre, apellido, email, telefono, direccion, password: password || null, rol, activo: true };
             const res = await fetch(`/api/auth/usuarios/${usuarioEnEdicionId}`, {
                 method: 'PUT',
                 headers: {
@@ -3158,7 +3156,7 @@ async function guardarClienteAdmin(event) {
     const token = sessionStorage.getItem('sintaxis_token');
     const errorMsg = document.getElementById('clienteFormErrorMsg');
     if (errorMsg) errorMsg.style.display = 'none';
-    const form = event && event.target && typeof event.target.querySelector === 'function'
+    const form = typeof event?.target?.querySelector === 'function'
         ? event.target
         : null;
     const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
@@ -3309,7 +3307,7 @@ async function cargarVentasAdmin() {
         });
         window.ventasAdminCache = {};
         ventasGlobal.forEach(v => {
-            if (v && v.idVenta !== undefined) {
+            if (v?.idVenta !== undefined) {
                 window.ventasAdminCache[String(v.idVenta)] = v;
             }
         });
@@ -3469,10 +3467,10 @@ function filtrarProductosAdmin() {
 
     const filtrados = fuente.filter(p => {
         return !query ||
-            (p.nombre && p.nombre.toLowerCase().includes(query)) ||
-            (p.marca && p.marca.toLowerCase().includes(query)) ||
-            (p.descripcion && p.descripcion.toLowerCase().includes(query)) ||
-            (p.modelo && p.modelo.toLowerCase().includes(query)) ||
+            p.nombre?.toLowerCase().includes(query) ||
+            p.marca?.toLowerCase().includes(query) ||
+            p.descripcion?.toLowerCase().includes(query) ||
+            p.modelo?.toLowerCase().includes(query) ||
             (obtenerNombreSubcategoria(p).toLowerCase().includes(query));
     });
 
@@ -4675,7 +4673,7 @@ function iniciarTemporizadorInactividad() {
 
 function registrarActividadUsuario() {
     const modal = document.getElementById('inactivityModal');
-    if (modal && modal.style.display === 'flex') {
+    if (modal?.style.display === 'flex') {
         return;
     }
 
@@ -4820,7 +4818,7 @@ function manejarSesionExpirada() {
     window.fetch = async function(input, init) {
         const response = await fetchOriginal(input, init);
         if (response.status === 401) {
-            const url = typeof input === 'string' ? input : (input && input.url) || '';
+            const url = typeof input === 'string' ? input : input?.url || '';
             const esEndpointAuth = /\/api\/auth\/(login|register|forgot-password|reset-password|logout)(\?|$)/.test(url);
             if (!esEndpointAuth) {
                 manejarSesionExpirada();
@@ -5124,7 +5122,7 @@ const IMAGEN_PRODUCTO_FALLBACK_CARD = 'https://images.unsplash.com/photo-1523275
 
 function manejarErrorImagen(event) {
     const img = event.target;
-    if (!img || img.tagName !== 'IMG' || !img.dataset) return;
+    if (!img?.dataset || img.tagName !== 'IMG') return;
     const tipo = img.dataset.imgFallback;
     if (!tipo) return;
     if (tipo === 'hide') {

@@ -11,6 +11,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @ActiveProfiles("test")
@@ -34,7 +35,8 @@ class SdkMercadoPagoSignatureValidatorTest {
         String manifest = "id:" + dataId + ";request-id:" + requestId + ";ts:" + ts + ";";
         String signature = "ts=" + ts + ",v1=" + hmac(manifest);
 
-        validator.validar(signature, requestId, dataId);
+        assertThatCode(() -> validator.validar(signature, requestId, dataId))
+                .doesNotThrowAnyException();
     }
 
     @Test

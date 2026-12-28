@@ -217,7 +217,7 @@ class CelularRepositoryTest {
     @Test
     void findAllOrderedBySubcategoriaNombrePaged_ShouldApplySameOrder() {
         Subcategoria samsung = crearSubcategoria("Samsung Test", Subcategoria.TIPO_CELULAR);
-        Celular samsungViejo = crearCelular("Samsung viejo", samsung);
+        crearCelular("Samsung viejo", samsung);
         Celular samsungNuevo = crearCelular("Samsung nuevo", samsung);
         entityManager.flush();
 

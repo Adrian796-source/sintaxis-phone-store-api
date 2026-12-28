@@ -44,6 +44,7 @@ public class VentaService implements IVentaService {
 
     // 🔥 Constante para el estado "Pagada", "cancelada" y "venta no encontrada por id"
     private static final String ESTADO_PENDIENTE = "Pendiente";
+    private static final String ESTADO_ENTREGADA = "Entregada";
     private static final String ESTADO_PAGADA = "Pagada";
     private static final String ESTADO_CANCELADA = "Cancelada";
     private static final String ESTADO_RECHAZADA = "Rechazada";
@@ -51,9 +52,12 @@ public class VentaService implements IVentaService {
     private static final String ESTADO_CONTRACARGO = "Contracargo";
     // 🔥 Constante para el mensaje de error de recurso no encontrado
     private static final String VENTA_NO_ENCONTRADA = "Venta no encontrada con id: ";
+    private static final String PRODUCTO_NO_ENCONTRADO = "Producto no encontrado con id: ";
+    private static final String METODO_EFECTIVO = "EFECTIVO";
+    private static final String METODO_MERCADO_PAGO_QR = "MERCADO_PAGO_QR";
     private static final int PUNTOS_POR_VENTA = 10;
     private static final List<String> ESTADOS_VALIDOS = List.of(
-            "Pendiente", ESTADO_PAGADA, "Entregada", ESTADO_RECHAZADA,
+            ESTADO_PENDIENTE, ESTADO_PAGADA, ESTADO_ENTREGADA, ESTADO_RECHAZADA,
             ESTADO_REEMBOLSADA, ESTADO_CONTRACARGO, ESTADO_CANCELADA);
     private static final Set<String> ESTADOS_QUE_LIBERAN_STOCK = Set.of(
             ESTADO_CANCELADA, ESTADO_RECHAZADA, ESTADO_REEMBOLSADA, ESTADO_CONTRACARGO);
@@ -61,9 +65,9 @@ public class VentaService implements IVentaService {
     // otorgar puntos (el flag puntosOtorgados evita duplicados al pasar de
     // Pagada a Entregada).
     private static final Set<String> ESTADOS_QUE_OTORGAN_PUNTOS = Set.of(
-            ESTADO_PAGADA, "Entregada");
+            ESTADO_PAGADA, ESTADO_ENTREGADA);
     private static final Set<String> METODOS_PAGO_VALIDOS = Set.of(
-            "EFECTIVO",
+            METODO_EFECTIVO,
             "TARJETA",
             "TARJETA_CREDITO",
             "TARJETA_DEBITO",
@@ -71,7 +75,7 @@ public class VentaService implements IVentaService {
             "MERCADO_PAGO_CREDITO",
             "MERCADO_PAGO_DEBITO",
             "MERCADO_PAGO_TRANSFERENCIA",
-            "MERCADO_PAGO_QR");
+            METODO_MERCADO_PAGO_QR);
     private static final double DESCUENTO_VIP = 0.10;
 
     private final VentaRepository ventaRepository;
@@ -110,8 +114,8 @@ public class VentaService implements IVentaService {
         VentaResponseDTO dto = new VentaResponseDTO();
         dto.setIdVenta(venta.getIdVenta());
         dto.setFecha(venta.getFecha());
-        dto.setEstado(venta.getEstado() != null ? venta.getEstado() : "Pendiente");
-        dto.setMetodoPago(venta.getMetodoPago() != null ? venta.getMetodoPago() : "EFECTIVO");
+        dto.setEstado(venta.getEstado() != null ? venta.getEstado() : ESTADO_PENDIENTE);
+        dto.setMetodoPago(venta.getMetodoPago() != null ? venta.getMetodoPago() : METODO_EFECTIVO);
         dto.setSubtotal(venta.getSubtotal() != null ? venta.getSubtotal() : 0.0);
         dto.setDescuento(venta.getDescuento() != null ? venta.getDescuento() : 0.0);
         dto.setTotal(venta.getTotal() != null ? venta.getTotal() : 0.0);
@@ -275,7 +279,7 @@ public class VentaService implements IVentaService {
         for (Long idProducto : idsOrdenados) {
             productoRepository.findByIdForUpdate(idProducto)
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Producto no encontrado con id: " + idProducto));
+                            PRODUCTO_NO_ENCONTRADO + idProducto));
         }
 
         // Decremento atómico por producto: la condición stock >= cantidad se
@@ -285,7 +289,7 @@ public class VentaService implements IVentaService {
             if (actualizados == 0) {
                 Producto producto = productoRepository.findById(entry.getKey())
                         .orElseThrow(() -> new ResourceNotFoundException(
-                                "Producto no encontrado con id: " + entry.getKey()));
+                                PRODUCTO_NO_ENCONTRADO + entry.getKey()));
                 throw new StockInsuficienteException(
                         String.format("Stock insuficiente para '%s'. Disponible: %d, Solicitado: %d",
                                 producto.getNombre(), producto.getStock(), entry.getValue()));
@@ -295,7 +299,7 @@ public class VentaService implements IVentaService {
         List<DetalleVenta> detalles = cantidadesPorProducto.entrySet().stream().map(entry -> {
             Producto producto = productoRepository.findById(entry.getKey())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Producto no encontrado con id: " + entry.getKey()));
+                            PRODUCTO_NO_ENCONTRADO + entry.getKey()));
             DetalleVenta detalle = new DetalleVenta();
             detalle.setProducto(producto);
             detalle.setCantidad(entry.getValue());
@@ -368,12 +372,12 @@ public class VentaService implements IVentaService {
     private String normalizarMetodoPago(String metodoPago) {
         String metodo = metodoPago != null
                 ? metodoPago.trim().toUpperCase(Locale.ROOT)
-                : "EFECTIVO";
+                : METODO_EFECTIVO;
         // Cualquier alias de QR (QR, PAGO_QR, BILLETERA_QR, etc.) se persiste
         // bajo el identificador canónico para que aparezca correctamente tanto
         // en el panel de Ventas como en el historial del cliente.
         if (metodo.contains("QR")) {
-            return "MERCADO_PAGO_QR";
+            return METODO_MERCADO_PAGO_QR;
         }
         if (!METODOS_PAGO_VALIDOS.contains(metodo)) {
             throw new ValoresInvalidosException(
@@ -669,11 +673,11 @@ public class VentaService implements IVentaService {
         if (esEstadoTerminal(estadoActual) && !esEstadoTerminal(nuevoEstado)) {
             return toDTO(ventaRepository.save(venta));
         }
-        if (("Pagada".equals(estadoActual) || "Entregada".equals(estadoActual))
-                && "Pendiente".equals(nuevoEstado)) {
+        if ((ESTADO_PAGADA.equals(estadoActual) || ESTADO_ENTREGADA.equals(estadoActual))
+                && ESTADO_PENDIENTE.equals(nuevoEstado)) {
             return toDTO(ventaRepository.save(venta));
         }
-        if ("Entregada".equals(estadoActual) && ESTADO_PAGADA.equals(nuevoEstado)) {
+        if (ESTADO_ENTREGADA.equals(estadoActual) && ESTADO_PAGADA.equals(nuevoEstado)) {
             return toDTO(ventaRepository.save(venta));
         }
 
@@ -719,7 +723,7 @@ public class VentaService implements IVentaService {
         // los puntos se consideran vigentes aunque el flag no existiera antes.
         boolean puntosVigentes = venta.isPuntosOtorgados()
                 || ESTADO_PAGADA.equals(estadoAnterior)
-                || "Entregada".equals(estadoAnterior);
+                || ESTADO_ENTREGADA.equals(estadoAnterior);
         if (ESTADOS_QUE_LIBERAN_STOCK.contains(nuevoEstado) && puntosVigentes) {
             if (clienteVenta == null) {
                 log.warn("Venta {} sin cliente asociado: no se restan puntos.", venta.getIdVenta());
@@ -747,7 +751,7 @@ public class VentaService implements IVentaService {
         String metodo = metodoPago.trim().toUpperCase(Locale.ROOT);
         return "MERCADO_PAGO_CREDITO".equals(metodo)
                 || "MERCADO_PAGO_DEBITO".equals(metodo)
-                || "MERCADO_PAGO_QR".equals(metodo);
+                || METODO_MERCADO_PAGO_QR.equals(metodo);
     }
 
     private String mapearEstadoMercadoPago(String mpStatus) {
@@ -756,7 +760,7 @@ public class VentaService implements IVentaService {
         }
         return switch (mpStatus.trim().toLowerCase(Locale.ROOT)) {
             case "approved", "processed" -> ESTADO_PAGADA;
-            case "pending", "in_process", "processing", "authorized", "action_required" -> "Pendiente";
+            case "pending", "in_process", "processing", "authorized", "action_required" -> ESTADO_PENDIENTE;
             case "rejected", "failed" -> ESTADO_RECHAZADA;
             case "cancelled", "canceled" -> ESTADO_CANCELADA;
             case "refunded" -> ESTADO_REEMBOLSADA;

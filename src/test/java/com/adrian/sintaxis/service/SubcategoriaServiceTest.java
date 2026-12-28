@@ -215,7 +215,8 @@ class SubcategoriaServiceTest {
     void actualizar_lanzaExcepcionSiNoExisteLaSubcategoria() {
         when(subcategoriaRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> subcategoriaService.actualizar(99L, new SubcategoriaDTO(99L, "Otra")))
+        SubcategoriaDTO dto = new SubcategoriaDTO(99L, "Otra");
+        assertThatThrownBy(() -> subcategoriaService.actualizar(99L, dto))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("no encontrada");
     }
@@ -226,7 +227,8 @@ class SubcategoriaServiceTest {
         when(subcategoriaRepository.existsByNombreIgnoreCaseAndIdSubcategoriaNot("Cargadores", 1L))
                 .thenReturn(true);
 
-        assertThatThrownBy(() -> subcategoriaService.actualizar(1L, new SubcategoriaDTO(1L, "Cargadores")))
+        SubcategoriaDTO dto = new SubcategoriaDTO(1L, "Cargadores");
+        assertThatThrownBy(() -> subcategoriaService.actualizar(1L, dto))
                 .isInstanceOf(ValoresInvalidosException.class)
                 .hasMessageContaining("Ya existe otra subcategoría");
     }

@@ -651,8 +651,9 @@ class VentaServiceTest {
 
         List<VentaResponseDTO> result = ventaService.listarTodos();
 
-        assertThat(result).isNotNull();
-        assertThat(result).hasSize(1);
+        assertThat(result)
+                .isNotNull()
+                .hasSize(1);
         assertThat(result.get(0).getIdVenta()).isEqualTo(1L);
     }
 
@@ -662,8 +663,9 @@ class VentaServiceTest {
 
         List<VentaResponseDTO> result = ventaService.listarTodos();
 
-        assertThat(result).isNotNull();
-        assertThat(result).isEmpty();
+        assertThat(result)
+                .isNotNull()
+                .isEmpty();
     }
 
     // ==================== TESTS ACTUALIZAR ====================

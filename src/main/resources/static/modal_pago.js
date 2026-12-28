@@ -284,15 +284,21 @@ function mostrarModalDetallePago(metodo) {
         modalExistente.remove();
     }
 
-    let tituloMetodo = 'Efectivo';
-    let iconoMetodo = '💵';
-    let descripcionMetodo = 'Pago al retirar en tienda o contra entrega.';
+    let tituloMetodo;
+    let iconoMetodo;
+    let descripcionMetodo;
     let formularioHtml = '';
 
     if (metodo.includes('CREDITO') || metodo.includes('DEBITO') || metodo.includes('TARJETA')) {
         const esDebito = metodo.includes('DEBITO');
         const esCredito = metodo.includes('CREDITO');
-        tituloMetodo = esCredito ? 'Tarjeta de Crédito' : (esDebito ? 'Tarjeta de Débito' : 'Tarjeta Bancaria');
+        if (esCredito) {
+            tituloMetodo = 'Tarjeta de Crédito';
+        } else if (esDebito) {
+            tituloMetodo = 'Tarjeta de Débito';
+        } else {
+            tituloMetodo = 'Tarjeta Bancaria';
+        }
         iconoMetodo = '💳';
         descripcionMetodo = 'Completa el formulario de simulación y luego continúa al checkout seguro de Mercado Pago.';
         formularioHtml = `
@@ -443,10 +449,10 @@ async function confirmarPagoConDatos(event, metodo) {
     }
     confirmarPagoConDatos.enCurso = true;
 
-    const form = event && event.target && typeof event.target.querySelector === 'function'
+    const form = typeof event?.target?.querySelector === 'function'
         ? event.target
         : null;
-    const submitBtn = (event && event.submitter)
+    const submitBtn = event?.submitter
         || (form ? form.querySelector('button[type="submit"]') : null);
     const textoOriginalBtn = submitBtn ? submitBtn.textContent : '';
     if (submitBtn) {

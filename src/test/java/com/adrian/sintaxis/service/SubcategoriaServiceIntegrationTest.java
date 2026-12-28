@@ -66,7 +66,8 @@ class SubcategoriaServiceIntegrationTest {
 
         accesorioRepository.flush();
 
-        assertThatThrownBy(() -> subcategoriaService.eliminar(subcategoria.getIdSubcategoria()))
+        Long idSubcategoria = subcategoria.getIdSubcategoria();
+        assertThatThrownBy(() -> subcategoriaService.eliminar(idSubcategoria))
                 .isInstanceOf(SubcategoriaEnUsoException.class)
                 .hasMessageContaining("productos asociados");
 
@@ -99,7 +100,8 @@ class SubcategoriaServiceIntegrationTest {
 
         celularRepository.flush();
 
-        assertThatThrownBy(() -> subcategoriaService.eliminar(subcategoria.getIdSubcategoria()))
+        Long idSubcategoria = subcategoria.getIdSubcategoria();
+        assertThatThrownBy(() -> subcategoriaService.eliminar(idSubcategoria))
                 .isInstanceOf(SubcategoriaEnUsoException.class)
                 .hasMessageContaining("productos asociados");
 
