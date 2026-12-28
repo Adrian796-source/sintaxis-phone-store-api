@@ -1,7 +1,7 @@
-window.celularesGlobal = window.celularesGlobal || [];
-window.accesoriosGlobal = window.accesoriosGlobal || [];
-window.categoriaActiva = window.categoriaActiva || 'todos';
-window.subcategoriaActiva = window.subcategoriaActiva || 'Todas';
+var celularesGlobal = window.celularesGlobal || [];
+var accesoriosGlobal = window.accesoriosGlobal || [];
+var categoriaActiva = window.categoriaActiva || 'todos';
+var subcategoriaActiva = window.subcategoriaActiva || 'Todas';
 window.ventasClienteCache = window.ventasClienteCache || {};
 window.ventasAdminCache = window.ventasAdminCache || {};
 
@@ -392,11 +392,12 @@ function crearTarjetaProducto(p) {
     const esAgotado = stockActual <= 0;
     const esStockBajo = !esAgotado && esStockCritico(p);
 
-    const imagenDefault = p.imagenUrl && p.imagenUrl.trim() !== '' 
-        ? (p.imagenUrl.startsWith('http://localhost:8080/api/productos/') 
-            ? p.imagenUrl.replace('/api/productos/', '/api/imagenes/') 
-            : p.imagenUrl)
-        : 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop&q=80';
+    let imagenDefault = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop&q=80';
+    if (p.imagenUrl && p.imagenUrl.trim() !== '') {
+        imagenDefault = p.imagenUrl.startsWith('http://localhost:8080/api/productos/')
+            ? p.imagenUrl.replace('/api/productos/', '/api/imagenes/')
+            : p.imagenUrl;
+    }
 
     let badgeHtml = '';
     if (p._tipo === 'celular') {
@@ -493,9 +494,14 @@ function obtenerProductoPorIdTipo(id, tipo) {
     const idTexto = String(normalizarIdDataset(id));
     const celulares = (typeof celularesGlobal !== 'undefined' && Array.isArray(celularesGlobal)) ? celularesGlobal : [];
     const accesorios = (typeof accesoriosGlobal !== 'undefined' && Array.isArray(accesoriosGlobal)) ? accesoriosGlobal : [];
-    const coleccion = tipo === 'celular'
-        ? celulares
-        : (tipo === 'accesorio' ? accesorios : [...celulares, ...accesorios]);
+    let coleccion;
+    if (tipo === 'celular') {
+        coleccion = celulares;
+    } else if (tipo === 'accesorio') {
+        coleccion = accesorios;
+    } else {
+        coleccion = [...celulares, ...accesorios];
+    }
     return coleccion.find(p => String(p.idProducto ?? p.id) === idTexto);
 }
 
@@ -1424,10 +1430,15 @@ function mostrarConfirmacionCompra({ idVenta = null, estado = 'Pendiente', mensa
         || estadoNormalizado === 'reembolsada'
         || estadoNormalizado === 'contracargo';
 
-    const icono = esPagada ? '✅' : (esRechazada ? '⚠️' : '🧾');
-    const titulo = esPagada
-        ? '¡Pago confirmado!'
-        : (esRechazada ? 'Pago no completado' : 'Pedido registrado');
+    let icono = '🧾';
+    let titulo = 'Pedido registrado';
+    if (esPagada) {
+        icono = '✅';
+        titulo = '¡Pago confirmado!';
+    } else if (esRechazada) {
+        icono = '⚠️';
+        titulo = 'Pago no completado';
+    }
 
     const modal = document.createElement('div');
     modal.id = 'purchaseConfirmationModal';
@@ -1797,19 +1808,21 @@ async function abrirModalMiPerfil() {
             data.puntosParaVip || Number(sessionStorage.getItem('sintaxis_puntosParaVip') || 100)
         );
         const esVipActual = Boolean(data.esVip || data.es_vip);
+        const vipTitulo = esVipActual ? '👑 Nivel VIP alcanzado' : '⭐ Camino al nivel VIP';
+        const vipMensaje = (esVipActual || progresoVip.alcanzado)
+            ? 'Disfrutás de un 10% de descuento VIP en cada compra. ¡Gracias por tu fidelidad!'
+            : `Te faltan ${progresoVip.faltan} puntos para desbloquear el 10% de descuento VIP.`;
         const progresoVipHtml = !esAdminOEmpleado ? `
             <div class="vip-progress-card">
                 <div class="vip-progress-head">
-                    <strong>${esVipActual ? '👑 Nivel VIP alcanzado' : '⭐ Camino al nivel VIP'}</strong>
+                    <strong>${vipTitulo}</strong>
                     <span>${progresoVip.puntos} / ${progresoVip.objetivo} puntos</span>
                 </div>
                 <div class="vip-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progresoVip.porcentaje}" aria-label="Progreso hacia el nivel VIP">
                     <div class="vip-progress-fill" style="width: ${progresoVip.porcentaje}%;"></div>
                 </div>
                 <div class="vip-progress-caption">
-                    ${esVipActual || progresoVip.alcanzado
-                        ? 'Disfrutás de un 10% de descuento VIP en cada compra. ¡Gracias por tu fidelidad!'
-                        : `Te faltan ${progresoVip.faltan} puntos para desbloquear el 10% de descuento VIP.`}
+                    ${vipMensaje}
                 </div>
             </div>
         ` : '';
@@ -1835,15 +1848,20 @@ async function abrirModalMiPerfil() {
             historialHtml = `<div style="display: flex; flex-direction: column; gap: 0.75rem; max-height: 250px; overflow-y: auto; padding-right: 0.25rem;">`;
             data.historialCompras.forEach(v => {
                 const fechaF = v.fecha ? new Date(v.fecha).toLocaleString() : 'Fecha no disp.';
-                const estadoCol = v.estado === 'Pagada' ? 'color: var(--success-emerald); background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3);' :
-                                  v.estado === 'Pendiente' ? 'color: #f59e0b; background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3);' :
-                                  'color: var(--danger-rose); background: rgba(244,63,94,0.1); border-color: rgba(244,63,94,0.3);';
-                const detalleOrdenHtml = (v.detalles && v.detalles.length > 0)
-                    ? `<details class="order-details">
-                           <summary>Ver detalle (${v.detalles.length} ${v.detalles.length === 1 ? 'producto' : 'productos'})</summary>
+                let estadoCol = 'color: var(--danger-rose); background: rgba(244,63,94,0.1); border-color: rgba(244,63,94,0.3);';
+                if (v.estado === 'Pagada') {
+                    estadoCol = 'color: var(--success-emerald); background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3);';
+                } else if (v.estado === 'Pendiente') {
+                    estadoCol = 'color: #f59e0b; background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3);';
+                }
+                let detalleOrdenHtml = '';
+                if (v.detalles && v.detalles.length > 0) {
+                    const etiquetaDetalle = v.detalles.length === 1 ? 'producto' : 'productos';
+                    detalleOrdenHtml = `<details class="order-details">
+                           <summary>Ver detalle (${v.detalles.length} ${etiquetaDetalle})</summary>
                            ${generarResumenDetallesVentaHtml(v)}
-                       </details>`
-                    : '';
+                       </details>`;
+                }
                 historialHtml += `
                     <div style="background: var(--bg-canvas); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 0.75rem 1rem;">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
@@ -1864,6 +1882,13 @@ async function abrirModalMiPerfil() {
             historialHtml += `</div>`;
         }
 
+        const esVipBadge = data.es_vip || data.esVip;
+        const vipBadgeFondo = esVipBadge ? 'rgba(16,185,129,0.2)' : 'rgba(100,116,139,0.2)';
+        const vipBadgeColor = esVipBadge ? 'var(--success-emerald)' : 'var(--text-secondary)';
+        const vipBadgeBorde = esVipBadge ? 'rgba(16,185,129,0.4)' : 'rgba(100,116,139,0.3)';
+        const vipBadgeTexto = esVipBadge ? '👑 VIP MEMBER' : '👤 Cliente Standard';
+        const historialComprasCount = data.historialCompras ? data.historialCompras.length : 0;
+
         container.innerHTML = `
             <div style="display: flex; flex-direction: column; gap: 1.5rem;">
                 <!-- Tarjeta de Datos y Puntos -->
@@ -1877,8 +1902,8 @@ async function abrirModalMiPerfil() {
                                 <span style="font-size: 0.75rem; background: rgba(56,189,248,0.15); color: var(--accent-cyan); border: 1px solid rgba(56,189,248,0.3); padding: 0.2rem 0.6rem; border-radius: 20px; font-weight: 600;">
                                     🌟 Puntos: ${data.puntosAcumulados || 0}
                                 </span>
-                                <span style="font-size: 0.75rem; background: ${data.es_vip || data.esVip ? 'rgba(16,185,129,0.2)' : 'rgba(100,116,139,0.2)'}; color: ${data.es_vip || data.esVip ? 'var(--success-emerald)' : 'var(--text-secondary)'}; border: 1px solid ${data.es_vip || data.esVip ? 'rgba(16,185,129,0.4)' : 'rgba(100,116,139,0.3)'}; padding: 0.2rem 0.6rem; border-radius: 20px; font-weight: 600;">
-                                    ${data.es_vip || data.esVip ? '👑 VIP MEMBER' : '👤 Cliente Standard'}
+                                <span style="font-size: 0.75rem; background: ${vipBadgeFondo}; color: ${vipBadgeColor}; border: 1px solid ${vipBadgeBorde}; padding: 0.2rem 0.6rem; border-radius: 20px; font-weight: 600;">
+                                    ${vipBadgeTexto}
                                 </span>
                             ` : `
                                 <span style="font-size: 0.75rem; background: rgba(16, 185, 129, 0.15); color: var(--success-emerald); border: 1px solid rgba(16, 185, 129, 0.3); padding: 0.2rem 0.6rem; border-radius: 20px; font-weight: 600;">
@@ -1902,7 +1927,7 @@ async function abrirModalMiPerfil() {
                 ${!esAdminOEmpleado ? `
                     <div>
                         <h4 style="font-size: 0.95rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.4rem;">
-                            🛍️ Historial de Compras (${data.historialCompras ? data.historialCompras.length : 0})
+                            🛍️ Historial de Compras (${historialComprasCount})
                         </h4>
                         ${historialHtml}
                     </div>
@@ -2041,10 +2066,14 @@ async function abrirModalMisCompras() {
         let html = `<div style="display: flex; flex-direction: column; gap: 1rem;">`;
         ventas.forEach(v => {
             const fechaFormateada = v.fecha ? new Date(v.fecha).toLocaleString() : 'Fecha no disponible';
-            const estadoColor = v.estado === 'Pagada' ? 'color: var(--success-emerald); background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3);' :
-                                v.estado === 'Pendiente' ? 'color: #f59e0b; background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3);' :
-                                v.estado === 'Entregada' ? 'color: var(--accent-cyan); background: rgba(56,189,248,0.1); border-color: rgba(56,189,248,0.3);' :
-                                'color: var(--danger-rose); background: rgba(244,63,94,0.1); border-color: rgba(244,63,94,0.3);';
+            let estadoColor = 'color: var(--danger-rose); background: rgba(244,63,94,0.1); border-color: rgba(244,63,94,0.3);';
+            if (v.estado === 'Pagada') {
+                estadoColor = 'color: var(--success-emerald); background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3);';
+            } else if (v.estado === 'Pendiente') {
+                estadoColor = 'color: #f59e0b; background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3);';
+            } else if (v.estado === 'Entregada') {
+                estadoColor = 'color: var(--accent-cyan); background: rgba(56,189,248,0.1); border-color: rgba(56,189,248,0.3);';
+            }
 
             let detallesHtml = '';
             if (v.detalles && v.detalles.length > 0) {
@@ -3503,11 +3532,12 @@ function renderizarTablaAdmin(productos) {
     tbody.innerHTML = productosOrdenados.map(p => {
         const idProd = p.idProducto || p.id;
         const tipo = p._tipo;
-        const imagenDefault = p.imagenUrl && p.imagenUrl.trim() !== ''
-            ? (p.imagenUrl.startsWith('http://localhost:8080/api/productos/') 
-                ? p.imagenUrl.replace('/api/productos/', '/api/imagenes/') 
-                : p.imagenUrl)
-            : 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=100&auto=format&fit=crop&q=60';
+        let imagenDefault = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=100&auto=format&fit=crop&q=60';
+        if (p.imagenUrl && p.imagenUrl.trim() !== '') {
+            imagenDefault = p.imagenUrl.startsWith('http://localhost:8080/api/productos/')
+                ? p.imagenUrl.replace('/api/productos/', '/api/imagenes/')
+                : p.imagenUrl;
+        }
         const esStockBajo = esStockCritico(p);
 
         return `
@@ -3925,9 +3955,12 @@ function renderizarFiltrosSubcategorias() {
 function contarProductosDeSubcategoria(productos, idSubcategoria) {
     const idNum = Number(idSubcategoria);
     return (productos || []).filter(p => {
-        const idSub = p.subcategoriaId != null
-            ? Number(p.subcategoriaId)
-            : (p.subcategoria ? Number(p.subcategoria.idSubcategoria) : Number.NaN);
+        let idSub = Number.NaN;
+        if (p.subcategoriaId != null) {
+            idSub = Number(p.subcategoriaId);
+        } else if (p.subcategoria) {
+            idSub = Number(p.subcategoria.idSubcategoria);
+        }
         return idSub === idNum;
     }).length;
 }
@@ -4996,11 +5029,12 @@ function abrirModalDetalleProducto(p) {
         badgeHtml += ` <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--success-emerald); border-color: rgba(16,185,129,0.3); margin-left: 0.25rem;">Stock Disponible (${stockActual})</span>`;
     }
 
-    const stockEstadoHtml = esAgotado
-        ? `<div class="detail-stock agotado"><span>🚫</span><span>Sin stock por el momento</span></div>`
-        : esStockBajo
-            ? `<div class="detail-stock bajo"><span>⚠️</span><span>¡Últimas ${stockActual} unidades disponibles!</span></div>`
-            : `<div class="detail-stock disponible"><span>✅</span><span>${stockActual} unidades disponibles</span></div>`;
+    let stockEstadoHtml = `<div class="detail-stock disponible"><span>✅</span><span>${stockActual} unidades disponibles</span></div>`;
+    if (esAgotado) {
+        stockEstadoHtml = `<div class="detail-stock agotado"><span>🚫</span><span>Sin stock por el momento</span></div>`;
+    } else if (esStockBajo) {
+        stockEstadoHtml = `<div class="detail-stock bajo"><span>⚠️</span><span>¡Últimas ${stockActual} unidades disponibles!</span></div>`;
+    }
 
     // Construir tabla de especificaciones técnicas según sea celular o accesorio
     let specsHtml = '';
