@@ -1395,6 +1395,46 @@ header {
     background: var(--surface-hover);
 }
 
+.password-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-toggle {
+    position: absolute;
+    right: 0.35rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: calc(var(--radius) - 1px);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 0.95rem;
+    line-height: 1;
+    transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.password-toggle:hover {
+    color: var(--text-main);
+    background: var(--surface-hover);
+    border-color: var(--border-color);
+}
+
+.password-toggle:focus-visible {
+    outline: none;
+    color: var(--text-main);
+    border-color: var(--accent-gold);
+    box-shadow: 0 0 0 3px var(--accent-gold-soft);
+}
+
 .select-filter {
     background-color: var(--surface);
     color: var(--text-main);

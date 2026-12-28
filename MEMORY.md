@@ -1,6 +1,14 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Confirmación de contraseña en registro público
+## Última Actualización: Toggle mostrar/ocultar contraseña en login y registro
+
+- [x] **HTML (`index.html`):** `#loginPassword`, `#regPassword` y `#regPasswordConfirm` quedan dentro de `.password-field` con botón `type="button"` (`.password-toggle`, `data-action="toggle-password"`, `data-password-target="..."`, `aria-label="Mostrar contraseña"`, `aria-pressed="false"`, icono `aria-hidden`); labels `for`/`id` y IDs únicos preservados; política mínima de 6 caracteres sin cambios.
+- [x] **JS (`app.js`):** nuevo helper `alternarVisibilidadPassword(input, boton)` que alterna `type` `password`/`text`, actualiza `aria-label`, `aria-pressed` e icono sin loguear valores; conectado por delegación en `ejecutarAccionClick` (`case 'toggle-password'`). Flujo de login y comparación de confirmación intactos.
+- [x] **CSS (`styles.css`):** estilos `.password-field`/`.password-toggle` acordes al tema oscuro, con `:hover` y `:focus-visible` visible; inputs con padding derecho para el botón. Cache-busting actualizado a `styles.css?v=20261228-password-toggle` y `app.js?v=20261228-password-toggle`.
+- [x] **Tests:** nuevo `src/test/js/password-toggle.test.js` (3 casos: toggle bidireccional de `type`/ARIA/icono, independencia entre los tres campos, presencia/accesibilidad/IDs únicos en `index.html`); el test existente de mismatch de registro sigue pasando. `node --check` OK; JS **96 pass**; `./mvnw clean compile` BUILD SUCCESS; `./mvnw test -Dspring.profiles.active=test` (H2) → **641 tests, 0 failures, 0 errors, 0 skipped**.
+- [x] **Sin tocar:** backend/API/validadores, auth-restore, carrito localStorage/sessionStorage, panel admin, stock crítico, pagos/webhooks, `EnvironmentGuard`, encoding/JDK/env, Docker ni aislamiento H2/test.
+
+## Actualización Anterior: Confirmación de contraseña en registro público
 
 - [x] **HTML (`index.html`, `#registerForm`):** agregado campo `#regPasswordConfirm` con label `Repetir contraseña *`, `required`, `minlength="6"`, `autocomplete="new-password"` y mismo estilo que `#regPassword`; política de contraseña (mínimo 6) sin cambios.
 - [x] **JS (`app.js`, `ejecutarRegistroPublico`):** antes del fetch compara `regPassword` y `regPasswordConfirm`; si no coinciden muestra `"Las contraseñas no coinciden"` en `#registerErrorMsg`, bloquea el envío y conserva los valores; si coinciden limpia el error previo y continúa el flujo normal. Sin logs de contraseñas.

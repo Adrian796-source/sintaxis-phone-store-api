@@ -5192,11 +5192,30 @@ function resolverIdProductoCarrito(idCrudo) {
     return item ? normalizarIdProducto(item.idProducto ?? item.id) : idBuscado;
 }
 
+function alternarVisibilidadPassword(input, boton) {
+    if (!input || !boton) return;
+    const ahoraVisible = input.type === 'password';
+    input.type = ahoraVisible ? 'text' : 'password';
+    boton.setAttribute('aria-pressed', String(ahoraVisible));
+    boton.setAttribute('aria-label', ahoraVisible ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    const icono = typeof boton.querySelector === 'function'
+        ? boton.querySelector('[aria-hidden="true"]')
+        : null;
+    if (icono) {
+        icono.textContent = ahoraVisible ? '🙈' : '👁';
+    }
+}
+
 function ejecutarAccionClick(objetivo) {
     const accion = objetivo.dataset.action;
     const tab = objetivo.dataset.tab;
 
     switch (accion) {
+        case 'toggle-password': {
+            const input = document.getElementById(objetivo.dataset.passwordTarget);
+            alternarVisibilidadPassword(input, objetivo);
+            break;
+        }
         case 'landing-catalogo':
             irAlCatalogoDesdeLanding(tab || 'todos');
             break;
