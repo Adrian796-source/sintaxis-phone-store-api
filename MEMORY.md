@@ -1,6 +1,14 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Limpieza segura de SonarCloud (S3504 + S7741, 6 issues; quedan 77)
+## Última Actualización: Fix métrica "Activos en Catálogo" en vista pública/CLIENTE
+
+- [x] **Frontend (`app.js`, `actualizarMetricas`):** si el catálogo tiene productos pero el payload no incluye el campo `activo` (proyección pública/CLIENTE), la métrica muestra `"—"` en lugar de un falso `0`; para ADMIN/EMPLEADO con `activo` presente sigue mostrando el conteo real de `activo=true`. Catálogo vacío conserva `0` (semánticamente correcto).
+- [x] **Sin cambios de contrato/seguridad:** no se tocaron DTOs ni backend; `activo` y `stockMinimo` siguen ausentes en respuestas públicas/CLIENTE.
+- [x] **Cache-busting:** `index.html` actualiza `app.js?v=20261228-metric-activos`; sin cambios de layout.
+- [x] **Tests:** nuevo `src/test/js/catalog-metrics.test.js` con 3 casos (público sin `activo` → `—`, ADMIN con `activo` true/false → conteo real, vacío → `0`). `node --check` OK en JS y tests; `node --test src/test/js/*.test.js` → **91 pass**; `./mvnw test -Dspring.profiles.active=test` (H2) → **641 tests, 0 failures, 0 errors, 0 skipped**.
+- [x] **Sin tocar:** auth-restore, carrito localStorage/sessionStorage, panel admin, stock crítico, pagos/webhooks, `EnvironmentGuard`, encoding/JDK/env, Docker ni aislamiento H2/test.
+
+## Actualización Anterior: Limpieza segura de SonarCloud (S3504 + S7741, 6 issues; quedan 77)
 
 - [x] **JS (`app.js:1-4`, `javascript:S3504`):** reemplazadas las 4 declaraciones top-level `var` por `let` (`celularesGlobal`, `accesoriosGlobal`, `categoriaActiva`, `subcategoriaActiva`), conservando la inicialización desde `window.*` y la mutación compartida. Elimina el conflicto introducido al corregir S2703 sin crear globals implícitos.
 - [x] **JS (`app.js:495-496`, `javascript:S7741`):** comparación directa `celularesGlobal !== undefined` / `accesoriosGlobal !== undefined` (variables declaradas en el mismo archivo), manteniendo el fallback a `[]` y la validación con `Array.isArray`.

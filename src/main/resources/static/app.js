@@ -449,10 +449,12 @@ function crearTarjetaProducto(p) {
 
 function actualizarMetricas(productos) {
     const total = productos.length;
+    const incluyeEstadoActivo = productos.some(p => Object.prototype.hasOwnProperty.call(p, 'activo'));
     const activos = productos.filter(p => p.activo).length;
 
     document.getElementById('metric-total').textContent = total;
-    document.getElementById('metric-activos').textContent = activos;
+    document.getElementById('metric-activos').textContent =
+        (total > 0 && !incluyeEstadoActivo) ? '—' : activos;
 }
 
 function actualizarContadorStockCritico() {
