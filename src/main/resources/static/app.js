@@ -2426,10 +2426,27 @@ async function ejecutarRegistroPublico(event) {
     if (ejecutarRegistroPublico.enCurso) {
         return;
     }
-    ejecutarRegistroPublico.enCurso = true;
 
     const errorMsg = document.getElementById('registerErrorMsg');
-    errorMsg.style.display = 'none';
+    const password = document.getElementById('regPassword').value;
+    const confirmInput = document.getElementById('regPasswordConfirm');
+    const passwordConfirm = confirmInput ? confirmInput.value : '';
+
+    if (password !== passwordConfirm) {
+        if (errorMsg) {
+            errorMsg.textContent = 'Las contraseñas no coinciden';
+            errorMsg.style.display = 'block';
+        }
+        return;
+    }
+
+    if (errorMsg) {
+        errorMsg.textContent = '';
+        errorMsg.style.display = 'none';
+    }
+
+    ejecutarRegistroPublico.enCurso = true;
+
     const form = typeof event?.target?.querySelector === 'function'
         ? event.target
         : null;
@@ -2443,7 +2460,6 @@ async function ejecutarRegistroPublico(event) {
     const nombre = document.getElementById('regNombre').value.trim();
     const apellido = document.getElementById('regApellido').value.trim();
     const email = document.getElementById('regEmail').value.trim();
-    const password = document.getElementById('regPassword').value;
     const telefono = document.getElementById('regTelefono').value.trim();
     const direccion = document.getElementById('regDireccion').value.trim();
 

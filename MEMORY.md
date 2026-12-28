@@ -1,6 +1,14 @@
 # MEMORY - Estado del Proyecto: Sintaxis Phone Store API
 
-## Última Actualización: Fix métrica "Activos en Catálogo" en vista pública/CLIENTE
+## Última Actualización: Confirmación de contraseña en registro público
+
+- [x] **HTML (`index.html`, `#registerForm`):** agregado campo `#regPasswordConfirm` con label `Repetir contraseña *`, `required`, `minlength="6"`, `autocomplete="new-password"` y mismo estilo que `#regPassword`; política de contraseña (mínimo 6) sin cambios.
+- [x] **JS (`app.js`, `ejecutarRegistroPublico`):** antes del fetch compara `regPassword` y `regPasswordConfirm`; si no coinciden muestra `"Las contraseñas no coinciden"` en `#registerErrorMsg`, bloquea el envío y conserva los valores; si coinciden limpia el error previo y continúa el flujo normal. Sin logs de contraseñas.
+- [x] **Tests:** nuevo `src/test/js/register-confirm-password.test.js` (mismatch bloquea submit y muestra error conservando campos; match envía payload con `password` y sin campo extra, limpia error y guarda sesión); `csp-static.test.js` incluye `regPasswordConfirm: new-password`. `node --check` OK; JS **93 pass**; `./mvnw clean compile` BUILD SUCCESS; `./mvnw test -Dspring.profiles.active=test` (H2) → **641 tests, 0 failures, 0 errors, 0 skipped**.
+- [x] **Cache-busting:** `index.html` actualiza `app.js?v=20261228-register-confirm`; sin cambios de layout ni backend/DTOs.
+- [x] **Sin tocar:** auth-restore, carrito localStorage/sessionStorage, panel admin, stock crítico, pagos/webhooks, `EnvironmentGuard`, encoding/JDK/env, Docker ni aislamiento H2/test.
+
+## Actualización Anterior: Fix métrica "Activos en Catálogo" en vista pública/CLIENTE
 
 - [x] **Frontend (`app.js`, `actualizarMetricas`):** si el catálogo tiene productos pero el payload no incluye el campo `activo` (proyección pública/CLIENTE), la métrica muestra `"—"` en lugar de un falso `0`; para ADMIN/EMPLEADO con `activo` presente sigue mostrando el conteo real de `activo=true`. Catálogo vacío conserva `0` (semánticamente correcto).
 - [x] **Sin cambios de contrato/seguridad:** no se tocaron DTOs ni backend; `activo` y `stockMinimo` siguen ausentes en respuestas públicas/CLIENTE.

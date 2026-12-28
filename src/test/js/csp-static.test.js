@@ -56,6 +56,7 @@ test('los campos de identificación y perfil tienen atributos autocomplete semá
         regApellido: 'family-name',
         regEmail: 'email',
         regPassword: 'new-password',
+        regPasswordConfirm: 'new-password',
         regTelefono: 'tel',
         regDireccion: 'address-line1',
         adminUserNombre: 'given-name',
