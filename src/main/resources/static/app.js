@@ -1,7 +1,7 @@
-var celularesGlobal = window.celularesGlobal || [];
-var accesoriosGlobal = window.accesoriosGlobal || [];
-var categoriaActiva = window.categoriaActiva || 'todos';
-var subcategoriaActiva = window.subcategoriaActiva || 'Todas';
+let celularesGlobal = window.celularesGlobal || [];
+let accesoriosGlobal = window.accesoriosGlobal || [];
+let categoriaActiva = window.categoriaActiva || 'todos';
+let subcategoriaActiva = window.subcategoriaActiva || 'Todas';
 window.ventasClienteCache = window.ventasClienteCache || {};
 window.ventasAdminCache = window.ventasAdminCache || {};
 
@@ -492,8 +492,8 @@ function normalizarIdProducto(id) {
 
 function obtenerProductoPorIdTipo(id, tipo) {
     const idTexto = String(normalizarIdDataset(id));
-    const celulares = (typeof celularesGlobal !== 'undefined' && Array.isArray(celularesGlobal)) ? celularesGlobal : [];
-    const accesorios = (typeof accesoriosGlobal !== 'undefined' && Array.isArray(accesoriosGlobal)) ? accesoriosGlobal : [];
+    const celulares = (celularesGlobal !== undefined && Array.isArray(celularesGlobal)) ? celularesGlobal : [];
+    const accesorios = (accesoriosGlobal !== undefined && Array.isArray(accesoriosGlobal)) ? accesoriosGlobal : [];
     let coleccion;
     if (tipo === 'celular') {
         coleccion = celulares;
