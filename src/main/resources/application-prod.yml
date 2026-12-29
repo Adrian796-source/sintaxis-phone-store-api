@@ -35,6 +35,12 @@ springdoc.swagger-ui.enabled: false
 # la variable de entorno CORS_ALLOWED_ORIGINS (lista separada por comas).
 app.cors.allowed-origins: '${CORS_ALLOWED_ORIGINS:https://your-production-domain.com}'
 
+# ===== MERCADO PAGO (URLs públicas HTTPS; sin fallback a localhost) =====
+mercadopago.notification.url: '${MP_NOTIFICATION_URL:}'
+mercadopago.back.url: '${MP_BACK_URL:${FRONTEND_BASE_URL:}}'
+mercadopago.public.url: '${MP_PUBLIC_URL:${FRONTEND_BASE_URL:}}'
+mercadopago.frontend.base-url: '${FRONTEND_BASE_URL:}'
+
 # Respetar X-Forwarded-* cuando hay un reverse proxy con TLS delante.
 server.forward-headers-strategy: framework
 

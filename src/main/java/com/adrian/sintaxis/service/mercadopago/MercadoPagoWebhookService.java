@@ -48,15 +48,19 @@ public class MercadoPagoWebhookService {
         String dataIdClave = String.valueOf(paymentId);
         String tipoClave = normalizarTipo(tipo);
 
-        // Deduplicación por (data.id + type): un reintento exacto de Mercado
-        // Pago se ignora sin volver a consultar el pago ni tocar la venta.
-        if (webhookEventRepository.existsByDataIdAndTipo(dataIdClave, tipoClave)) {
-            log.info("Webhook duplicado de Mercado Pago ignorado: data.id={}, type={}",
-                    dataIdClave, tipoClave);
+        MercadoPagoGateway.PaymentInfo payment = mercadoPagoGateway.obtenerPago(paymentId);
+        String estadoClave = normalizarEstado(payment.status());
+
+        // Deduplicación por (data.id + type + mp_status): un reintento exacto
+        // del mismo resultado se ignora sin volver a aplicar la máquina de
+        // estados. Un cambio de estado (p. ej. pending -> approved) sí es un
+        // evento nuevo y se procesa.
+        if (webhookEventRepository
+                .existsByDataIdAndTipoAndMpStatus(dataIdClave, tipoClave, estadoClave)) {
+            log.info("Webhook duplicado de Mercado Pago ignorado: data.id={}, type={}, status={}",
+                    dataIdClave, tipoClave, estadoClave);
             return;
         }
-
-        MercadoPagoGateway.PaymentInfo payment = mercadoPagoGateway.obtenerPago(paymentId);
 
         Long idVenta = MercadoPagoService.idVentaDesdeReferencia(payment.externalReference());
         if (idVenta == null) {
@@ -71,13 +75,14 @@ public class MercadoPagoWebhookService {
                 payment.statusDetail(),
                 payment.transactionAmount());
 
-        registrarEventoProcesado(dataIdClave, tipoClave);
+        registrarEventoProcesado(dataIdClave, tipoClave, estadoClave);
     }
 
-    private void registrarEventoProcesado(String dataId, String tipo) {
+    private void registrarEventoProcesado(String dataId, String tipo, String mpStatus) {
         MercadoPagoWebhookEvent evento = new MercadoPagoWebhookEvent();
         evento.setDataId(dataId);
         evento.setTipo(tipo);
+        evento.setMpStatus(mpStatus);
         evento.setRecibidoEn(LocalDateTime.now(ZONE_ID));
         try {
             webhookEventRepository.saveAndFlush(evento);
@@ -85,8 +90,8 @@ public class MercadoPagoWebhookService {
             // Otra entrega concurrente del mismo webhook ya quedó registrada.
             // El pago ya fue aplicado de forma idempotente y esta transacción
             // de registro es independiente, así que se responde 200 sin error.
-            log.info("Webhook concurrente de Mercado Pago ya registrado: data.id={}, type={}",
-                    dataId, tipo);
+            log.info("Webhook concurrente de Mercado Pago ya registrado: data.id={}, type={}, status={}",
+                    dataId, tipo, mpStatus);
         }
     }
 
@@ -100,6 +105,10 @@ public class MercadoPagoWebhookService {
 
     private String normalizarTipo(String tipo) {
         return tipo == null ? "" : tipo.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizarEstado(String status) {
+        return status == null ? "" : status.trim().toLowerCase(Locale.ROOT);
     }
 
     private Long parsearId(String dataId) {

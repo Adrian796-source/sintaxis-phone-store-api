@@ -46,8 +46,11 @@ Spring Boot **no lee archivos `.env` por sí solo**: hay que cargarlos en la Run
 | `MP_PUBLIC_KEY` | vacío | ⚠️ comentado en `.env` |
 | `MP_WEBHOOK_SECRET` | vacío | ⚠️ comentado en `.env` |
 | `MP_SIMULATION_ENABLED` | `false` | ✅ `true` en `.env` (checkout simulado local) |
-| `MP_NOTIFICATION_URL` | `http://localhost:8080/api/webhooks/mercadopago` | ✅ en `.env` |
-| `FRONTEND_BASE_URL` | `http://localhost:8080` | ✅ en `.env` |
+| `MP_NOTIFICATION_URL` | `http://localhost:8080/api/webhooks/mercadopago` | ✅ en `.env` (prod exige HTTPS pública) |
+| `MP_BACK_URL` | `FRONTEND_BASE_URL` o `http://localhost:8080` | URL base de retorno (prod exige HTTPS pública) |
+| `MP_PUBLIC_URL` | `FRONTEND_BASE_URL` o `http://localhost:8080` | URL pública de la tienda/simulación (prod exige HTTPS pública) |
+| `MP_WEBHOOK_TIMESTAMP_TOLERANCE` | `PT5M` | Tolerancia de timestamp para `x-signature` |
+| `FRONTEND_BASE_URL` | `http://localhost:8080` | ✅ en `.env` (fallback de back/public URL) |
 | `MP_STATEMENT_DESCRIPTOR` | `SINTAXIS` | ✅ en `.env` |
 | `MP_CURRENCY` | `ARS` | ✅ en `.env` |
 | `CORS_ALLOWED_ORIGINS` | lista con `localhost:8080/3000/5173/4200` | opcional en local |
@@ -60,7 +63,7 @@ Spring Boot **no lee archivos `.env` por sí solo**: hay que cargarlos en la Run
 
 ### 2.4 Comportamiento con Mercado Pago vacío
 
-Con `MP_ACCESS_TOKEN` / `MP_WEBHOOK_SECRET` vacíos **la app no se cae** (en `dev`/`docker`): el checkout online queda deshabilitado (`/api/pagos/estado` → `configurado:false`) y los webhooks se rechazan por firma inválida. Para desarrollo local usá `MP_SIMULATION_ENABLED=true` (valor actual de `.env`) y el archivo `simulated-checkout.html`. **Nunca** habilites la simulación con perfil `prod`. En producción (perfil `prod`) estos secretos son obligatorios: `ProductionSafetyValidator` aborta el arranque si faltan `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` o `MP_NOTIFICATION_URL`, o si `MP_SIMULATION_ENABLED=true`.
+Con `MP_ACCESS_TOKEN` / `MP_WEBHOOK_SECRET` vacíos **la app no se cae** (en `dev`/`docker`): el checkout online queda deshabilitado (`/api/pagos/estado` → `configurado:false`) y los webhooks se rechazan por firma inválida. Para desarrollo local usá `MP_SIMULATION_ENABLED=true` (valor actual de `.env`) y el archivo `simulated-checkout.html`. **Nunca** habilites la simulación con perfil `prod`. En producción (perfil `prod`) estos secretos son obligatorios: `ProductionSafetyValidator` aborta el arranque si faltan `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_NOTIFICATION_URL`, `MP_BACK_URL` o `MP_PUBLIC_URL` (estas tres deben ser HTTPS públicas y no localhost), o si `MP_SIMULATION_ENABLED=true`.
 
 ---
 

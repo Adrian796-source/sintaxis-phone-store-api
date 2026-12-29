@@ -201,6 +201,50 @@ class MercadoPagoWebhookIntegrationTest {
     }
 
     @Test
+    void webhookPendienteLuegoAprobadoAplicaTransicionUnaSolaVez() throws Exception {
+        String email = emailUnico("pendiente-aprobado");
+        String token = registrarCliente(email);
+        VentaCreada venta = crearVentaOnline(token, 2);
+        long paymentId = PAYMENT_ID_BASE + venta.idVenta();
+        String body = """
+                {"type":"payment","data":{"id":"%d"}}
+                """.formatted(paymentId);
+
+        when(mercadoPagoGateway.obtenerPago(paymentId)).thenReturn(new MercadoPagoGateway.PaymentInfo(
+                paymentId, "pending", "waiting_payment", "SINTAXIS-" + venta.idVenta(), venta.total()));
+
+        postWebhook(paymentId, "payment", "req-pending", body).andExpect(status().isOk());
+
+        refrescar();
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().getEstado()).isEqualTo("Pendiente");
+        assertThat(clientePorEmail(email).getPuntosAcumulados()).isZero();
+        assertThat(eventosDe(String.valueOf(paymentId))).isEqualTo(1);
+
+        when(mercadoPagoGateway.obtenerPago(paymentId)).thenReturn(new MercadoPagoGateway.PaymentInfo(
+                paymentId, "approved", "accredited", "SINTAXIS-" + venta.idVenta(), venta.total()));
+
+        postWebhook(paymentId, "payment", "req-approved", body).andExpect(status().isOk());
+
+        refrescar();
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().getEstado()).isEqualTo("Pagada");
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().isPuntosOtorgados()).isTrue();
+        assertThat(clientePorEmail(email).getPuntosAcumulados()).isEqualTo(200);
+        assertThat(stockActual()).isEqualTo(8);
+        assertThat(eventosDe(String.valueOf(paymentId))).isEqualTo(2);
+        assertThat(eventosConEstado(String.valueOf(paymentId), "pending")).isEqualTo(1);
+        assertThat(eventosConEstado(String.valueOf(paymentId), "approved")).isEqualTo(1);
+
+        // Reintento exacto del approved: no vuelve a aplicar la máquina de estados.
+        postWebhook(paymentId, "payment", "req-approved-2", body).andExpect(status().isOk());
+
+        refrescar();
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().getEstado()).isEqualTo("Pagada");
+        assertThat(clientePorEmail(email).getPuntosAcumulados()).isEqualTo(200);
+        assertThat(stockActual()).isEqualTo(8);
+        assertThat(eventosDe(String.valueOf(paymentId))).isEqualTo(2);
+    }
+
+    @Test
     void webhookAprobadoParaVentaEfectivoSeIgnoraSinCambiarEstadoPuntosStockNiCamposMp() throws Exception {
         String email = emailUnico("efectivo");
         String token = registrarCliente(email);
@@ -253,7 +297,7 @@ class MercadoPagoWebhookIntegrationTest {
         assertThat(stockActual()).isEqualTo(8);
         assertThat(eventosDe(String.valueOf(paymentId), "payment")).isEqualTo(1);
 
-        // Reintento exacto de Mercado Pago: se ignora sin volver a consultar ni aplicar.
+        // Reintento exacto de Mercado Pago: se ignora sin volver a aplicar efectos.
         postWebhook(paymentId, "payment", "req-1", body).andExpect(status().isOk());
 
         refrescar();
@@ -262,7 +306,7 @@ class MercadoPagoWebhookIntegrationTest {
         assertThat(stockActual()).isEqualTo(8);
         assertThat(eventosDe(String.valueOf(paymentId))).isEqualTo(1);
         assertThat(eventosDe(String.valueOf(paymentId), "payment")).isEqualTo(1);
-        verify(mercadoPagoGateway, times(1)).obtenerPago(paymentId);
+        verify(mercadoPagoGateway, times(2)).obtenerPago(paymentId);
     }
 
     @Test
@@ -272,10 +316,11 @@ class MercadoPagoWebhookIntegrationTest {
         VentaCreada venta = crearVentaOnline(token, 2);
         long paymentId = PAYMENT_ID_BASE + venta.idVenta();
 
+        String tsActual = String.valueOf(System.currentTimeMillis() / 1000);
         mockMvc.perform(post("/api/webhooks/mercadopago")
                         .param("data.id", String.valueOf(paymentId))
                         .param("type", "payment")
-                        .header("x-signature", "ts=1,v1=firma-invalida")
+                        .header("x-signature", "ts=" + tsActual + ",v1=firma-invalida")
                         .header("x-request-id", "req-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"type\":\"payment\",\"data\":{\"id\":\"" + paymentId + "\"}}"))
@@ -287,6 +332,36 @@ class MercadoPagoWebhookIntegrationTest {
         assertThat(clientePorEmail(email).getPuntosAcumulados()).isZero();
         assertThat(stockActual()).isEqualTo(8);
         assertThat(eventosDe(String.valueOf(paymentId))).isZero();
+    }
+
+    @Test
+    void firmaExpiradaDevuelve401SinEfectosNiEventoGuardado() throws Exception {
+        String email = emailUnico("firma-expirada");
+        String token = registrarCliente(email);
+        VentaCreada venta = crearVentaOnline(token, 2);
+        long paymentId = PAYMENT_ID_BASE + venta.idVenta();
+
+        String tsExpirado = String.valueOf((System.currentTimeMillis() / 1000) - 600);
+        String dataId = String.valueOf(paymentId);
+        String requestId = "req-expirado";
+        String manifest = "id:" + dataId + ";request-id:" + requestId + ";ts:" + tsExpirado + ";";
+        String firmaExpirada = "ts=" + tsExpirado + ",v1=" + hmac(manifest);
+
+        mockMvc.perform(post("/api/webhooks/mercadopago")
+                        .param("data.id", dataId)
+                        .param("type", "payment")
+                        .header("x-signature", firmaExpirada)
+                        .header("x-request-id", requestId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"payment\",\"data\":{\"id\":\"" + dataId + "\"}}"))
+                .andExpect(status().isUnauthorized());
+
+        refrescar();
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().getEstado()).isEqualTo("Pendiente");
+        assertThat(ventaRepository.findById(venta.idVenta()).orElseThrow().isPuntosOtorgados()).isFalse();
+        assertThat(clientePorEmail(email).getPuntosAcumulados()).isZero();
+        assertThat(stockActual()).isEqualTo(8);
+        assertThat(eventosDe(dataId)).isZero();
     }
 
     @Test
@@ -486,6 +561,12 @@ class MercadoPagoWebhookIntegrationTest {
     private long eventosDe(String dataId, String tipo) {
         return webhookEventRepository.findAll().stream()
                 .filter(e -> dataId.equals(e.getDataId()) && tipo.equals(e.getTipo()))
+                .count();
+    }
+
+    private long eventosConEstado(String dataId, String mpStatus) {
+        return webhookEventRepository.findAll().stream()
+                .filter(e -> dataId.equals(e.getDataId()) && mpStatus.equals(e.getMpStatus()))
                 .count();
     }
 }

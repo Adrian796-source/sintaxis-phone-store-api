@@ -20,7 +20,8 @@ class ProductionSafetyValidatorTest {
 
     @Test
     void prod_withSimulationEnabled_failsFast() {
-        ProductionSafetyValidator validator = validator(true, "APP_USR-token", "secreto", "https://x/api/webhooks/mercadopago");
+        ProductionSafetyValidator validator = validator(true, "APP_USR-token", "secreto",
+                "https://x/api/webhooks/mercadopago", "https://x", "https://x");
 
         assertThatIllegalStateException()
                 .isThrownBy(validator::afterPropertiesSet)
@@ -29,7 +30,8 @@ class ProductionSafetyValidatorTest {
 
     @Test
     void prod_withMissingAccessToken_failsFast() {
-        ProductionSafetyValidator validator = validator(false, "", "secreto", "https://x/api/webhooks/mercadopago");
+        ProductionSafetyValidator validator = validator(false, "", "secreto",
+                "https://x/api/webhooks/mercadopago", "https://x", "https://x");
 
         assertThatIllegalStateException()
                 .isThrownBy(validator::afterPropertiesSet)
@@ -38,7 +40,8 @@ class ProductionSafetyValidatorTest {
 
     @Test
     void prod_withMissingWebhookSecret_failsFast() {
-        ProductionSafetyValidator validator = validator(false, "APP_USR-token", "  ", "https://x/api/webhooks/mercadopago");
+        ProductionSafetyValidator validator = validator(false, "APP_USR-token", "  ",
+                "https://x/api/webhooks/mercadopago", "https://x", "https://x");
 
         assertThatIllegalStateException()
                 .isThrownBy(validator::afterPropertiesSet)
@@ -47,7 +50,8 @@ class ProductionSafetyValidatorTest {
 
     @Test
     void prod_withMissingNotificationUrl_failsFast() {
-        ProductionSafetyValidator validator = validator(false, "APP_USR-token", "secreto", "");
+        ProductionSafetyValidator validator = validator(false, "APP_USR-token", "secreto", "",
+                "https://x", "https://x");
 
         assertThatIllegalStateException()
                 .isThrownBy(validator::afterPropertiesSet)
@@ -57,9 +61,36 @@ class ProductionSafetyValidatorTest {
     @Test
     void prod_withFullCredentials_doesNotFail() {
         ProductionSafetyValidator validator = validator(
-                false, "APP_USR-token", "secreto", "https://x/api/webhooks/mercadopago");
+                false, "APP_USR-token", "secreto", "https://x/api/webhooks/mercadopago",
+                "https://x", "https://x");
 
         assertThatNoException().isThrownBy(validator::afterPropertiesSet);
+    }
+
+    @Test
+    void prod_withHttpOrLocalhostUrl_failsFast() {
+        ProductionSafetyValidator http = validator(false, "APP_USR-token", "secreto",
+                "http://x/api/webhooks/mercadopago", "https://x", "https://x");
+        ProductionSafetyValidator localhost = validator(false, "APP_USR-token", "secreto",
+                "https://x/api/webhooks/mercadopago", "https://localhost", "https://x");
+
+        assertThatIllegalStateException().isThrownBy(http::afterPropertiesSet)
+                .withMessageContaining("MP_NOTIFICATION_URL");
+        assertThatIllegalStateException().isThrownBy(localhost::afterPropertiesSet)
+                .withMessageContaining("MP_BACK_URL");
+    }
+
+    @Test
+    void prod_withMissingBackOrPublicUrl_failsFast() {
+        ProductionSafetyValidator sinBack = validator(false, "APP_USR-token", "secreto",
+                "https://x/api/webhooks/mercadopago", "", "https://x");
+        ProductionSafetyValidator sinPublic = validator(false, "APP_USR-token", "secreto",
+                "https://x/api/webhooks/mercadopago", "https://x", "");
+
+        assertThatIllegalStateException().isThrownBy(sinBack::afterPropertiesSet)
+                .withMessageContaining("MP_BACK_URL");
+        assertThatIllegalStateException().isThrownBy(sinPublic::afterPropertiesSet)
+                .withMessageContaining("MP_PUBLIC_URL");
     }
 
     @Test
@@ -74,11 +105,20 @@ class ProductionSafetyValidatorTest {
 
     private static ProductionSafetyValidator validator(
             boolean simulationEnabled, String accessToken, String webhookSecret, String notificationUrl) {
+        return validator(simulationEnabled, accessToken, webhookSecret, notificationUrl,
+                "https://x", "https://x");
+    }
+
+    private static ProductionSafetyValidator validator(
+            boolean simulationEnabled, String accessToken, String webhookSecret, String notificationUrl,
+            String backUrl, String publicUrl) {
         ProductionSafetyValidator validator = new ProductionSafetyValidator();
         ReflectionTestUtils.setField(validator, "simulationEnabled", simulationEnabled);
         ReflectionTestUtils.setField(validator, "accessToken", accessToken);
         ReflectionTestUtils.setField(validator, "webhookSecret", webhookSecret);
         ReflectionTestUtils.setField(validator, "notificationUrl", notificationUrl);
+        ReflectionTestUtils.setField(validator, "backUrl", backUrl);
+        ReflectionTestUtils.setField(validator, "publicUrl", publicUrl);
         return validator;
     }
 }

@@ -68,7 +68,12 @@ mercadopago.simulation.enabled: '${MP_SIMULATION_ENABLED:false}'
 mercadopago.public.key: '${MP_PUBLIC_KEY:}'
 mercadopago.webhook.secret: '${MP_WEBHOOK_SECRET:}'
 mercadopago.notification.url: '${MP_NOTIFICATION_URL:http://localhost:8080/api/webhooks/mercadopago}'
+# URLs públicas de retorno y de la tienda. En dev caen a FRONTEND_BASE_URL/localhost;
+# en prod (application-prod.yml) no hay fallback localhost y se exige HTTPS.
+mercadopago.back.url: '${MP_BACK_URL:${FRONTEND_BASE_URL:http://localhost:8080}}'
+mercadopago.public.url: '${MP_PUBLIC_URL:${FRONTEND_BASE_URL:http://localhost:8080}}'
 mercadopago.frontend.base-url: '${FRONTEND_BASE_URL:http://localhost:8080}'
+mercadopago.webhook.timestamp-tolerance: '${MP_WEBHOOK_TIMESTAMP_TOLERANCE:PT5M}'
 mercadopago.statement.descriptor: '${MP_STATEMENT_DESCRIPTOR:SINTAXIS}'
 mercadopago.currency: '${MP_CURRENCY:ARS}'
 

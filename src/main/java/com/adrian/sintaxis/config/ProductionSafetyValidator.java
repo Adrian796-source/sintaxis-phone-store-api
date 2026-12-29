@@ -6,6 +6,9 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+import java.net.URI;
+import java.util.Locale;
+
 /**
  * Falla el arranque si el perfil de producción no está correctamente
  * configurado para cobrar pagos reales de Mercado Pago (fail-fast).
@@ -34,6 +37,12 @@ public class ProductionSafetyValidator implements InitializingBean {
     @Value("${mercadopago.notification.url:}")
     private String notificationUrl;
 
+    @Value("${mercadopago.back.url:}")
+    private String backUrl;
+
+    @Value("${mercadopago.public.url:}")
+    private String publicUrl;
+
     @Override
     public void afterPropertiesSet() {
         if (simulationEnabled) {
@@ -55,6 +64,41 @@ public class ProductionSafetyValidator implements InitializingBean {
             throw new IllegalStateException(
                     "El perfil 'prod' exige MP_NOTIFICATION_URL configurado. "
                             + "Sin la URL de notificación Mercado Pago no puede confirmar los pagos.");
+        }
+        validarUrlHttpsPublica("MP_NOTIFICATION_URL", notificationUrl);
+        if (!StringUtils.hasText(backUrl)) {
+            throw new IllegalStateException(
+                    "El perfil 'prod' exige MP_BACK_URL configurado con una URL HTTPS pública.");
+        }
+        validarUrlHttpsPublica("MP_BACK_URL", backUrl);
+        if (!StringUtils.hasText(publicUrl)) {
+            throw new IllegalStateException(
+                    "El perfil 'prod' exige MP_PUBLIC_URL configurado con una URL HTTPS pública.");
+        }
+        validarUrlHttpsPublica("MP_PUBLIC_URL", publicUrl);
+    }
+
+    private void validarUrlHttpsPublica(String variable, String valor) {
+        URI uri;
+        try {
+            uri = URI.create(valor.trim());
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalStateException(
+                    "El perfil 'prod' exige " + variable + " con una URL HTTPS válida.");
+        }
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if (!"https".equals(scheme == null ? null : scheme.toLowerCase(Locale.ROOT))
+                || !StringUtils.hasText(host)) {
+            throw new IllegalStateException(
+                    "El perfil 'prod' exige " + variable + " con una URL HTTPS pública válida.");
+        }
+        String hostNormalizado = host.toLowerCase(Locale.ROOT);
+        if ("localhost".equals(hostNormalizado)
+                || "127.0.0.1".equals(hostNormalizado)
+                || "::1".equals(hostNormalizado)) {
+            throw new IllegalStateException(
+                    "El perfil 'prod' exige " + variable + " con un host público (no localhost).");
         }
     }
 }

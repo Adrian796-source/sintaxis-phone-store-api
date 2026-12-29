@@ -140,6 +140,30 @@ class MercadoPagoServiceTest {
     }
 
     @Test
+    void crearPreferencia_ShouldUseConfiguredBackUrlsForReturnLinks() {
+        ReflectionTestUtils.setField(mercadoPagoService, "backUrl", "https://back.sintaxis.example/");
+        when(mercadoPagoGateway.crearPreferencia(any())).thenReturn(
+                new MercadoPagoGateway.PreferenceResult(
+                        "pref-back", "https://prod.checkout", "https://sandbox.checkout"));
+
+        MercadoPagoPreferenceRequestDTO dto = new MercadoPagoPreferenceRequestDTO();
+        dto.setIdVenta(1L);
+
+        mercadoPagoService.crearPreferencia(dto);
+
+        ArgumentCaptor<MercadoPagoGateway.PreferenceCommand> captor =
+                ArgumentCaptor.forClass(MercadoPagoGateway.PreferenceCommand.class);
+        verify(mercadoPagoGateway).crearPreferencia(captor.capture());
+        MercadoPagoGateway.PreferenceCommand command = captor.getValue();
+        assertThat(command.successUrl())
+                .isEqualTo("https://back.sintaxis.example/?pago=mercadopago&estado=success&venta=1");
+        assertThat(command.pendingUrl())
+                .isEqualTo("https://back.sintaxis.example/?pago=mercadopago&estado=pending&venta=1");
+        assertThat(command.failureUrl())
+                .isEqualTo("https://back.sintaxis.example/?pago=mercadopago&estado=failure&venta=1");
+    }
+
+    @Test
     void crearPreferencia_ShouldChargeDiscountedTotalWithSummaryItem() {
         venta.setDescuento(100.0);
         venta.setTotal(900.0);

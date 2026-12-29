@@ -7,6 +7,7 @@ import com.mercadopago.client.preference.PreferenceBackUrlsRequest;
 import com.mercadopago.client.preference.PreferenceClient;
 import com.mercadopago.client.preference.PreferenceItemRequest;
 import com.mercadopago.client.preference.PreferenceRequest;
+import com.mercadopago.core.MPRequestOptions;
 import com.mercadopago.exceptions.MPApiException;
 import com.mercadopago.exceptions.MPException;
 import com.mercadopago.resources.payment.Payment;
@@ -17,6 +18,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class SdkMercadoPagoGateway implements MercadoPagoGateway {
@@ -27,15 +29,18 @@ public class SdkMercadoPagoGateway implements MercadoPagoGateway {
     @Value("${mercadopago.simulation.enabled:false}")
     private boolean simulationEnabled;
 
+    @Value("${mercadopago.public.url:}")
+    private String publicUrl;
+
     @Value("${mercadopago.frontend.base-url:http://localhost:8080}")
     private String frontendBaseUrl;
+
+    private static final String IDEMPOTENCY_HEADER = "X-Idempotency-Key";
 
     @Override
     public PreferenceResult crearPreferencia(PreferenceCommand command) {
         if (simulationEnabled) {
-            String baseUrl = frontendBaseUrl.endsWith("/")
-                    ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1)
-                    : frontendBaseUrl;
+            String baseUrl = resolverUrlPublica();
             String url = baseUrl + "/simulated-checkout.html?venta=" + command.idVenta();
             return new PreferenceResult("SIM-PREF-" + command.idVenta(), url, url);
         }
@@ -68,7 +73,8 @@ public class SdkMercadoPagoGateway implements MercadoPagoGateway {
                     .autoReturn("approved")
                     .build();
 
-            Preference preference = new PreferenceClient().create(request);
+            Preference preference = crearPreferenceClient()
+                    .create(request, construirOpcionesPreferencia(command));
             return new PreferenceResult(
                     preference.getId(),
                     preference.getInitPoint(),
@@ -96,6 +102,29 @@ public class SdkMercadoPagoGateway implements MercadoPagoGateway {
             throw new MercadoPagoIntegrationException(
                     "No se pudo consultar el pago en Mercado Pago", ex);
         }
+    }
+
+    protected PreferenceClient crearPreferenceClient() {
+        return new PreferenceClient();
+    }
+
+    MPRequestOptions construirOpcionesPreferencia(PreferenceCommand command) {
+        return MPRequestOptions.builder()
+                .customHeaders(Map.of(IDEMPOTENCY_HEADER, claveIdempotencia(command)))
+                .build();
+    }
+
+    static String claveIdempotencia(PreferenceCommand command) {
+        return "sintaxis-venta-" + command.idVenta();
+    }
+
+    private String resolverUrlPublica() {
+        String base = StringUtils.hasText(publicUrl) ? publicUrl : frontendBaseUrl;
+        if (!StringUtils.hasText(base)) {
+            throw new MercadoPagoIntegrationException(
+                    "Mercado Pago no está configurado: falta MP_PUBLIC_URL");
+        }
+        return base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
     }
 
     private void configurarSdk() {

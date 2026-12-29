@@ -52,27 +52,54 @@ class MercadoPagoWebhookServiceTest {
         verify(webhookEventRepository).saveAndFlush(eventoCaptor.capture());
         assertThat(eventoCaptor.getValue().getDataId()).isEqualTo("555");
         assertThat(eventoCaptor.getValue().getTipo()).isEqualTo("payment");
+        assertThat(eventoCaptor.getValue().getMpStatus()).isEqualTo("approved");
     }
 
     @Test
-    void procesarNotificacion_ShouldIgnoreDuplicateByDataIdAndType() {
-        when(webhookEventRepository.existsByDataIdAndTipo("555", "payment")).thenReturn(true);
+    void procesarNotificacion_ShouldIgnoreDuplicateByDataIdTypeAndStatus() {
+        when(mercadoPagoGateway.obtenerPago(555L)).thenReturn(
+                new MercadoPagoGateway.PaymentInfo(
+                        555L, "approved", "accredited", "SINTAXIS-12", new BigDecimal("2500.00")));
+        when(webhookEventRepository.existsByDataIdAndTipoAndMpStatus(
+                "555", "payment", "approved")).thenReturn(true);
 
         webhookService.procesarNotificacion("ts=1,v1=hash", "req-1", "555", "payment");
 
         verify(signatureValidator).validar("ts=1,v1=hash", "req-1", "555");
-        verifyNoInteractions(mercadoPagoGateway, ventaService);
+        verifyNoInteractions(ventaService);
         verify(webhookEventRepository, never()).saveAndFlush(any(MercadoPagoWebhookEvent.class));
     }
 
     @Test
-    void procesarNotificacion_ShouldNormalizeTypeForIdempotencyKey() {
-        when(webhookEventRepository.existsByDataIdAndTipo("555", "payment")).thenReturn(true);
+    void procesarNotificacion_ShouldNormalizeTypeAndStatusForIdempotencyKey() {
+        when(mercadoPagoGateway.obtenerPago(555L)).thenReturn(
+                new MercadoPagoGateway.PaymentInfo(
+                        555L, " PENDING ", "waiting", "SINTAXIS-12", new BigDecimal("2500.00")));
+        when(webhookEventRepository.existsByDataIdAndTipoAndMpStatus(
+                "555", "payment", "pending")).thenReturn(true);
 
         webhookService.procesarNotificacion("ts=1,v1=hash", "req-1", "555", " PAYMENT ");
 
-        verify(webhookEventRepository).existsByDataIdAndTipo("555", "payment");
-        verifyNoInteractions(mercadoPagoGateway, ventaService);
+        verify(webhookEventRepository).existsByDataIdAndTipoAndMpStatus("555", "payment", "pending");
+        verifyNoInteractions(ventaService);
+    }
+
+    @Test
+    void procesarNotificacion_ShouldProcessApprovedAfterPendingForSamePayment() {
+        when(mercadoPagoGateway.obtenerPago(555L)).thenReturn(
+                new MercadoPagoGateway.PaymentInfo(
+                        555L, "approved", "accredited", "SINTAXIS-12", new BigDecimal("2500.00")));
+        when(webhookEventRepository.existsByDataIdAndTipoAndMpStatus(
+                "555", "payment", "approved")).thenReturn(false);
+
+        webhookService.procesarNotificacion("ts=1,v1=hash", "req-1", "555", "payment");
+
+        verify(ventaService).aplicarResultadoPago(
+                12L, 555L, "approved", "accredited", new BigDecimal("2500.00"));
+        ArgumentCaptor<MercadoPagoWebhookEvent> eventoCaptor =
+                ArgumentCaptor.forClass(MercadoPagoWebhookEvent.class);
+        verify(webhookEventRepository).saveAndFlush(eventoCaptor.capture());
+        assertThat(eventoCaptor.getValue().getMpStatus()).isEqualTo("approved");
     }
 
     @Test

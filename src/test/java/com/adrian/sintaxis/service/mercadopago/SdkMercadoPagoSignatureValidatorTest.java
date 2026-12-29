@@ -40,9 +40,26 @@ class SdkMercadoPagoSignatureValidatorTest {
     }
 
     @Test
-    void validar_ShouldRejectTamperedSignature() {
-        assertThatThrownBy(() -> validator.validar(
-                "ts=1710000000,v1=firma-invalida", "req-123", "555"))
+    void validar_ShouldRejectTamperedSignatureWithCurrentTimestamp() throws Exception {
+        String dataId = "555";
+        String requestId = "req-123";
+        String ts = String.valueOf(System.currentTimeMillis() / 1000);
+        String manifest = "id:" + dataId + ";request-id:" + requestId + ";ts:" + ts + ";";
+        String firmaMala = "ts=" + ts + ",v1=" + hmac("otro-" + manifest);
+
+        assertThatThrownBy(() -> validator.validar(firmaMala, requestId, dataId))
+                .isInstanceOf(FirmaWebhookInvalidaException.class);
+    }
+
+    @Test
+    void validar_ShouldRejectExpiredSignatureOutsideTolerance() throws Exception {
+        String dataId = "555";
+        String requestId = "req-123";
+        String ts = String.valueOf((System.currentTimeMillis() / 1000) - 600);
+        String manifest = "id:" + dataId + ";request-id:" + requestId + ";ts:" + ts + ";";
+        String signature = "ts=" + ts + ",v1=" + hmac(manifest);
+
+        assertThatThrownBy(() -> validator.validar(signature, requestId, dataId))
                 .isInstanceOf(FirmaWebhookInvalidaException.class);
     }
 

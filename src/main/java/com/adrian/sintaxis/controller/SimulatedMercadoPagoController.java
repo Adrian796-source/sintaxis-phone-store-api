@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/pagos/simulado")
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "mercadopago.simulation.enabled", havingValue = "true")
-@Profile("dev")
+@Profile("dev & !docker & !prod")
 @Tag(name = "Simulación local de Mercado Pago",
         description = "Solo disponible con MP_SIMULATION_ENABLED=true y perfil 'dev'. No usar en producción.")
 public class SimulatedMercadoPagoController {

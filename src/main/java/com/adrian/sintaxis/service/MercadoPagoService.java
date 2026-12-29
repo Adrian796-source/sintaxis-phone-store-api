@@ -59,6 +59,12 @@ public class MercadoPagoService {
     @Value("${mercadopago.notification.url:}")
     private String notificationUrl;
 
+    @Value("${mercadopago.back.url:}")
+    private String backUrl;
+
+    @Value("${mercadopago.public.url:}")
+    private String publicUrl;
+
     @Value("${mercadopago.frontend.base-url:http://localhost:8080}")
     private String frontendBaseUrl;
 
@@ -103,7 +109,7 @@ public class MercadoPagoService {
 
         List<MercadoPagoGateway.PreferenceItem> items = construirItems(venta);
 
-        String baseUrl = quitarBarraFinal(frontendBaseUrl);
+        String baseUrl = resolverUrlBaseBackUrls();
         String referenciaExterna = externalReference(venta.getIdVenta());
 
         MercadoPagoGateway.PreferenceCommand command = new MercadoPagoGateway.PreferenceCommand(
@@ -145,9 +151,9 @@ public class MercadoPagoService {
                     "La simulación de Mercado Pago está deshabilitada. "
                             + "Configurá MP_SIMULATION_ENABLED=true y reiniciá el backend.");
         }
-        if (environment.acceptsProfiles(Profiles.of("prod"))) {
+        if (environment.acceptsProfiles(Profiles.of("prod", "docker"))) {
             throw new EstadoInvalidoException(
-                    "La simulación de Mercado Pago no está permitida con el perfil 'prod'. "
+                    "La simulación de Mercado Pago solo está permitida en desarrollo local. "
                             + "Usá Checkout Pro real.");
         }
 
@@ -306,10 +312,21 @@ public class MercadoPagoService {
         }
     }
 
+    private String resolverUrlBaseBackUrls() {
+        String url = backUrl;
+        if (!StringUtils.hasText(url)) {
+            url = publicUrl;
+        }
+        if (!StringUtils.hasText(url)) {
+            url = frontendBaseUrl;
+        }
+        return quitarBarraFinal(url);
+    }
+
     private String quitarBarraFinal(String url) {
         if (!StringUtils.hasText(url)) {
             throw new MercadoPagoIntegrationException(
-                    "Mercado Pago no está configurado: falta FRONTEND_BASE_URL");
+                    "Mercado Pago no está configurado: falta MP_BACK_URL o FRONTEND_BASE_URL");
         }
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
